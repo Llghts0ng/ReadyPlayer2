@@ -10,7 +10,6 @@ of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go
 
 **Next step: Phase 1, step 3.** Evaluate existing Minecraft shout mods, now mainly to see whether
 any of their visual effects could help the effect player (step 6). Research only; report first.
-Waiting on the owner in parallel: running the two Universal Moder install commands (O18).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -37,7 +36,6 @@ Before Phase 2:
   Partly answered: Address Library v13 supports it; CommonLibSSE-GG fork supports 1.7.99.
 
 Waiting on the owner:
-- [ ] Run the Universal Moder install commands, each as its own message in Claude Code (approved; O18).
 - [ ] Confirm master design 8.1 setup choices (PROPOSED).
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 

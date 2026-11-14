@@ -71,7 +71,7 @@ Abilities are built from a fixed vocabulary of effects (`damage`, `knockback`, `
 
 ### 4.4 Avatar model (PROPOSED)
 
-1. **Appearance (DECIDED):** an avatar's appearance comes from its home game, rendered or sampled from the player's own install. Two routes, both tested: (a) **compositing**: the home game renders the avatar and the visited world layers that image in using depth (prototype 5); (b) **sampling** the model, textures, and animations into the visited world (4.10). Project-made or generated models are only a fallback, for example for viewers who do not own the home game, who have nothing to render or sample from. Skins load from the player's own accounts. *Supersedes "an original project-made model per world" and the later "sampled models allowed, original model as fallback" wording.*
+1. **Appearance (DECIDED):** *Compositing and sampling cover how the avatar and their effects look. What abilities do to the visited world (pushing Minecraft mobs, damage, cooldowns, what other players' servers see) always goes through translation (4.11), because the home game cannot see the visited world's creatures.*  an avatar's appearance comes from its home game, rendered or sampled from the player's own install. Two routes, both tested: (a) **compositing**: the home game renders the avatar and the visited world layers that image in using depth (prototype 5); (b) **sampling** the model, textures, and animations into the visited world (4.10). Project-made or generated models are only a fallback, for example for viewers who do not own the home game, who have nothing to render or sample from. Skins load from the player's own accounts. *Supersedes "an original project-made model per world" and the later "sampled models allowed, original model as fallback" wording.*
 2. **Archetype stats:** how the avatar maps onto the host world's stat model (health, stamina, carry weight).
 3. **Ability kit:** abilities run through the translation layer.
 
@@ -306,7 +306,7 @@ Use existing tools when they genuinely help, as long as they keep to our rules. 
 
 **Universal Moder** (MIT, evaluated November 13, 2026; full report in `docs/research/universal-modder.md`):
 
-- **Recommendation:** install it as a Claude Code plugin once the owner approves (O18). Use its in-game testing tools (screenshots, recording, and input sent only to the game window), so Claude can run part of each step's test; its Bethesda playbook for Phase 2 (SKSE with CommonLibSSE-NG, Address Library); and its showcase-video tooling for the Phase 1 milestone.
+- **Decision (O18):** not installed. The VS Code extension cannot install plugins, and with the owner testing personally its main benefit, the testing tools, is not needed. Claude reads its playbooks, field notes, and example code from GitHub when a step needs them. Originally recommended: install it as a Claude Code plugin. Use its in-game testing tools (screenshots, recording, and input sent only to the game window), so Claude can run part of each step's test; its Bethesda playbook for Phase 2 (SKSE with CommonLibSSE-NG, Address Library); and its showcase-video tooling for the Phase 1 milestone.
 - **Not now:** its paid fal art generation, and its commands that publish field notes or PRs to its repository.
 - **Compositing:** its working GTA V + Minecraft example composites one game's picture and depth into the other, relighting it from the host's light. It is worth testing for avatars and shout visuals in prototype 5.
 - **Testing:** the owner keeps doing most testing personally (November 13, 2026). The testing tools are used only when the owner asks.
@@ -323,7 +323,7 @@ Use existing tools when they genuinely help, as long as they keep to our rules. 
 | Address Library for SKSE Plugins | Nexus Mods permissions, not open source (UNVERIFIED) | Skyrim plugins that survive game updates | Planned (Phase 2); players install it, never bundled |
 | CommonLibSSE-NG or the CommonLibSSE-GG fork | MIT | C++ foundation for the Skyrim adapter | Planned (Phase 2); choose by 1.7.104 support |
 | PyNifly (with Blender) | GPL-3.0 (UNVERIFIED) | Converting Skyrim meshes, skeletons, and animations to glTF | Planned for avatar route (b) |
-| Universal Moder | MIT | Agent toolkit: playbooks, optional testing tools, showcase video | Approved by the owner; install pending |
+| Universal Moder | MIT | Reference: playbooks, field notes, compositing example | Not installed; read on GitHub when needed |
 | CustomMCglTF | MIT | glTF renderer for Minecraft | WATCH: 1.20.1 only, needs porting to 26.3 if route (b) is chosen |
 
 **Studied, not depended on:** Archipelago (MIT; its protocol shapes our item messages, 4.9.9), Wabbajack (model for one-click setup), Mod Organizer 2 and USVFS (MO2 is GPL-3.0; a model for installing without touching game folders). **Watch:** existing shout mods, blender-hkx, SkyMeshGLTF, VRM (for fallback avatars).
@@ -400,7 +400,7 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 | O15 | Home-world authority as an optional upgrade, by background client or by server (4.11) | OPEN; decide after prototype 5 |
 | O16 | Damage translation and defense cap, default 50% (4.12) | PROPOSED |
 | O17 | Visitor death in Skyrim: respawn at the arrival portal, lose carried Skyrim items (4.12) | PROPOSED |
-| O18 | Install Universal Moder as a Claude Code plugin (11.2) | DECIDED by the owner; install pending. Testing tools only when the owner asks |
+| O18 | Install Universal Moder as a Claude Code plugin (11.2) | DECIDED: not installed. Its files (playbooks, field notes, example code) are read from GitHub when a step needs them |
 | O19 | Message encoding: JSON over WebSocket for prototype 4, Protobuf later (4.1, 4.6) | PROPOSED |
 | S1-S5 | v1 scope (section 6) | PROPOSED |
 | O3 details | Item profile format, how items appear, balance caps | OPEN |
@@ -475,6 +475,7 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 | 2026-11-13 | Sampling: the hub's asset importer loads sounds, textures, simple models, and game data from the player's own installs into a private local cache | 4.10. Never redistributed or committed; behavior is not sampled. Priority: sounds, then textures and data, then simple models; no animations |
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
+| 2026-11-13 | Universal Moder not installed; read its files on GitHub when needed | O18. The VS Code extension cannot install plugins, and the owner tests personally |
 | 2026-11-13 | Stay on Minecraft 26.3 | 8.1. Native transfers and cookies are present; the survey's 1.21.x recommendation predates knowing we were on 26.3 |
 | 2026-11-13 | Planned dependencies recorded from the tools survey | 11.3; survey verified and corrected in `docs/research/tools-survey.md` |
 | 2026-11-13 | Item messages and ledger to follow Archipelago's patterns (namespaced IDs, per-world data packages, indexed resync) | 4.9.9. PROPOSED, for prototype 4 |
