@@ -43,6 +43,7 @@ First supported games: **Skyrim Special Edition** and **Minecraft Java Edition**
 13. **Non-commercial.** Ready Player-2 is never monetized: no sales, no paid features, no paid early access, and no ads.
 14. **Sample first.** Anything that exists in a game we support (sounds, textures, models, effect settings, stats) is sampled from the player's own install (4.10), never hand-recreated. Where an engine cannot use sampled data directly, we build one generic player or converter that works for all data of that kind, never a recreation of one effect. Placeholders are allowed only temporarily.
 15. **Quality bar: Ready Player One-level polish.** Avatars appear as themselves at their home game's full fidelity: the actual Dragonborn in Minecraft, not a Minecraft-style one. No visible seams between games, consistent lighting, and transitions that feel like travel rather than loading. Each prototype first proves something works; polish passes then hold it to this bar. Placeholders are temporary scaffolding, never the standard.
+16. **Owning the games is a requirement; no fallbacks.** Every player in a session must own every game used in that session (owner's choice, November 13, 2026: own the session's games, not every game Ready Player-2 supports). So every player can sample every avatar, sound, and effect they will meet, and the design has no fallback sounds, fallback or generated avatar models, or placeholder abilities for players without a game. The hub checks each player's library before they join a session and tells them which games they are missing. This is separate from translation, which stays the base layer for every interaction between avatars and worlds and for PCs that cannot run home-world authority (4.11). Accepted cost: a smaller audience, and friends can only play together when their libraries cover the session's games.
 
 ## 4. Architecture
 
@@ -71,13 +72,14 @@ Abilities are built from a fixed vocabulary of effects (`damage`, `knockback`, `
 
 ### 4.4 Avatar model (PROPOSED)
 
-1. **Appearance (DECIDED):** *Compositing and sampling cover how the avatar and their effects look. What abilities do to the visited world (pushing Minecraft mobs, damage, cooldowns, what other players' servers see) always goes through translation (4.11), because the home game cannot see the visited world's creatures.*  an avatar's appearance comes from its home game, rendered or sampled from the player's own install. Two routes, both tested: (a) **compositing**: the home game renders the avatar and the visited world layers that image in using depth (prototype 5); (b) **sampling** the model, textures, and animations into the visited world (4.10). Project-made or generated models are only a fallback, for example for viewers who do not own the home game, who have nothing to render or sample from. Skins load from the player's own accounts. *Supersedes "an original project-made model per world" and the later "sampled models allowed, original model as fallback" wording.*
+1. **Appearance (DECIDED):** *Compositing and sampling cover how the avatar and their effects look. What abilities do to the visited world (pushing Minecraft mobs, damage, cooldowns, what other players' servers see) always goes through translation (4.11), because the home game cannot see the visited world's creatures.*  an avatar's appearance comes from its home game, rendered or sampled from the player's own install. Two routes, both tested: (a) **compositing**: the home game renders the avatar and the visited world layers that image in using depth (prototype 5); (b) **sampling** the model, textures, and animations into the visited world (4.10). There are no fallback models (principle 16): every viewer owns the home game, so every viewer can render or sample the avatar. Skins load from the player's own accounts. *Supersedes "an original project-made model per world", the later "sampled models allowed, original model as fallback" wording, and "project-made or generated models as fallback" (all November 13, 2026).*
 2. **Archetype stats:** how the avatar maps onto the host world's stat model (health, stamina, carry weight).
 3. **Ability kit:** abilities run through the translation layer.
 
 ### 4.5 Identity and library (PROPOSED)
 
 - Phase 1 needs no accounts: the hub scans the Steam library locally and keeps the avatar profile on the player's PC.
+- **Session ownership check (principle 16):** before a player joins a session, the hub compares their library with the games used in that session and lists any that are missing; the player cannot join with gaps.
 - Minecraft sign-in stays with Microsoft's official launcher.
 - "One click" also means installing and version-pinning SKSE or Skyrim Platform, the Skyrim multiplayer layer, and Fabric, then warning players when a game update breaks them.
 - Central sign-in arrives with the central directory in phase 3 (section 5).
@@ -261,7 +263,7 @@ Research and sources: `docs/research/sampling-tools.md`.
 4. **Delivery:** each word uses the cone projectile of its first effect that has one. Sounds played are that projectile's sound and that effect's release sound.
 5. **Runtime loading:** a client mixin adds the cache's resource pack as an always-on pack, because Fabric API can only add packs that ship inside a mod. The server sends sound events by name, so it needs no copy of the sound files.
 6. **Spoken voice (importer version 1.1):** the importer finds each shout's lines in Skyrim's VoicePowers dialogue (one topic per phase: start short, start long, end short, end long, linked to the shout by a GetEquippedShout condition) for all 10 player voices, and samples them. The avatar file sets the voice type (default MaleEvenToned, PROPOSED; later read from the player's Skyrim character through home-world authority). Ability format 0.2 carries the lines.
-7. **Placeholders that remain (principle 14):** visuals (Minecraft gust and cloud particles) until prototype 5 decides between compositing and an effect player, and the bundled `force_shout` fallback, used only when nothing has been sampled.
+7. **Placeholders that remain (principle 14):** visuals (Minecraft gust and cloud particles) until prototype 5 decides between compositing and an effect player. The `force_shout` placeholder ability is no longer loaded (principle 16): without sampled Skyrim data the shout is unavailable and the player is told to run the importer. It remains only as the example file `protocol/examples/force_shout.json`.
 
 Status: the importer samples 119 shouts and 71 sound events from the owner's install in about 8 seconds. The test client loads Unrelenting Force with 3 words and finds every sound file. The owner playtested it in single player on November 13, 2026: it works as expected.
 
@@ -281,7 +283,7 @@ Still to define: the profile format, how each item appears in the destination wo
 ## 10. Legal Guardrails
 
 - Never distribute or commit game files. Game assets are only sampled at runtime from the player's own installs into a private local cache (4.10).
-- Cross-game avatars are rendered or sampled from the player's own installs (4.4, 4.10); any model the project ships is original, and generated art is a last resort (11.2). Use the player's own Minecraft skin.
+- Cross-game avatars are rendered or sampled from the player's own installs (4.4, 4.10); any model the project ships is original. Generated art is only for new things no supported game has (for example a portal's look), never a stand-in for a game's own asset (principle 16, 11.2). Use the player's own Minecraft skin.
 - Keep "Minecraft", "Skyrim", "Mojang", and "Bethesda" out of the project name.
 - Non-commercial (principle 13): no sales, paid features, paid early access, or ads.
 - A free mod is still bound by Mojang's EULA and usage guidelines and by Bethesda's modding terms. Review them once, including whether they allow sampling (4.10); see O14.
@@ -327,7 +329,7 @@ Use existing tools when they genuinely help, as long as they keep to our rules. 
 | Universal Moder | MIT | Reference: playbooks, field notes, compositing example | Not installed; read on GitHub when needed |
 | CustomMCglTF | MIT | glTF renderer for Minecraft | WATCH: 1.20.1 only, needs porting to 26.3 if route (b) is chosen |
 
-**Studied, not depended on:** Archipelago (MIT; its protocol shapes our item messages, 4.9.9), Wabbajack (model for one-click setup), Mod Organizer 2 and USVFS (MO2 is GPL-3.0; a model for installing without touching game folders). **Watch:** existing shout mods, blender-hkx, SkyMeshGLTF, VRM (for fallback avatars).
+**Studied, not depended on:** Archipelago (MIT; its protocol shapes our item messages, 4.9.9), Wabbajack (model for one-click setup), Mod Organizer 2 and USVFS (MO2 is GPL-3.0; a model for installing without touching game folders). **Watch:** blender-hkx, SkyMeshGLTF. *VRM was listed for fallback avatars; dropped with principle 16.*
 
 ## 12. Roadmap (DECIDED action plan, November 13, 2026)
 
@@ -476,6 +478,7 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 | 2026-11-13 | Sampling: the hub's asset importer loads sounds, textures, simple models, and game data from the player's own installs into a private local cache | 4.10. Never redistributed or committed; behavior is not sampled. Priority: sounds, then textures and data, then simple models; no animations |
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
+| 2026-11-13 | Owning the games is required, with no fallbacks: every player owns every game used in their session; the hub checks libraries before joining | Principle 16. Owner chose "the session's games" over "every supported game". Fallback sounds, models, VRM, and the placeholder ability removed |
 | 2026-11-13 | Single player first, multiplayer later, always designed with multiplayer in mind; LAN check postponed; no recruiting milestone | Principle 9 note; Phase 1 steps 7 and milestone |
 | 2026-11-13 | Existing shout mods evaluated: not reused | `docs/research/shout-mods.md` |
 | 2026-11-13 | Spoken shout voice sampled (importer 1.1); ability format 0.2 adds `voice` | 8.2 item 6; `protocol/ability.md` |
@@ -486,7 +489,7 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 | 2026-11-13 | Item messages and ledger to follow Archipelago's patterns (namespaced IDs, per-world data packages, indexed resync) | 4.9.9. PROPOSED, for prototype 4 |
 | 2026-11-13 | Owner keeps testing personally; Universal Moder approved, testing tools only on request | 11.2, O18 |
 | 2026-11-13 | Quality bar: Ready Player One-level polish; avatars appear as themselves at home-game fidelity | Principle 15. Owner's requirement: the actual Dragonborn in Minecraft |
-| 2026-11-13 | Avatar appearance comes from the home game, by compositing or sampling; project-made or generated models are fallback only | 4.4. Supersedes the earlier appearance wording |
+| 2026-11-13 | Avatar appearance comes from the home game, by compositing or sampling; project-made or generated models are fallback only | 4.4. Supersedes the earlier appearance wording. *Fallback part superseded the same day by principle 16* |
 | 2026-11-13 | Use existing tools when they help; Universal Moder evaluated and recommended as a plugin | 11.2 and `docs/research/universal-modder.md`. Install waits on the owner (O18); avatar compositing added to prototype 5 |
 | 2026-11-13 | Ability format 0.1 written as the first common-language spec, with neutral units | `protocol/ability.md` and schema. PROPOSED. Adapter and content files converted; shout behavior unchanged |
 | 2026-11-13 | Build plan adopted: phases 0 to 5 with a build, test, fix, commit loop per step | Section 12 replaced. Steps already finished are marked done |
@@ -494,7 +497,7 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 | 2026-11-13 | Prototype 5 added: home-world authority with background mode, tested by background client and by server | 4.11. Challenges 4.7 and 4.9; open option O15 until tested |
 | 2026-11-13 | Translation is the always-on base layer; home-world authority is an optional upgrade on the same common-language messages | 4.11. One system with an upgrade, not two systems. PROPOSED |
 | 2026-11-13 | Damage crosses worlds as a share of health plus a type, with a defense cap (default 50%); the visited world decides death | 4.12. PROPOSED (O16); visitor death in Skyrim PROPOSED (O17) |
-| 2026-11-13 | Avatars may use sampled models, not only original ones | 4.4. Original models stay as the PROPOSED fallback for viewers without the source game and for animation |
+| 2026-11-13 | Avatars may use sampled models, not only original ones | 4.4. Original models stay as the PROPOSED fallback for viewers without the source game and for animation. *Fallback superseded by principle 16* |
 
 ## 17. How We Use This Document
 

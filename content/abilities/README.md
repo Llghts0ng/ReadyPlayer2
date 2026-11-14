@@ -1,3 +1,3 @@
 # abilities
 
-One JSON file per ability, built from the effect vocabulary (master design 4.3). The Minecraft adapter bundles these into its mod file at build time.
+Game-neutral abilities that are not sampled from a game (none yet). Shouts come from each player's own Skyrim data through the importer; see `protocol/ability.md` for the format and `protocol/examples/` for an example.

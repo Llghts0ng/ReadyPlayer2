@@ -1,10 +1,10 @@
 {
 	"id": "dragonborn",
 	"display_name": "Dragonborn",
-	"_voice_type": "Skyrim voice type for the spoken shouts. One of: MaleEvenToned, MaleElfHaughty, MaleOrc, MaleKhajiit, MaleArgonian, FemaleEvenToned, FemaleElfHaughty, FemaleOrc, FemaleKhajiit, FemaleArgonian. PROPOSED default; the owner sets it to match their character. Later, home-world authority (master design 4.11) can read it from the player's Skyrim character.",
+	"home_game": "skyrim_special_edition",
+	"_voice_type": "Skyrim voice type for the spoken shouts. One of: MaleEvenToned, MaleElfHaughty, MaleOrc, MaleKhajiit, MaleArgonian, FemaleEvenToned, FemaleElfHaughty, FemaleOrc, FemaleKhajiit, FemaleArgonian. Owner confirmed MaleEvenToned (Lightsong, male Nord). Later read from the player's Skyrim character.",
 	"voice_type": "MaleEvenToned",
 	"shout": {
-		"sampled": "skyrim/shouts/unrelentingforceshout",
-		"placeholder": "force_shout"
+		"sampled": "skyrim/shouts/unrelentingforceshout"
 	}
 }

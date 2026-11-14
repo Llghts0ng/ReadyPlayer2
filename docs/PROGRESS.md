@@ -30,7 +30,7 @@ Phase 1 (see master design section 12 for detail):
 - [x] 5. Sampled Skyrim shout sounds and data (owner confirmed). Still to add: spoken voice (v1.1).
 - [~] 6. Effect player: moved to after prototype 5 (compositing may replace it).
 - [~] 7. LAN check: postponed; single player first, multiplayer later (always designed for it).
-- [x] Spoken shout voice (importer version 1.1): built; owner to test.
+- [x] Spoken shout voice (importer version 1.1): owner confirmed.
 - [ ] Finish Phase 1: tag `prototype-1` and do a tidy-up review.
 - [~] Demo video: moved to after prototype 5, once real visuals exist. No recruiting milestone.
 
@@ -107,8 +107,13 @@ Waiting on the owner:
   the key. Ability format 0.2 adds `voice`. Verified: builds, schema passes, the test client loads
   the voice lines with no missing sounds.
 
+- Owner confirmed the spoken voice works, and that the male even-toned voice is right. Recorded
+  principle 16: every player owns every game used in their session, with no fallbacks. The mod no
+  longer falls back to a placeholder shout; without sampled data the shout is unavailable with a
+  message. The placeholder moved to `protocol/examples/`. Builds; the missing-data message has not
+  been tried in game.
+
 **Broken or unconfirmed**
-- The spoken voice has not been heard in game yet (owner's test).
 - Owner playtested the sampled shout: it works as expected (task 2a).
 - Owner's PC (read locally): 61.6 GB RAM, AMD Ryzen 7 9800X3D (8 cores, 16 threads),
   NVIDIA GeForce RTX 5070 Ti. Relevant to a possible two-games-at-once test.

@@ -1,5 +1,5 @@
 {
-	"_comment": "PLACEHOLDER (principle 14). Used only when no sampled Skyrim shout is in the cache. Format: protocol/ability.md.",
+	"_comment": "Example and test file for protocol/ability.md. Not loaded by any adapter: shouts come only from sampled game data (principle 16).",
 	"format": "readyplayer2.ability/0.2",
 	"id": "force_shout",
 	"display_name": "Force Shout",

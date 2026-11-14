@@ -2,13 +2,16 @@ package readyplayer2.minecraft;
 
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import java.util.Optional;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import readyplayer2.minecraft.ability.AbilityDefinition;
@@ -20,67 +23,85 @@ import readyplayer2.minecraft.sampling.SkyrimShoutTranslator;
 /**
  * Entry point for the parts of the mod that run on the server (and in single player, on the
  * built-in server). The server decides what a shout hits, so every player sees the same result.
+ *
+ * Owning the games is a requirement (master design principle 16): the Dragonborn's shout comes only
+ * from the player's sampled Skyrim data. Without it the shout is unavailable and the player is told
+ * how to fix that; there is no placeholder fallback.
  */
 public class ReadyPlayer2 implements ModInitializer {
 	public static final String MOD_ID = "readyplayer2";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+	private static final String MISSING_DATA =
+			"No sampled Skyrim data found. Run the importer (importer/run-importer.cmd) on a PC that owns Skyrim, then restart.";
 
-	private static AbilityExecutor shout;
+	/** Empty when the sampled Skyrim data is missing. */
+	private static Optional<AbilityExecutor> shout = Optional.empty();
 
 	@Override
 	public void onInitialize() {
-		shout = new AbilityExecutor(loadDragonbornShout());
+		shout = loadDragonbornShout().map(AbilityExecutor::new);
 
 		// The client sends this message when the shout key goes down and comes up.
 		PayloadTypeRegistry.serverboundPlay().register(ShoutPayload.TYPE, ShoutPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ShoutPayload.TYPE, (payload, context) -> {
-			if (payload.pressed()) shout.startCharging(context.player());
-			else shout.release(context.player());
+			if (!payload.pressed()) {
+				shout.ifPresent(s -> s.release(context.player()));
+			} else if (withShout(context.player())) {
+				shout.get().startCharging(context.player());
+			}
 		});
-		ServerTickEvents.END_SERVER_TICK.register(server -> shout.tick(server));
+		ServerTickEvents.END_SERVER_TICK.register(server -> shout.ifPresent(s -> s.tick(server)));
 
 		// "/rp2 shout [words]" shouts that many words as if the key were held; "/rp2 cooldown" clears your cooldown.
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
 				dispatcher.register(Commands.literal("rp2")
 						.then(Commands.literal("shout")
 								.executes(ctx -> {
-									shout.shoutWords(ctx.getSource().getPlayerOrException(), shout.ability().words().size());
+									ServerPlayer player = ctx.getSource().getPlayerOrException();
+									if (withShout(player)) shout.get().shoutWords(player, shout.get().ability().words().size());
 									return 1;
 								})
 								.then(Commands.argument("words", IntegerArgumentType.integer(1, 3)).executes(ctx -> {
-									shout.shoutWords(ctx.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(ctx, "words"));
+									ServerPlayer player = ctx.getSource().getPlayerOrException();
+									if (withShout(player)) shout.get().shoutWords(player, IntegerArgumentType.getInteger(ctx, "words"));
 									return 1;
 								})))
 						.then(Commands.literal("cooldown").executes(ctx -> {
-							shout.resetCooldown(ctx.getSource().getPlayerOrException());
+							ServerPlayer player = ctx.getSource().getPlayerOrException();
+							if (withShout(player)) shout.get().resetCooldown(player);
 							return 1;
 						}))));
 	}
 
-	/** The Dragonborn's shout: sampled from the player's Skyrim install if available, else the placeholder. */
-	private static AbilityDefinition loadDragonbornShout() {
+	/** True if the shout is available; otherwise tells the player why not. */
+	private static boolean withShout(ServerPlayer player) {
+		if (shout.isPresent()) return true;
+		player.sendOverlayMessage(Component.literal(MISSING_DATA));
+		return false;
+	}
+
+	/** The Dragonborn's shout, translated from the player's sampled Skyrim data. */
+	private static Optional<AbilityDefinition> loadDragonbornShout() {
 		JsonObject dragonborn = SampleCache.bundled("avatars/dragonborn");
-		JsonObject avatar = dragonborn.getAsJsonObject("shout");
 		String voiceType = dragonborn.has("voice_type") ? dragonborn.get("voice_type").getAsString() : "MaleEvenToned";
-		String sampled = avatar.get("sampled").getAsString();
+		String sampled = dragonborn.getAsJsonObject("shout").get("sampled").getAsString();
 		var sampledShout = SampleCache.read(sampled);
-		if (sampledShout.isPresent()) {
-			var settings = SampleCache.read("skyrim/shout_settings").orElseGet(JsonObject::new);
-			AbilityDefinition ability = new SkyrimShoutTranslator(SampleCache.bundled("translation/skyrim"), settings)
-					.translate(sampledShout.get(), voiceType);
-			LOGGER.info("Loaded sampled shout '{}' from {} with {} word(s); voice {}: {}", ability.displayName(), SampleCache.root(),
-					ability.words().size(), voiceType, ability.voice());
-			for (AbilityDefinition.Word w : ability.words()) {
-				LOGGER.info("  {}: charge {}s, cooldown {}s, range {} m, cone {} degrees, sounds {}",
-						w.name(), w.chargeSeconds(), w.cooldownSeconds(), String.format("%.1f", w.target().rangeMeters()),
-						w.target().angleDegrees(), w.sounds());
-				for (AbilityDefinition.Effect e : w.effects()) LOGGER.info("    {}", e);
-			}
-			return ability;
+		if (sampledShout.isEmpty()) {
+			LOGGER.error("{} (looked for {}/{}.json)", MISSING_DATA, SampleCache.root(), sampled);
+			return Optional.empty();
 		}
-		LOGGER.warn("No sampled shout at {}/{}.json; using the placeholder. Run the importer to sample it from Skyrim.",
-				SampleCache.root(), sampled);
-		return AbilityDefinition.parse(SampleCache.bundled("abilities/" + avatar.get("placeholder").getAsString()));
+		var settings = SampleCache.read("skyrim/shout_settings").orElseGet(JsonObject::new);
+		AbilityDefinition ability = new SkyrimShoutTranslator(SampleCache.bundled("translation/skyrim"), settings)
+				.translate(sampledShout.get(), voiceType);
+		LOGGER.info("Loaded sampled shout '{}' from {} with {} word(s); voice {}: {}", ability.displayName(), SampleCache.root(),
+				ability.words().size(), voiceType, ability.voice());
+		for (AbilityDefinition.Word w : ability.words()) {
+			LOGGER.info("  {}: charge {}s, cooldown {}s, range {} m, cone {} degrees, sounds {}",
+					w.name(), w.chargeSeconds(), w.cooldownSeconds(), String.format("%.1f", w.target().rangeMeters()),
+					w.target().angleDegrees(), w.sounds());
+			for (AbilityDefinition.Effect e : w.effects()) LOGGER.info("    {}", e);
+		}
+		return Optional.of(ability);
 	}
 
 	public static Identifier id(String path) {

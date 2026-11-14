@@ -69,9 +69,10 @@ game-neutral way to write conditions is an open item for version 0.2.
 
 A sound is a name in the host game's sound naming scheme, for example
 `minecraft:entity.wind_charge.wind_burst`, or a sampled sound such as
-`rp2skyrim:vocshoutfxunrelentingforcethundera` that the importer placed in the player's cache. If a
-player's game has no sound by that name (for example they do not own the source game), it plays
-nothing. A game-neutral sound reference is an open item for version 0.2.
+`rp2skyrim:vocshoutfxunrelentingforcethundera` that the importer placed in the player's cache.
+Every player in a session owns every game used in it (master design principle 16), so every player
+has every sampled sound; there are no fallback sounds. A game-neutral sound reference is an open
+item for a later version.
 
 ## Voice
 
@@ -90,8 +91,8 @@ voice when they build the ability.
 
 ## Example
 
-The placeholder shout ([content/abilities/force_shout.json](../content/abilities/force_shout.json)),
-used only when nothing has been sampled:
+An example ability ([examples/force_shout.json](examples/force_shout.json)). It is a test file only;
+real shouts come from sampled game data:
 
 ```json
 {
@@ -116,7 +117,7 @@ used only when nothing has been sampled:
 
 ## Where this is used
 
-- `content/abilities/*.json`: abilities shipped with the project, read by the Minecraft adapter.
+- `content/abilities/*.json`: game-neutral abilities shipped with the project (none yet).
 - The Minecraft adapter's Skyrim translator produces the same structure in memory from a sampled
   shout (`adapters/minecraft/.../sampling/SkyrimShoutTranslator.java`).
 
