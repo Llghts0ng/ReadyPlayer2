@@ -40,14 +40,13 @@ it briefly the first time.
   recommendations go in as PROPOSED until the owner confirms them.
 - Mark facts you rely on but have not confirmed as UNVERIFIED.
 
-## Current phase: prototypes (master doc section 12)
-1. Dragonborn shout in Minecraft (Fabric mod). Start here.
-2. Steve block in single-player Skyrim (development test only).
-3. The same block in multiplayer on Skyrim Together Reborn and on SkyMP; decides the Skyrim layer.
-4. Portal loop: close one game, settle the item ledger, launch the other.
-5. Home-world authority with background mode: the home game (or its server) keeps the avatar's own
-   state while visiting; test the Minecraft-in-background direction first. Translation always
-   stays the base layer.
+## Build plan (master doc section 12)
+Phases 0 to 5: foundation; Dragonborn in Minecraft (prototype 1); Steve in Skyrim (prototype 2);
+choose the Skyrim multiplayer layer (prototype 3); portal loop (prototype 4); home authority
+(prototype 5). The current phase and next step are at the top of `docs/PROGRESS.md`.
+
+Every step follows one loop: build one small piece, the owner tests it in the game and reports
+(screenshot or precise description), fix what is wrong, commit, update `docs/PROGRESS.md`.
 
 ## Folder layout
 Each folder has a README saying what belongs there.

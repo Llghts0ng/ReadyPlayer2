@@ -211,7 +211,7 @@ Neither layer can keep vanilla quests private per player inside one shared Skyri
 
 ### 7.3 Building and mining (DECIDED: blocks first)
 
-**Phase 1:** Steve places and removes his own blocks in Skyrim. Builds last forever (may be revisited).
+**First:** Steve places and removes his own blocks in Skyrim. Builds last forever (may be revisited).
 
 **Constraints to design around:**
 
@@ -220,7 +220,7 @@ Neither layer can keep vanilla quests private per player inside one shared Skyri
 - **Save size:** thousands of permanent blocks may bloat saves. Consider a per-world block limit.
 - **Multiplayer:** other players only see blocks if the multiplayer layer syncs them (see 7.1).
 
-**Phase 2 (research):** mining Skyrim's normal terrain, for example by replacing terrain areas with Steve-minable objects.
+**Later (research):** mining Skyrim's normal terrain, for example by replacing terrain areas with Steve-minable objects.
 
 ### 7.4 Other Skyrim constraints
 
@@ -294,32 +294,64 @@ Still to define: the profile format, how each item appears in the destination wo
 
 The project owner does not program yet and will learn along the way. Claude writes and edits most of the code and directs each step. The owner tests on their own PC, since Skyrim and Minecraft run there, and reports what happens with screenshots and log files. Prototypes are run single-player only as a development test; the product itself is online only.
 
-## 12. Roadmap (PROPOSED)
+## 12. Roadmap (DECIDED action plan, November 13, 2026)
 
-**Phase 0: prove it with four prototypes.** Each answers a question that could change a decision.
+*These phases are the build plan. They are separate from the central server phases in section 5.*
 
-1. **Dragonborn shout in Minecraft** (Fabric mod). An easy, visible first demo. Status, November 13, 2026: the shout works in single player (confirmed by the owner) with placeholder sound, visuals and numbers. Next: replace the placeholders with samples from Skyrim (see `docs/research/sampling-tools.md`), then check that a second player on a LAN world sees it.
-2. **Steve block in single-player Skyrim.** Place, remove, and persist a block; observe NPC pathing and save size.
-3. **The same block in multiplayer, on Reborn and on SkyMP.** Do other players see it? This decides 7.1. Benchmark hardware here.
-4. **Portal loop, single player.** The hub closes one game, settles the ledger, and launches the other with the stone in your inventory.
-5. **Home-world authority with background mode (4.11).** A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time"); those stay in force unless this test justifies changing them. Translation remains the base layer whatever the result.
-   - **First, the cheap direction:** a Minecraft client in background mode behind Skyrim. Measure RAM, CPU, and GPU with and without background mode, and each subsystem's savings separately. Check that inventory changes made in Skyrim reach the Minecraft home game.
-   - **Then Skyrim behind Minecraft:** check whether Skyrim keeps running when unfocused, whether renderer hooking and sound blocking work through SKSE, whether a low frame rate is safe, and whether showing its inventory screen over Minecraft is practical.
-   - **Server-based home authority:** try SkyMP's server for the Dragonborn and a Minecraft server for Steve as the authority with no background client. List which calculations (for example armor reducing damage) only happen inside the running game.
-   - Record results here. Home-world authority stays an open option (O15), not a decision, until then.
+**How every step works:** Claude Code builds one small piece. The owner tests it in the game and reports what happened (a screenshot or a precise description). Claude Code fixes anything wrong, commits the work to Git, and updates `docs/PROGRESS.md`. Small steps keep problems easy to find and sessions short.
 
-**Then:**
+**Phase 0: Foundation**
 
-1. Spec: protocol, avatar format, world manifest, instance and portal model.
-2. Minecraft multiplayer through the Nexus.
-3. Skyrim adapter on the chosen layer.
-4. Ability translation for both avatars.
-5. Multiplayer portals and instance transfer.
-6. Library scan, installer, and hub UI.
-7. Rendezvous service (phase 2), then the central directory (phase 3).
-8. Research: mining Skyrim terrain.
-9. More games through the adapter SDK.
-10. Seeing players who are in other games.
+1. Organize the folders, `.gitignore`, license, and progress log. *Done.*
+2. Create a GitHub repository and push the project. Keep it private until there is a demo worth showing, then make it public. *Open: needs the owner's GitHub account.*
+
+**Phase 1: Dragonborn in Minecraft (prototype 1)**
+
+1. Set up Minecraft modding with a separate test profile. *Done: portable JDK 25 and Fabric's development client (8.1).*
+2. Write the first piece of the common language: just enough to describe one shout. *Partly done: the ability format and effect vocabulary exist inside the Minecraft adapter (4.3, 8.2); still to move into `protocol/` as a written spec.*
+3. Evaluate the existing shout mods and decide whether to reuse one. *Not done. The shout already works through sampling, so this now mainly checks whether an existing mod's visual effects could help the effect player.*
+4. Fus Ro Dah works in Minecraft through the common language, with placeholder sound and visuals. *Done; owner confirmed.*
+5. Sample the real shout sound from the Skyrim install. *Done: importer version 1 also samples words, timing, cooldowns, effects, and conditions (8.2); owner confirmed. Still to add: the spoken shout voice (version 1.1).*
+6. First version of the effect player, using Skyrim's own effect textures and settings. *Not started; needs a research spike on NIF particle systems (`docs/research/sampling-tools.md`, version 2).*
+7. Check that a second player on a LAN world sees the shout. *Not done.*
+
+**Milestone:** record a short video of the Dragonborn shouting mobs across Minecraft. Use it to recruit an experienced Skyrim modder; outside help pays off most right before the hard Skyrim phases.
+
+**Phase 2: Steve in Skyrim (prototype 2)**
+
+1. Check that SKSE and the multiplayer layers support the owner's Skyrim 1.7.104 (7.4).
+2. Set up Skyrim modding: a C++ toolchain and SKSE. This setup is heavier than Minecraft's.
+3. Steve places and removes a block in Skyrim, using Minecraft's real textures and sounds, sampled from the owner's install.
+4. Test the known problems: how NPCs behave around blocks, and what happens to save files (7.3).
+
+**Phase 3: Choose the Skyrim multiplayer layer (prototype 3)**
+
+Run the same block test on Skyrim Together Reborn and on SkyMP, and see which one lets another player see Steve's blocks. Measure the PC's load while doing so (4.7). Needs a second player (a friend or a second PC).
+
+**Decision:** which Skyrim layer the project builds on (O1).
+
+**Phase 4: The portal loop (prototype 4)**
+
+The first version of the hub and item ledger (4.9): walk into a portal in Minecraft carrying stone, the hub closes Minecraft and opens Skyrim, and the stone is in your inventory. This is the first moment the whole idea works end to end.
+
+**Phase 5: Home authority (prototype 5, 4.11)**
+
+A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time"). Those stay in force unless this test justifies changing them. Translation remains the base layer whatever the result.
+
+1. **Minecraft in the background behind Skyrim** (the cheap direction), with background mode turning off everything unneeded. Measure RAM, CPU, and GPU with and without background mode, and each subsystem's savings separately. Check that inventory changes made in Skyrim reach the Minecraft home game.
+2. **Server-based home authority** on SkyMP and the Minecraft server, with no background client. List which calculations (for example armor reducing damage) only happen inside the running game.
+3. **Skyrim in the background behind Minecraft** (the hard direction): check whether Skyrim keeps running when unfocused, whether renderer hooking and sound blocking work through SKSE, whether a low frame rate is safe, and whether showing its inventory screen over Minecraft is practical.
+
+**Decision:** whether home authority becomes the default upgrade on capable PCs (O15).
+
+**After the prototypes**
+
+1. Multiplayer portals between players and instance transfer.
+2. The hub's interface, library scan, and one-click game setup.
+3. The rendezvous service (server phase 2), then the central directory (server phase 3).
+4. More avatar abilities, translated for both avatars.
+5. More games through the adapter kit.
+6. Still to place in this plan, carried over from the earlier roadmap: the full spec (protocol, avatar format, world manifest, instance and portal model); research on mining Skyrim terrain; seeing players who are in other games.
 
 ## 13. Open Decisions
 
@@ -404,6 +436,7 @@ The project owner does not program yet and will learn along the way. Claude writ
 | 2026-11-13 | Sampling: the hub's asset importer loads sounds, textures, simple models, and game data from the player's own installs into a private local cache | 4.10. Never redistributed or committed; behavior is not sampled. Priority: sounds, then textures and data, then simple models; no animations |
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
+| 2026-11-13 | Build plan adopted: phases 0 to 5 with a build, test, fix, commit loop per step | Section 12 replaced. Steps already finished are marked done |
 | 2026-11-13 | Death rule changed: only items native to the world you die in follow its death rules; home gear and other worlds' items stay with you; origin decides | Principle 7; supersedes "for everything you carry". Owner chose option (b) |
 | 2026-11-13 | Prototype 5 added: home-world authority with background mode, tested by background client and by server | 4.11. Challenges 4.7 and 4.9; open option O15 until tested |
 | 2026-11-13 | Translation is the always-on base layer; home-world authority is an optional upgrade on the same common-language messages | 4.11. One system with an upgrade, not two systems. PROPOSED |

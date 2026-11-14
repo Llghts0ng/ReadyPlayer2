@@ -1,26 +1,42 @@
 # Progress log
 
 Read this at the start of every session. At the end of every session, add a new entry at the top
-of "Sessions" and update "Tasks". Decisions go in `MASTER_DESIGN.md`, not here.
+of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go in
+`MASTER_DESIGN.md`, not here.
+
+## Current phase and next step
+
+**Phase 1: Dragonborn in Minecraft (prototype 1).** The plan is in master design section 12.
+
+**Next step: Phase 1, step 2.** Write the minimal common-language spec for one shout in
+`protocol/`, using the ability format and effect vocabulary the Minecraft adapter already uses.
+
+Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
+fixes it, commits, and updates this file.
 
 ## Tasks
 
-Open, in rough order:
+Phase 0:
+- [x] Organize folders, `.gitignore`, license, progress log.
+- [ ] Create a private GitHub repository and push (needs the owner's GitHub account name and the
+  commit author name to use).
 
-1. ~~Step 1a: playtest the shout~~ Done: the owner confirmed the shout works.
-2. ~~Research before building~~ Done: see [research/sampling-tools.md](research/sampling-tools.md).
-   Approved by the owner and built as importer version 1 (master design 8.2).
-2a. ~~Playtest the sampled shout~~ Done: the owner confirmed it works as expected.
-2b. Next sampling steps: the spoken shout voice (version 1.1), then research the generic NIF
-   effect player for visuals (version 2).
-3. **Multiplayer check for prototype 1:** a second player on a LAN world sees the shout.
-4. **Owner to confirm:** master design 8.1 setup choices (PROPOSED); whether donations for server
-   costs are allowed (section 5, phase 3); the Git author name to use on commits.
-5. **Before prototype 2:** check whether SKSE, Skyrim Together Reborn, and SkyMP support
-   Skyrim 1.7.104 (the owner's version; master design 7.4).
-6. Prototype 5 (home-world authority, master design 4.11 and section 12), after the earlier
-   prototypes: start with a Minecraft client in background mode behind Skyrim.
-7. Tag `prototype-1` in Git once prototype 1 is done; tidy-up review at that milestone.
+Phase 1 (see master design section 12 for detail):
+- [x] 1. Minecraft modding setup.
+- [ ] 2. Minimal common-language spec for one shout in `protocol/` (format exists in the adapter).
+- [ ] 3. Evaluate existing shout mods (now mainly for their visual effects).
+- [x] 4. Shout working through the common language (owner confirmed).
+- [x] 5. Sampled Skyrim shout sounds and data (owner confirmed). Still to add: spoken voice (v1.1).
+- [ ] 6. First effect player with sampled textures and settings (research spike first).
+- [ ] 7. LAN check: a second player sees the shout.
+- [ ] Milestone: demo video; recruit a Skyrim modder. Then tag `prototype-1` and do a tidy-up review.
+
+Before Phase 2:
+- [ ] Check SKSE, Skyrim Together Reborn, and SkyMP support for Skyrim 1.7.104 (master design 7.4).
+
+Waiting on the owner:
+- [ ] Confirm master design 8.1 setup choices (PROPOSED).
+- [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
 ## Sessions
 
