@@ -9,10 +9,11 @@ of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go
 **Phase 1b: home-game feasibility (prototype 5's core tests, moved up).** Plan: master design section 12.
 Phase 1 (prototype 1) is finished and tagged `prototype-1`.
 
-**Next step: Phase 1b, step 3.** A Skyrim SKSE plugin that blocks Skyrim's sound and caps its frame
-rate while it runs in the background, then measure again and check that a low frame rate is safe.
-First: check SKSE and CommonLibSSE (NG or the GG fork) support for Skyrim 1.7.104, and agree with
-the owner how SKSE and Address Library get installed (they add files to the game folder).
+**Next step: Phase 1b, step 3a.** The owner downloads SKSE 2.3.1 and Address Library 13 from Nexus
+(free account) into Downloads; Claude installs them and `ReadyPlayer2.dll` (already built) into the
+Skyrim folder, listing every file in `docs/skyrim-installed-files.md`. The owner starts Skyrim through
+`skse64_loader.exe`; the log should say the plugin loaded in Skyrim 1.7.104. Step 3b then adds sound
+blocking and a frame cap.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -68,6 +69,12 @@ Waiting on the owner:
   keeps running when unfocused.
 - Phase 1b, step 2 measured: Skyrim behind Minecraft keeps running; hidden it costs 8.2% CPU and
   13.5% GPU, minimized 8.2% CPU and 1.4% GPU, 1.8 GB RAM either way. Sound keeps playing.
+
+- Built the Skyrim adapter's first plugin (`adapters/skyrim`, CommonLibSSE-NG 16.5.0 as a submodule,
+  Visual Studio 2022 Build Tools, vcpkg in `Tools/vcpkg`): it logs that it loaded and whether Skyrim is
+  in front or in the background. Checked: CommonLibSSE-NG supports 1.7.104 and is GPL-3.0-or-later;
+  SKSE 2.3.1 supports 1.7.104 (only on Nexus). Decided: copy plugins straight into the game's
+  `Data\SKSE\Plugins` and list every added file, rather than using Mod Organizer 2.
 
 **Broken or unconfirmed**
 - Entering background mode shows "Loading terrain" for 30 seconds (Minecraft waits to draw the new

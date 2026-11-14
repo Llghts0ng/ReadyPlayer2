@@ -1,0 +1,4 @@
+[submodule "adapters/skyrim/extern/CommonLibSSE-NG"]
+	path = adapters/skyrim/extern/CommonLibSSE-NG
+	url = https://github.com/alandtse/CommonLibSSE-NG.git
+	branch = ng

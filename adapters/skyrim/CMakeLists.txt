@@ -1,0 +1,32 @@
+cmake_minimum_required(VERSION 3.21)
+
+# Ready Player-2 Skyrim adapter: an SKSE plugin built on CommonLibSSE-NG (GPL-3.0-or-later),
+# pinned as a Git submodule in extern/CommonLibSSE-NG. Build with build.cmd.
+project(
+	ReadyPlayer2
+	LANGUAGES CXX
+	VERSION 0.1.0
+)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# Flat Skyrim (SE and AE, which includes 1.7.104); no VR.
+set(ENABLE_SKYRIM_SE ON CACHE BOOL " " FORCE)
+set(ENABLE_SKYRIM_AE ON CACHE BOOL " " FORCE)
+set(ENABLE_SKYRIM_VR OFF CACHE BOOL " " FORCE)
+set(BUILD_TESTS OFF CACHE BOOL "Disable CommonLib tests" FORCE)
+
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/extern/CommonLibSSE-NG CommonLibSSE EXCLUDE_FROM_ALL)
+get_target_property(COMMONLIB_SRC_DIR CommonLibSSE SOURCE_DIR)
+include(${COMMONLIB_SRC_DIR}/cmake/CommonLibSSE.cmake)
+
+# Uses Address Library, so the plugin keeps working across Skyrim updates.
+add_commonlibsse_plugin(${PROJECT_NAME}
+	AUTHOR "Ready Player-2 contributors"
+	SOURCES src/plugin.cpp
+)
+target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
+target_compile_definitions(${PROJECT_NAME} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+target_precompile_headers(${PROJECT_NAME} PRIVATE include/PCH.h)
+target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)

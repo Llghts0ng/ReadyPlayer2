@@ -346,7 +346,7 @@ Use existing tools when they genuinely help, as long as they keep to our rules. 
 | Mutagen | GPL-3.0-only | Reading Skyrim records for the importer | In use (0.54.4) |
 | FFmpeg | LGPL-2.1+ or GPL, by build | Converting game audio | In use; players install it |
 | Address Library for SKSE Plugins | Nexus Mods permissions, not open source (UNVERIFIED) | Skyrim plugins that survive game updates | Planned (Phase 2); players install it, never bundled |
-| CommonLibSSE-NG or the CommonLibSSE-GG fork | MIT | C++ foundation for the Skyrim adapter | Planned (Phase 2); choose by 1.7.104 support |
+| CommonLibSSE-NG (alandtse fork) | GPL-3.0-or-later (checked November 14, 2026; earlier listed as MIT) | C++ foundation for the Skyrim adapter | In use: 16.5.0, pinned as a Git submodule; supports Skyrim 1.7.104 (`RUNTIME_SSE_1_7_104`). The GG fork is not needed |
 | PyNifly (with Blender) | GPL-3.0 (UNVERIFIED) | Converting Skyrim meshes, skeletons, and animations to glTF | Planned for avatar route (b) |
 | Universal Moder | MIT | Reference: playbooks, field notes, compositing example | Not installed; read on GitHub when needed |
 | CustomMCglTF | MIT | glTF renderer for Minecraft | WATCH: 1.20.1 only, needs porting to 26.3 if route (b) is chosen |
@@ -543,6 +543,8 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
 | 2026-11-14 | Phase 1b, step 1 passed: Minecraft in background mode costs about 0.4% CPU, 0.2% GPU, and 2.3 GB RAM behind Skyrim on the owner's PC | Section 12. Known issue: 30-second loading screen when entering |
+| 2026-11-14 | Skyrim plugins are copied straight into `Data\SKSE\Plugins` with every added file listed, not installed through Mod Organizer 2 | Owner left it to Claude ("whatever is better for getting it to work"); MO2's support for Skyrim 1.7 is unconfirmed |
+| 2026-11-14 | Skyrim adapter built on CommonLibSSE-NG 16.5.0 (GPL-3.0-or-later), Visual Studio 2022 Build Tools, vcpkg; SKSE 2.3.1 and Address Library 13 for Skyrim 1.7.104 | 11.3; Phase 1b, step 3 |
 | 2026-11-14 | Phase 1b, step 2 passed: Skyrim keeps running behind Minecraft with `bAlwaysActive=1` in Skyrim.ini; minimized it costs about 8% CPU, 1.4% GPU, 1.8 GB RAM | Section 12. CPU and audio left for the step 3 plugin |
 | 2026-11-14 | Background frame cap applies only while nothing from that game is on screen; menus and composited avatars run at full frame rate | 4.11. Owner's requirement; rule PROPOSED |
 | 2026-11-13 | Two-game cap: each player runs only the visited world plus their own home game; other avatars sampled from the viewer's install | Principle 18. Resolves O20. Makes sampling models and animations required (4.4, 4.10) |
