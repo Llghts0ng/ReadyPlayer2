@@ -68,9 +68,10 @@ public class ReadyPlayer2 implements ModInitializer {
 					.translate(sampledShout.get());
 			LOGGER.info("Loaded sampled shout '{}' from {} with {} word(s)", ability.displayName(), SampleCache.root(), ability.words().size());
 			for (AbilityDefinition.Word w : ability.words()) {
-				LOGGER.info("  {}: charge {}s, cooldown {}s, range {} blocks, cone {} degrees, {} effect(s), sounds {}",
-						w.name(), w.chargeSeconds(), w.cooldownSeconds(), String.format("%.1f", w.target().range()),
-						w.target().angleDegrees(), w.effects().size(), w.sounds());
+				LOGGER.info("  {}: charge {}s, cooldown {}s, range {} m, cone {} degrees, sounds {}",
+						w.name(), w.chargeSeconds(), w.cooldownSeconds(), String.format("%.1f", w.target().rangeMeters()),
+						w.target().angleDegrees(), w.sounds());
+				for (AbilityDefinition.Effect e : w.effects()) LOGGER.info("    {}", e);
 			}
 			return ability;
 		}

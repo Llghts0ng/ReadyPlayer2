@@ -60,12 +60,12 @@ public final class SkyrimShoutTranslator {
 				break;
 			}
 		}
-		double unitsPerBlock = table.get("units_per_block").getAsDouble();
+		double unitsPerMeter = table.get("units_per_meter").getAsDouble();
 		double range = 8;
 		double angle = 60;
 		List<String> sounds = new ArrayList<>();
 		if (delivery != null) {
-			range = Math.min(table.get("max_range_blocks").getAsDouble(), delivery.get("range").getAsDouble() / unitsPerBlock);
+			range = Math.min(table.get("max_range_m").getAsDouble(), delivery.get("range").getAsDouble() / unitsPerMeter);
 			double spread = delivery.get("cone_spread").getAsDouble();
 			angle = table.get("cone_spread_is_half_angle").getAsBoolean() ? spread * 2 : spread;
 			addSound(sounds, delivery.get("sound"));
@@ -86,9 +86,9 @@ public final class SkyrimShoutTranslator {
 			double magnitude = effect.get("magnitude").getAsDouble();
 			Requirement requirement = both(conditions(effect.getAsJsonArray("conditions")), conditions(effect.getAsJsonArray("effect_conditions")));
 			effects.add(switch (rule.get("effect").getAsString()) {
-				case "knockback" -> new AbilityDefinition.Knockback(magnitude * rule.get("strength_per_magnitude").getAsDouble(),
-						magnitude * rule.get("lift_per_magnitude").getAsDouble(), requirement);
-				case "damage" -> new AbilityDefinition.Damage((float) (magnitude * table.get("health_scale").getAsDouble()), requirement);
+				case "knockback" -> new AbilityDefinition.Knockback(magnitude * rule.get("speed_mps_per_magnitude").getAsDouble(),
+						magnitude * rule.get("lift_mps_per_magnitude").getAsDouble(), requirement);
+				case "damage" -> new AbilityDefinition.Damage(magnitude / table.get("standard_health").getAsDouble(), requirement);
 				default -> throw new IllegalArgumentException("Unknown effect in translation table: " + rule.get("effect"));
 			});
 		}

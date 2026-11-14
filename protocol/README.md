@@ -1,3 +1,6 @@
 # protocol
 
-The common language every game adapter speaks: the effect vocabulary, item and avatar formats, and message schemas. Empty for now; the ability format moves here from the Minecraft adapter once a second game needs it.
+The common language every game adapter speaks: the effect vocabulary, item and avatar formats, and message schemas.
+
+- [ability.md](ability.md): the ability format, version 0.1 (one multi-word shout), with neutral units. [ability.schema.json](ability.schema.json) is the machine-checkable version.
+- Still to come: item, avatar, and world-manifest formats, and the Protobuf messages between running programs.

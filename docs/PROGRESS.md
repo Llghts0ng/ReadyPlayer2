@@ -8,8 +8,8 @@ of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go
 
 **Phase 1: Dragonborn in Minecraft (prototype 1).** The plan is in master design section 12.
 
-**Next step: Phase 1, step 2.** Write the minimal common-language spec for one shout in
-`protocol/`, using the ability format and effect vocabulary the Minecraft adapter already uses.
+**Next step: Phase 1, step 3.** Evaluate existing Minecraft shout mods, now mainly to see whether
+any of their visual effects could help the effect player (step 6). Research only; report first.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -23,7 +23,7 @@ Phase 0:
 
 Phase 1 (see master design section 12 for detail):
 - [x] 1. Minecraft modding setup.
-- [ ] 2. Minimal common-language spec for one shout in `protocol/` (format exists in the adapter).
+- [x] 2. Common-language spec: `protocol/ability.md` version 0.1 with a JSON Schema (owner to read it).
 - [ ] 3. Evaluate existing shout mods (now mainly for their visual effects).
 - [x] 4. Shout working through the common language (owner confirmed).
 - [x] 5. Sampled Skyrim shout sounds and data (owner confirmed). Still to add: spoken voice (v1.1).
@@ -75,6 +75,12 @@ Waiting on the owner:
 - Recorded in MASTER_DESIGN.md: new death rule (principle 7, superseding the old one), prototype 5
   "home-world authority with background mode" (4.11, roadmap), translation as the base layer with
   home authority as an optional upgrade, and the damage and death translation (4.12).
+
+- Wrote `protocol/ability.md` (ability format 0.1) and `protocol/ability.schema.json`. Switched the
+  adapter, `content/abilities/force_shout.json`, and `content/translation/skyrim.json` to the
+  protocol's neutral units (meters, share of health, meters per second). Checked: the mod builds,
+  the schema is valid, the placeholder file passes it, and the converted numbers equal the old
+  ones exactly, so the shout behaves the same.
 
 **Broken or unconfirmed**
 - Owner playtested the sampled shout: it works as expected (task 2a).

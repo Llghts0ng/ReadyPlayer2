@@ -1,0 +1,68 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "readyplayer2.ability/0.1",
+	"title": "Ready Player-2 ability, version 0.1",
+	"description": "A game-neutral ability. See ability.md for meanings and units.",
+	"type": "object",
+	"required": ["format", "id", "display_name", "words"],
+	"properties": {
+		"_comment": { "type": "string" },
+		"format": { "const": "readyplayer2.ability/0.1" },
+		"id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+		"display_name": { "type": "string", "minLength": 1 },
+		"words": {
+			"type": "array",
+			"minItems": 1,
+			"items": { "$ref": "#/$defs/word" }
+		}
+	},
+	"additionalProperties": false,
+	"$defs": {
+		"word": {
+			"type": "object",
+			"required": ["name", "charge_seconds", "cooldown_seconds", "target", "sounds", "effects"],
+			"properties": {
+				"name": { "type": "string", "minLength": 1 },
+				"charge_seconds": { "type": "number", "minimum": 0 },
+				"cooldown_seconds": { "type": "number", "minimum": 0 },
+				"target": { "$ref": "#/$defs/target" },
+				"sounds": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$" } },
+				"effects": { "type": "array", "items": { "$ref": "#/$defs/effect" } }
+			},
+			"additionalProperties": false
+		},
+		"target": {
+			"type": "object",
+			"required": ["shape", "range_m", "angle_degrees"],
+			"properties": {
+				"shape": { "const": "cone" },
+				"range_m": { "type": "number", "exclusiveMinimum": 0 },
+				"angle_degrees": { "type": "number", "exclusiveMinimum": 0, "maximum": 360 }
+			},
+			"additionalProperties": false
+		},
+		"effect": {
+			"oneOf": [
+				{
+					"type": "object",
+					"required": ["type", "share"],
+					"properties": {
+						"type": { "const": "damage" },
+						"share": { "type": "number", "minimum": 0 }
+					},
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"required": ["type", "speed_mps"],
+					"properties": {
+						"type": { "const": "knockback" },
+						"speed_mps": { "type": "number", "minimum": 0 },
+						"lift_mps": { "type": "number", "minimum": 0 }
+					},
+					"additionalProperties": false
+				}
+			]
+		}
+	}
+}

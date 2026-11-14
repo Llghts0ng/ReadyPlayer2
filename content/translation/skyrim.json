@@ -1,19 +1,19 @@
 {
-	"_comment": "How the Minecraft adapter translates sampled Skyrim data into Minecraft units (master design 4.2). These are project choices, not game data. Status: PROPOSED, tune after playtesting.",
+	"_comment": "How sampled Skyrim data becomes the common-language ability format (protocol/ability.md), in neutral units. These are project choices, not game data. Status: PROPOSED, tune after playtesting.",
 
-	"units_per_block": 70,
-	"_units_per_block": "Skyrim length units per Minecraft block. 1 Skyrim unit is about 1.43 cm and 1 block is 1 m.",
+	"units_per_meter": 70,
+	"_units_per_meter": "Skyrim length units per meter. 1 Skyrim unit is about 1.43 cm.",
 
-	"max_range_blocks": 48,
-	"_max_range_blocks": "Host-world bound: Minecraft only simulates entities near players, so very long Skyrim ranges are capped.",
+	"max_range_m": 48,
+	"_max_range_m": "Range cap. Minecraft only simulates entities near players, so very long Skyrim ranges are cut to this.",
 
 	"cone_spread_is_half_angle": true,
 
-	"health_scale": 0.2,
-	"_health_scale": "A starting Skyrim character has 100 health; a Minecraft player has 20.",
+	"standard_health": 100,
+	"_standard_health": "A standard (starting) Skyrim character's health. Damage magnitude divided by this gives the protocol's share of health.",
 
 	"archetypes": {
-		"Stagger": { "effect": "knockback", "strength_per_magnitude": 2.0, "lift_per_magnitude": 0.35 },
+		"Stagger": { "effect": "knockback", "speed_mps_per_magnitude": 40, "lift_mps_per_magnitude": 7 },
 		"ValueModifier:Health": { "effect": "damage" }
 	},
 

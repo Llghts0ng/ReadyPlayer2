@@ -66,6 +66,8 @@ When the layers conflict, the host layer bounds the avatar layer: the ability st
 
 Abilities are built from a fixed vocabulary of effects (`damage`, `knockback`, `spawn_object`, `remove_object`, `apply_status`). Each adapter translates them into native behavior scaled to the host world. Sandboxed scripts come later for mechanics the data format cannot express. This keeps new games cheap to add and downloaded avatars safe to load.
 
+**Written spec:** [protocol/ability.md](protocol/ability.md), version 0.1 (PROPOSED), with a JSON Schema. It uses neutral units that every adapter converts: meters, degrees, seconds, damage as a share of a standard character's health (matching 4.12), and pushes as speeds in meters per second. Version 0.1 defines `damage` and `knockback`; game-neutral conditions and sound references are open items for 0.2.
+
 ### 4.4 Avatar model (PROPOSED)
 
 1. **Appearance:** avatars may use models sampled from the player's own installs (DECIDED, 4.10), for example the Dragonborn's Skyrim model shown in Minecraft. An original project-made model per world remains as the fallback (PROPOSED), for two cases: a viewer who does not own the source game has no cached copy of the sampled model, and sampling skips animations, so a sampled character model needs the host world's own animations or it cannot move naturally. Skins load from the player's own accounts.
@@ -250,7 +252,7 @@ Neither layer can keep vanilla quests private per player inside one shared Skyri
 Research and sources: `docs/research/sampling-tools.md`.
 
 1. **Importer:** a .NET 10 program in `importer/` built on Mutagen (GPL-3.0-only, compatible with the project's GPLv3), with FFmpeg for audio. It samples every shout through the load order: words, recovery times, spells, effects with magnitudes and conditions, cone projectiles, game settings for word timing, and sound descriptors. Sounds become mono Ogg files in a resource pack in `cache/`.
-2. **Generic translation in the adapter:** `content/translation/skyrim.json` maps Skyrim effect archetypes to the effect vocabulary and sets the scaling (units per block, health scale, range cap, keyword-to-entity mapping). The translation table's numbers are PROPOSED and tuned by playtesting.
+2. **Generic translation in the adapter:** `content/translation/skyrim.json` maps Skyrim effect archetypes to the effect vocabulary and converts to the protocol's neutral units (Skyrim units per meter, standard Skyrim health, push speed per magnitude, range cap, keyword-to-entity mapping). The translation table's numbers are PROPOSED and tuned by playtesting.
 3. **Conditions:** the adapter evaluates the Skyrim condition functions it understands (`HasKeyword`, `GetIsID` for the player, and `GetGlobalValue` using the sampled starting value) with Skyrim's AND/OR rules. Any other function counts as false, so that effect is skipped.
 4. **Delivery:** each word uses the cone projectile of its first effect that has one. Sounds played are that projectile's sound and that effect's release sound.
 5. **Runtime loading:** a client mixin adds the cache's resource pack as an always-on pack, because Fabric API can only add packs that ship inside a mod. The server sends sound events by name, so it needs no copy of the sound files.
@@ -308,7 +310,7 @@ The project owner does not program yet and will learn along the way. Claude writ
 **Phase 1: Dragonborn in Minecraft (prototype 1)**
 
 1. Set up Minecraft modding with a separate test profile. *Done: portable JDK 25 and Fabric's development client (8.1).*
-2. Write the first piece of the common language: just enough to describe one shout. *Partly done: the ability format and effect vocabulary exist inside the Minecraft adapter (4.3, 8.2); still to move into `protocol/` as a written spec.*
+2. Write the first piece of the common language: just enough to describe one shout. *Done: [protocol/ability.md](protocol/ability.md) version 0.1 with a JSON Schema; the Minecraft adapter reads it and converts its neutral units.*
 3. Evaluate the existing shout mods and decide whether to reuse one. *Not done. The shout already works through sampling, so this now mainly checks whether an existing mod's visual effects could help the effect player.*
 4. Fus Ro Dah works in Minecraft through the common language, with placeholder sound and visuals. *Done; owner confirmed.*
 5. Sample the real shout sound from the Skyrim install. *Done: importer version 1 also samples words, timing, cooldowns, effects, and conditions (8.2); owner confirmed. Still to add: the spoken shout voice (version 1.1).*
@@ -436,6 +438,7 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 | 2026-11-13 | Sampling: the hub's asset importer loads sounds, textures, simple models, and game data from the player's own installs into a private local cache | 4.10. Never redistributed or committed; behavior is not sampled. Priority: sounds, then textures and data, then simple models; no animations |
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
+| 2026-11-13 | Ability format 0.1 written as the first common-language spec, with neutral units | `protocol/ability.md` and schema. PROPOSED. Adapter and content files converted; shout behavior unchanged |
 | 2026-11-13 | Build plan adopted: phases 0 to 5 with a build, test, fix, commit loop per step | Section 12 replaced. Steps already finished are marked done |
 | 2026-11-13 | Death rule changed: only items native to the world you die in follow its death rules; home gear and other worlds' items stay with you; origin decides | Principle 7; supersedes "for everything you carry". Owner chose option (b) |
 | 2026-11-13 | Prototype 5 added: home-world authority with background mode, tested by background client and by server | 4.11. Challenges 4.7 and 4.9; open option O15 until tested |

@@ -1,5 +1,6 @@
 {
-	"_comment": "PLACEHOLDER (principle 14). Used only when no sampled Skyrim shout is in the cache.",
+	"_comment": "PLACEHOLDER (principle 14). Used only when no sampled Skyrim shout is in the cache. Format: protocol/ability.md.",
+	"format": "readyplayer2.ability/0.1",
 	"id": "force_shout",
 	"display_name": "Force Shout",
 	"words": [
@@ -7,11 +8,11 @@
 			"name": "Force",
 			"charge_seconds": 0,
 			"cooldown_seconds": 5,
-			"target": { "shape": "cone", "range": 10, "angle_degrees": 70 },
+			"target": { "shape": "cone", "range_m": 10, "angle_degrees": 70 },
 			"sounds": ["minecraft:entity.ender_dragon.growl", "minecraft:entity.wind_charge.wind_burst"],
 			"effects": [
-				{ "type": "damage", "amount": 2 },
-				{ "type": "knockback", "strength": 2.5, "lift": 0.5 }
+				{ "type": "damage", "share": 0.1 },
+				{ "type": "knockback", "speed_mps": 50, "lift_mps": 10 }
 			]
 		}
 	]

@@ -8,12 +8,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
- * A game-neutral ability built from the effect vocabulary (master design 4.3). An ability has one
- * or more words: holding the key longer reaches later words, like Skyrim shouts.
+ * A game-neutral ability in the common-language format (protocol/ability.md, version 0.1). An
+ * ability has one or more words: holding the key longer reaches later words, like Skyrim shouts.
+ * All numbers are in the protocol's neutral units (meters, seconds, share of health, meters per
+ * second); {@link AbilityExecutor} converts them to Minecraft units.
  *
  * It comes either from a bundled JSON file (placeholders) or from a sampled Skyrim shout via
- * {@link readyplayer2.minecraft.sampling.SkyrimShoutTranslator}. The format moves to protocol/
- * once a second game reads it.
+ * {@link readyplayer2.minecraft.sampling.SkyrimShoutTranslator}.
  */
 public record AbilityDefinition(String id, String displayName, List<Word> words) {
 
@@ -21,8 +22,8 @@ public record AbilityDefinition(String id, String displayName, List<Word> words)
 	public record Word(String name, double chargeSeconds, double cooldownSeconds, Target target,
 			List<String> sounds, List<Effect> effects) {}
 
-	/** Which things a word affects. Only "cone" (in front of the user) exists so far. */
-	public record Target(String shape, double range, double angleDegrees) {}
+	/** Which things a word affects. Only "cone" (in front of the user) exists so far. Range in meters. */
+	public record Target(String shape, double rangeMeters, double angleDegrees) {}
 
 	/** Decides, per target, whether an effect applies (for example Skyrim's effect conditions). */
 	@FunctionalInterface
@@ -36,19 +37,23 @@ public record AbilityDefinition(String id, String displayName, List<Word> words)
 		Requirement requirement();
 	}
 
-	/** Hurts the target. Amount is in the host world's health units (Minecraft: 2 = one heart). */
-	public record Damage(float amount, Requirement requirement) implements Effect {}
+	/** Hurts the target by this share of a standard character's full health (0.1 = 10%). */
+	public record Damage(double share, Requirement requirement) implements Effect {}
 
-	/** Pushes the target away from the user. Lift adds upward motion. */
-	public record Knockback(double strength, double lift, Requirement requirement) implements Effect {}
+	/** Pushes the target away from the user at this speed (m/s), plus an upward speed (m/s). */
+	public record Knockback(double speedMps, double liftMps, Requirement requirement) implements Effect {}
 
-	/** Reads the bundled JSON format (see content/abilities/). */
+	public static final String FORMAT = "readyplayer2.ability/0.1";
+
+	/** Reads the JSON format defined in protocol/ability.md. */
 	public static AbilityDefinition parse(JsonObject json) {
+		String format = json.has("format") ? json.get("format").getAsString() : "(missing)";
+		if (!format.equals(FORMAT)) throw new IllegalArgumentException("Unsupported ability format " + format + "; expected " + FORMAT);
 		List<Word> words = new ArrayList<>();
 		for (JsonElement w : json.getAsJsonArray("words")) {
 			JsonObject word = w.getAsJsonObject();
 			JsonObject t = word.getAsJsonObject("target");
-			Target target = new Target(t.get("shape").getAsString(), t.get("range").getAsDouble(), t.get("angle_degrees").getAsDouble());
+			Target target = new Target(t.get("shape").getAsString(), t.get("range_m").getAsDouble(), t.get("angle_degrees").getAsDouble());
 			if (!target.shape().equals("cone")) throw new IllegalArgumentException("Unsupported target shape: " + target.shape());
 
 			List<String> sounds = new ArrayList<>();
@@ -59,9 +64,9 @@ public record AbilityDefinition(String id, String displayName, List<Word> words)
 				JsonObject e = element.getAsJsonObject();
 				String type = e.get("type").getAsString();
 				effects.add(switch (type) {
-					case "damage" -> new Damage(e.get("amount").getAsFloat(), Requirement.ALWAYS);
-					case "knockback" -> new Knockback(e.get("strength").getAsDouble(),
-							e.has("lift") ? e.get("lift").getAsDouble() : 0, Requirement.ALWAYS);
+					case "damage" -> new Damage(e.get("share").getAsDouble(), Requirement.ALWAYS);
+					case "knockback" -> new Knockback(e.get("speed_mps").getAsDouble(),
+							e.has("lift_mps") ? e.get("lift_mps").getAsDouble() : 0, Requirement.ALWAYS);
 					default -> throw new IllegalArgumentException("Effect '" + type + "' is not supported by the Minecraft adapter yet");
 				});
 			}

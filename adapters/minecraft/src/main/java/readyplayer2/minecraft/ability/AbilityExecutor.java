@@ -23,6 +23,11 @@ import net.minecraft.world.phys.Vec3;
  * cooldowns are all decided here, so every player sees the same result.
  */
 public class AbilityExecutor {
+	/** A standard Minecraft player's full health (10 hearts); damage shares are taken of this. */
+	private static final float STANDARD_HEALTH = 20f;
+	/** Minecraft speeds are blocks per tick; the protocol uses meters per second. */
+	private static final double TICKS_PER_SECOND = 20.0;
+
 	private final AbilityDefinition ability;
 	private final Map<UUID, Long> readyAtTick = new HashMap<>();
 	private final Map<UUID, Long> chargeStartTick = new HashMap<>();
@@ -113,7 +118,7 @@ public class AbilityExecutor {
 	}
 
 	private List<LivingEntity> findTargets(ServerPlayer player, ServerLevel level, Vec3 eye, Vec3 look, AbilityDefinition.Target target) {
-		double range = target.range();
+		double range = target.rangeMeters();
 		double minDot = Math.cos(Math.toRadians(target.angleDegrees() / 2));
 		AABB box = new AABB(eye, eye).inflate(range);
 		return level.getEntitiesOfClass(LivingEntity.class, box, e -> {
@@ -128,14 +133,15 @@ public class AbilityExecutor {
 	private void apply(AbilityDefinition.Effect effect, ServerPlayer player, ServerLevel level, LivingEntity target, Vec3 eye,
 			AbilityDefinition.Target area) {
 		switch (effect) {
-			case AbilityDefinition.Damage d -> target.hurtServer(level, player.damageSources().playerAttack(player), d.amount());
+			case AbilityDefinition.Damage d ->
+					target.hurtServer(level, player.damageSources().playerAttack(player), (float) (d.share() * STANDARD_HEALTH));
 			case AbilityDefinition.Knockback k -> {
 				Vec3 away = new Vec3(target.getX() - eye.x, 0, target.getZ() - eye.z);
 				Vec3 flat = away.lengthSqr() < 1.0e-4 ? new Vec3(player.getLookAngle().x, 0, player.getLookAngle().z) : away;
 				// Closer targets fly further; the host world's physics (gravity, friction) does the rest.
-				double falloff = 1.0 - 0.5 * Math.min(1.0, away.length() / area.range());
-				Vec3 push = flat.normalize().scale(k.strength() * falloff);
-				target.push(push.x, k.lift(), push.z);
+				double falloff = 1.0 - 0.5 * Math.min(1.0, away.length() / area.rangeMeters());
+				Vec3 push = flat.normalize().scale(k.speedMps() / TICKS_PER_SECOND * falloff);
+				target.push(push.x, k.liftMps() / TICKS_PER_SECOND, push.z);
 				target.needsSync = true;
 			}
 		}
@@ -149,7 +155,7 @@ public class AbilityExecutor {
 			level.playSound(null, eye.x, eye.y, eye.z, sound, SoundSource.PLAYERS, 2.0f, 1.0f);
 		}
 		// PLACEHOLDER visuals (principle 14) until the generic NIF effect player exists.
-		double particleRange = Math.min(word.target().range(), 16);
+		double particleRange = Math.min(word.target().rangeMeters(), 16);
 		for (double d = 1.5; d <= particleRange; d += 1.5) {
 			Vec3 p = eye.add(look.scale(d));
 			double spread = d * Math.tan(Math.toRadians(word.target().angleDegrees() / 2)) * 0.5 + 0.2;
