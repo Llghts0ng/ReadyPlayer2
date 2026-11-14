@@ -60,6 +60,10 @@ Waiting on the owner:
 - Recorded the owner's frame-rate requirement and the PROPOSED rule: cap only while nothing from the
   background game is on screen (master design 4.11).
 
+- With the owner's OK, backed up `Documents\My Games\Skyrim Special Edition\SkyrimPrefs.ini` to
+  `SkyrimPrefs.ini.rp2-backup-2026-11-14` and added `bAlwaysActive=1` under `[General]`. **To undo:**
+  delete SkyrimPrefs.ini and rename the backup back. Until undone, Skyrim keeps running when unfocused.
+
 **Broken or unconfirmed**
 - Entering background mode shows "Loading terrain" for 30 seconds (Minecraft waits to draw the new
   area). To fix later.
