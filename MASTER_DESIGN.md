@@ -254,6 +254,7 @@ Neither layer can keep vanilla quests private per player inside one shared Skyri
 - Skyrim Special Edition 1.6 on Steam only; no Skyrim VR; older versions deprecated or unsupported.
 - The owner's install (checked November 13, 2026) is version **1.7.104** with the Anniversary Edition Creation Club content and one extra plugin (`eoa_echoesofancients.esp`). Whether SKSE, Skyrim Together Reborn, and SkyMP support 1.7.104 is UNVERIFIED and must be checked before prototype 2. Anniversary Edition content may also have to match across all players in a session.
 - Found November 13, 2026: Address Library version 13 (August 27, 2026) supports 1.7.104. Mainline CommonLibSSE-NG has no 1.7 support; the MIT fork CommonLibSSE-GG has native 1.7.99 support (1.7.104 UNVERIFIED). A community guide reports SKSE 2.3.1 working on 1.7.104 (UNVERIFIED). Skyrim Together Reborn and SkyMP support for 1.7.104 is still unchecked.
+- **Pinned version (DECIDED November 14, 2026; owner: "do what is best for the project's success"): Skyrim SE/AE 1.6.1170.** It is the only version both multiplayer layers support: Skyrim Together Reborn (optional 1.6.1170 client; its main build targets 1.7.104) and SkyMP (its client supports versions up to 1.6.1170 only, per a SkyMP fork's release notes; official confirmation UNVERIFIED). Staying on 1.7.104 would rule out SkyMP before prototype 3 can compare the two. Matching tools: SKSE 2.2.6 (`skse64_1_6_1170.dll`, from skse.silverlock.org), Address Library (all-in-one 13 covers it), CommonLibSSE-NG (multi-runtime build). **How:** a separate test copy at `C:\Games\Skyrim RP2`, downgraded with Bethesda's own 1.6.1170 files downloaded through Steam's console (`download_depot 489830` depots 489831, 489832, 489833). The owner's Steam install stays untouched and keeps updating; Steam never touches the copy, so it cannot update it back. Later the hub must reproduce this for every player (one-click setup, 4.5).
 - All players in a session must run the same mods in the same load order; both layers recommend few other mods.
 - A new Reborn character must leave the opening Helgen sequence before connecting.
 
@@ -268,7 +269,8 @@ Neither layer can keep vanilla quests private per player inside one shared Skyri
 | Choice | Reason |
 | --- | --- |
 | Minecraft Java 26.3, Fabric Loader 0.20.1, Fabric API 0.166.2+26.3 | Newest stable release with Fabric support on November 13, 2026. Minecraft 26.x uses Mojang's own code names and needs Java 25. |
-| Stay on Minecraft 26.3 rather than 1.20.1 or 1.21.x | Checked November 13, 2026: 26.3 has native server transfers and cookies (1.20.5+), which portals need. Going back would mean rebuilding on older code. CustomMCglTF (1.20.1 only) would need porting, but it is only needed for avatar route (b). |
+| **Pin** Minecraft 26.3 rather than 1.20.1 or 1.21.x (DECIDED November 14, 2026) | Fabric API, Sodium, and Iris all support 26.3 (November 2026); Mojang's own code names; native transfers. Older versions gain nothing we need. |
+| Stay on Minecraft 26.3 rather than 1.20.1 or 1.21.x (earlier note) | Checked November 13, 2026: 26.3 has native server transfers and cookies (1.20.5+), which portals need. Going back would mean rebuilding on older code. CustomMCglTF (1.20.1 only) would need porting, but it is only needed for avatar route (b). |
 | Developer Java: a portable Eclipse Temurin JDK 25.0.5 in `Tools/`, not committed | No system-wide install; the launcher's bundled Java cannot compile code. |
 | Abilities use the effect vocabulary (`damage` and `knockback` so far), with one or more words per ability | First concrete use of 4.3. The format lives in the Minecraft adapter until `protocol/` exists. |
 | Shout input: hold the Z key (rebindable) to charge words, plus `/rp2 shout [words]` and `/rp2 cooldown` test commands; the server times the charge and decides what is hit | Every player sees the same result in multiplayer. |
@@ -345,7 +347,8 @@ Use existing tools when they genuinely help, as long as they keep to our rules. 
 | Minecraft server transfers and cookies | Built into the game | Portals between Minecraft worlds; carrying an avatar ID across | Planned (prototype 4 onward); confirmed present in 26.3 |
 | Mutagen | GPL-3.0-only | Reading Skyrim records for the importer | In use (0.54.4) |
 | FFmpeg | LGPL-2.1+ or GPL, by build | Converting game audio | In use; players install it |
-| Address Library for SKSE Plugins | Nexus Mods permissions, not open source (UNVERIFIED) | Skyrim plugins that survive game updates | Planned (Phase 2); players install it, never bundled |
+| Address Library for SKSE Plugins | Nexus Mods permissions, not open source (UNVERIFIED) | Skyrim plugins that survive game updates | In use from Phase 1b; players install it, never bundled |
+| SKSE64 2.2.6 | SKSE's own terms (UNVERIFIED) | Loads SKSE plugins in Skyrim 1.6.1170 | In use from Phase 1b; from skse.silverlock.org; players install it, never bundled |
 | CommonLibSSE-NG (alandtse fork) | GPL-3.0-or-later (checked November 14, 2026; earlier listed as MIT) | C++ foundation for the Skyrim adapter | In use: 16.5.0, pinned as a Git submodule; supports Skyrim 1.7.104 (`RUNTIME_SSE_1_7_104`). The GG fork is not needed |
 | PyNifly (with Blender) | GPL-3.0 (UNVERIFIED) | Converting Skyrim meshes, skeletons, and animations to glTF | Planned for avatar route (b) |
 | Universal Moder | MIT | Reference: playbooks, field notes, compositing example | Not installed; read on GitHub when needed |
@@ -481,6 +484,7 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 - Prototype 5: running Skyrim and Minecraft together needs roughly 32 GB of RAM without background mode (an unmeasured estimate).
 - ~~Prototype 5: Skyrim keeps running while unfocused when `bAlwaysActive=1` is set in its settings file.~~ *Confirmed November 14, 2026, with the setting in `Skyrim.ini` `[General]` (Phase 1b, step 2).*
 - Prototype 5: an SKSE plugin can skip Skyrim's 3D rendering, block its sound requests, and keep the menu layer, and Skyrim's physics and scripts tolerate a capped low frame rate.
+- The downgraded test copy at `C:\Games\Skyrim RP2` runs outside the Steam folder (with Steam running) and the Anniversary Edition content works in it after the downgrade.
 - Prototype 5: Skyrim's avatar-only image and depth can be exported each frame through an SKSE renderer hook or a ReShade add-on, fast enough to composite into Minecraft without visible lag.
 - Universal Moder's `um win` tools need no admin rights, and its plugin hooks only put its tool on the PATH (code not yet read).
 - Prototype 5: a game's server (SkyMP, Minecraft) holds enough of a character's state to act as home authority; armor and perk calculations may need the running game.
@@ -543,6 +547,7 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
 | 2026-11-14 | Phase 1b, step 1 passed: Minecraft in background mode costs about 0.4% CPU, 0.2% GPU, and 2.3 GB RAM behind Skyrim on the owner's PC | Section 12. Known issue: 30-second loading screen when entering |
+| 2026-11-14 | Version pins: Minecraft 26.3; Skyrim 1.6.1170, in a separate downgraded test copy | 7.4, 8.1. Owner delegated ("do what is best for the project's success"). 1.6.1170 is the only version both multiplayer layers support; 1.7.104 would rule out SkyMP |
 | 2026-11-14 | Skyrim plugins are copied straight into `Data\SKSE\Plugins` with every added file listed, not installed through Mod Organizer 2 | Owner left it to Claude ("whatever is better for getting it to work"); MO2's support for Skyrim 1.7 is unconfirmed |
 | 2026-11-14 | Skyrim adapter built on CommonLibSSE-NG 16.5.0 (GPL-3.0-or-later), Visual Studio 2022 Build Tools, vcpkg; SKSE 2.3.1 and Address Library 13 for Skyrim 1.7.104 | 11.3; Phase 1b, step 3 |
 | 2026-11-14 | Phase 1b, step 2 passed: Skyrim keeps running behind Minecraft with `bAlwaysActive=1` in Skyrim.ini; minimized it costs about 8% CPU, 1.4% GPU, 1.8 GB RAM | Section 12. CPU and audio left for the step 3 plugin |

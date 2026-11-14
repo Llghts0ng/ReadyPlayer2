@@ -9,11 +9,13 @@ of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go
 **Phase 1b: home-game feasibility (prototype 5's core tests, moved up).** Plan: master design section 12.
 Phase 1 (prototype 1) is finished and tagged `prototype-1`.
 
-**Next step: Phase 1b, step 3a.** The owner downloads SKSE 2.3.1 and Address Library 13 from Nexus
-(free account) into Downloads; Claude installs them and `ReadyPlayer2.dll` (already built) into the
-Skyrim folder, listing every file in `docs/skyrim-installed-files.md`. The owner starts Skyrim through
-`skse64_loader.exe`; the log should say the plugin loaded in Skyrim 1.7.104. Step 3b then adds sound
-blocking and a frame cap.
+**Next step: set up the Skyrim 1.6.1170 test copy, then Phase 1b, step 3a.** Versions are now pinned:
+Minecraft 26.3, Skyrim 1.6.1170 (master design 7.4). Steps: (1) copy the Steam Skyrim folder to
+`C:\Games\Skyrim RP2`; (2) the owner runs three `download_depot` commands in Steam's console;
+(3) check the file counts (489831: 16 files, 489832: 26, 489833: only the exe) and copy them into the
+test copy only; (4) install SKSE 2.2.6 (already downloaded from skse.silverlock.org), Address Library
+(owner downloads from Nexus), and `ReadyPlayer2.dll`, listing every file in
+`docs/skyrim-installed-files.md`; (5) start the test copy through `skse64_loader.exe` and read the log.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
