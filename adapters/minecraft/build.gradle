@@ -37,6 +37,12 @@ processResources {
 	filesMatching("fabric.mod.json") {
 		expand "version": version
 	}
+
+	// Shared ability files live in content/abilities/ at the repository root.
+	from("../../content/abilities") {
+		include "*.json"
+		into "readyplayer2/abilities"
+	}
 }
 
 tasks.withType(JavaCompile).configureEach {

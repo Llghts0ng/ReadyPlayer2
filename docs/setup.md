@@ -22,7 +22,7 @@ offline under a test username, so it cannot join online servers; that is expecte
 - Or type `/rp2 shout` in chat.
 - Everything alive in a 70 degree cone up to 10 blocks in front of you takes 1 heart of damage and
   is thrown back. Cooldown: 5 seconds.
-- Tune it in `adapters/minecraft/src/main/resources/readyplayer2/abilities/force_shout.json`,
+- Tune it in `content/abilities/force_shout.json`,
   then restart the test client.
 
 ## Building the mod file

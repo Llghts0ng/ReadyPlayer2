@@ -1,6 +1,10 @@
 # Ready Player-2: instructions for Claude Code
 
 ## Read first
+At the start of every session, read `docs/PROGRESS.md` to see what was done, what is broken, and
+what is next. At the end of every session, add an entry there with what was done, what is broken,
+and what is next, and update its task list.
+
 Before proposing changes, read `MASTER_DESIGN.md` in this folder. It records every decision,
 open question, and unverified assumption for the project. This file is the source of truth;
 the older copy in the project owner's claude.ai account is no longer kept in sync.
@@ -42,10 +46,19 @@ it briefly the first time.
 3. The same block in multiplayer on Skyrim Together Reborn and on SkyMP; decides the Skyrim layer.
 4. Portal loop: close one game, settle the item ledger, launch the other.
 
-## Folder layout (planned)
+## Folder layout
+Each folder has a README saying what belongs there.
+- `docs/`                guides, research notes, `PROGRESS.md`
+- `protocol/`            the common language (effects, items, avatars)
+- `content/`             data: `avatars/`, `abilities/`, `item-rules/`
 - `adapters/minecraft/`  Fabric mod
 - `adapters/skyrim/`     Skyrim plugin
-- `hub/`                 launcher app
-- `nexus/`               session coordinator
-- `protocol/`            shared message schemas
-- `docs/`                design notes and guides
+- `importer/`            sampling tools that read the player's game files
+- `hub/`                 launcher app (later)
+- `nexus/`               session coordinator (later)
+- `third_party/`         records and licenses of reused mods and tools
+- `cache/`               sampled game files; ignored by Git, never committed
+- `Tools/`               local developer tools (portable JDK); ignored by Git
+
+Git habits: commit after every working step with a clear message, tag milestones (for example
+`prototype-1`), and run a tidy-up review at the end of each prototype.

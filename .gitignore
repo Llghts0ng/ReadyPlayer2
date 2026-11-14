@@ -1,6 +1,31 @@
 # Local tools (portable JDK, installers). Never committed.
 Tools/
 
+# Sampled game files: each player's private cache, built from their own installs.
+# Only the README inside it is tracked.
+cache/*
+!cache/README.md
+
+# Game files must never be committed (master design 4.10 and section 10).
+# Skyrim archives, plugins, models, textures, audio, animations, scripts:
+*.bsa
+*.ba2
+*.esm
+*.esp
+*.esl
+*.nif
+*.dds
+*.xwm
+*.fuz
+*.lip
+*.hkx
+*.tri
+*.pex
+# Minecraft worlds and game jars (the Gradle wrapper jar is the only allowed jar):
+*.mca
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
 # Build output
 .gradle/
 build/
