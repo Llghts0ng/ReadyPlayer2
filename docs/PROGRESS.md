@@ -9,8 +9,11 @@ Open, in rough order:
 
 1. ~~Step 1a: playtest the shout~~ Done: the owner confirmed the shout works.
 2. ~~Research before building~~ Done: see [research/sampling-tools.md](research/sampling-tools.md).
-   **Waiting on the owner** to approve the recommendation (a .NET importer using Mutagen and FFmpeg;
-   version 1 = sampled sounds and data) and to install the .NET SDK.
+   Approved by the owner and built as importer version 1 (master design 8.2).
+2a. **Playtest the sampled shout** (owner): hold Z for one, two, or three words; check sounds,
+   push, cooldowns, and range. Tune `content/translation/skyrim.json` from the feedback.
+2b. Next sampling steps: the spoken shout voice (version 1.1), then research the generic NIF
+   effect player for visuals (version 2).
 3. **Multiplayer check for prototype 1:** a second player on a LAN world sees the shout.
 4. **Owner to confirm:** master design 8.1 setup choices (PROPOSED); whether donations for server
    costs are allowed (section 5, phase 3); the Git author name to use on commits.
@@ -45,10 +48,18 @@ Open, in rough order:
   `Skyrim - Sounds.bsa`; `Skyrim.esm` links shout → words → spells → effects → sounds; FFmpeg on
   this PC decodes xWMA and encodes Ogg. Report in `docs/research/sampling-tools.md`.
 
+- Installed the .NET 10 SDK (winget). Built `importer/` (Mutagen 0.54.4 and FFmpeg): it samples
+  119 shouts and 71 sound events into `cache/` in about 8 seconds. Reworked the mod: multi-word
+  shouts charged by holding Z, a generic Skyrim shout translator with condition support, a
+  translation table in `content/translation/skyrim.json`, and a client mixin that loads the cache's
+  sound pack. Verified in the test client log: the sampled shout loads with 3 words, the pack is
+  active, and no sound files are missing.
+
 **Broken or unconfirmed**
-- The shout's sound, particles, numbers, and name are placeholders under principle 14.
+- The sampled shout has not been playtested in game yet (task 2a).
+- The shout's visuals are still placeholders under principle 14; its sounds, numbers, and name are
+  now sampled.
 - Commits use a placeholder author name ("Ready Player-2").
 
 **Next**
-- Owner approves (or changes) the research recommendation and installs the .NET SDK; then Claude
-  builds importer version 1 (sampled shout sounds and data).
+- Owner playtests the sampled shout (task 2a); then tune, and start version 1.1 (spoken voice).

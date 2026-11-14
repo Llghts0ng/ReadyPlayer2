@@ -9,9 +9,14 @@ import net.minecraft.client.KeyMapping;
 import readyplayer2.minecraft.ReadyPlayer2;
 import readyplayer2.minecraft.network.ShoutPayload;
 
-/** Client half: listens for the shout key (Z by default, rebindable in Options > Controls) and tells the server. */
+/**
+ * Client half: reports when the shout key (Z by default, rebindable in Options > Controls) goes down
+ * and comes up. Hold it longer for more words. The sampled sounds load through
+ * {@link readyplayer2.minecraft.client.mixin.PackRepositoryMixin}.
+ */
 public class ReadyPlayer2Client implements ClientModInitializer {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(ReadyPlayer2.id("abilities"));
+	private boolean wasDown;
 
 	@Override
 	public void onInitializeClient() {
@@ -20,10 +25,13 @@ public class ReadyPlayer2Client implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (shoutKey.consumeClick()) {
-				if (client.player != null && ClientPlayNetworking.canSend(ShoutPayload.TYPE)) {
-					ClientPlayNetworking.send(ShoutPayload.INSTANCE);
-				}
+				// Clicks are not used; the held state below is what matters.
 			}
+			boolean down = shoutKey.isDown() && client.player != null;
+			if (down != wasDown && ClientPlayNetworking.canSend(ShoutPayload.TYPE)) {
+				ClientPlayNetworking.send(new ShoutPayload(down));
+			}
+			wasDown = down;
 		});
 	}
 }

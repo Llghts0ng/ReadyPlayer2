@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "readyplayer2.minecraft.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"PackRepositoryMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

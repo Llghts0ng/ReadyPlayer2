@@ -1,0 +1,8 @@
+{
+	"id": "dragonborn",
+	"display_name": "Dragonborn",
+	"shout": {
+		"sampled": "skyrim/shouts/unrelentingforceshout",
+		"placeholder": "force_shout"
+	}
+}

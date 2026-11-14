@@ -1,7 +1,10 @@
 package readyplayer2.minecraft;
 
+import com.google.gson.JsonObject;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.Commands;
@@ -11,6 +14,8 @@ import org.slf4j.LoggerFactory;
 import readyplayer2.minecraft.ability.AbilityDefinition;
 import readyplayer2.minecraft.ability.AbilityExecutor;
 import readyplayer2.minecraft.network.ShoutPayload;
+import readyplayer2.minecraft.sampling.SampleCache;
+import readyplayer2.minecraft.sampling.SkyrimShoutTranslator;
 
 /**
  * Entry point for the parts of the mod that run on the server (and in single player, on the
@@ -24,22 +29,54 @@ public class ReadyPlayer2 implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		AbilityDefinition definition = AbilityDefinition.loadBundled("force_shout");
-		shout = new AbilityExecutor(definition);
-		LOGGER.info("Loaded ability '{}' with {} effect(s)", definition.id(), definition.effects().size());
+		shout = new AbilityExecutor(loadDragonbornShout());
 
-		// The client sends this message when the player presses the shout key.
+		// The client sends this message when the shout key goes down and comes up.
 		PayloadTypeRegistry.serverboundPlay().register(ShoutPayload.TYPE, ShoutPayload.CODEC);
-		ServerPlayNetworking.registerGlobalReceiver(ShoutPayload.TYPE,
-				(payload, context) -> shout.tryUse(context.player()));
+		ServerPlayNetworking.registerGlobalReceiver(ShoutPayload.TYPE, (payload, context) -> {
+			if (payload.pressed()) shout.startCharging(context.player());
+			else shout.release(context.player());
+		});
+		ServerTickEvents.END_SERVER_TICK.register(server -> shout.tick(server));
 
-		// "/rp2 shout" does the same thing; handy for testing without the key.
+		// "/rp2 shout [words]" shouts right away; "/rp2 cooldown" clears your cooldown. For testing.
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
 				dispatcher.register(Commands.literal("rp2")
-						.then(Commands.literal("shout").executes(ctx -> {
-							shout.tryUse(ctx.getSource().getPlayerOrException());
+						.then(Commands.literal("shout")
+								.executes(ctx -> {
+									shout.fireNow(ctx.getSource().getPlayerOrException(), shout.ability().words().size());
+									return 1;
+								})
+								.then(Commands.argument("words", IntegerArgumentType.integer(1, 3)).executes(ctx -> {
+									shout.fireNow(ctx.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(ctx, "words"));
+									return 1;
+								})))
+						.then(Commands.literal("cooldown").executes(ctx -> {
+							shout.resetCooldown(ctx.getSource().getPlayerOrException());
 							return 1;
 						}))));
+	}
+
+	/** The Dragonborn's shout: sampled from the player's Skyrim install if available, else the placeholder. */
+	private static AbilityDefinition loadDragonbornShout() {
+		JsonObject avatar = SampleCache.bundled("avatars/dragonborn").getAsJsonObject("shout");
+		String sampled = avatar.get("sampled").getAsString();
+		var sampledShout = SampleCache.read(sampled);
+		if (sampledShout.isPresent()) {
+			var settings = SampleCache.read("skyrim/shout_settings").orElseGet(JsonObject::new);
+			AbilityDefinition ability = new SkyrimShoutTranslator(SampleCache.bundled("translation/skyrim"), settings)
+					.translate(sampledShout.get());
+			LOGGER.info("Loaded sampled shout '{}' from {} with {} word(s)", ability.displayName(), SampleCache.root(), ability.words().size());
+			for (AbilityDefinition.Word w : ability.words()) {
+				LOGGER.info("  {}: charge {}s, cooldown {}s, range {} blocks, cone {} degrees, {} effect(s), sounds {}",
+						w.name(), w.chargeSeconds(), w.cooldownSeconds(), String.format("%.1f", w.target().range()),
+						w.target().angleDegrees(), w.effects().size(), w.sounds());
+			}
+			return ability;
+		}
+		LOGGER.warn("No sampled shout at {}/{}.json; using the placeholder. Run the importer to sample it from Skyrim.",
+				SampleCache.root(), sampled);
+		return AbilityDefinition.parse(SampleCache.bundled("abilities/" + avatar.get("placeholder").getAsString()));
 	}
 
 	public static Identifier id(String path) {

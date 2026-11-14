@@ -1,14 +1,18 @@
 {
+	"_comment": "PLACEHOLDER (principle 14). Used only when no sampled Skyrim shout is in the cache.",
 	"id": "force_shout",
 	"display_name": "Force Shout",
-	"cooldown_seconds": 5,
-	"target": {
-		"shape": "cone",
-		"range": 10,
-		"angle_degrees": 70
-	},
-	"effects": [
-		{ "type": "damage", "amount": 2 },
-		{ "type": "knockback", "strength": 2.5, "lift": 0.5 }
+	"words": [
+		{
+			"name": "Force",
+			"charge_seconds": 0,
+			"cooldown_seconds": 5,
+			"target": { "shape": "cone", "range": 10, "angle_degrees": 70 },
+			"sounds": ["minecraft:entity.ender_dragon.growl", "minecraft:entity.wind_charge.wind_burst"],
+			"effects": [
+				{ "type": "damage", "amount": 2 },
+				{ "type": "knockback", "strength": 2.5, "lift": 0.5 }
+			]
+		}
 	]
 }

@@ -1,0 +1,33 @@
+{
+	"_comment": "How the Minecraft adapter translates sampled Skyrim data into Minecraft units (master design 4.2). These are project choices, not game data. Status: PROPOSED, tune after playtesting.",
+
+	"units_per_block": 70,
+	"_units_per_block": "Skyrim length units per Minecraft block. 1 Skyrim unit is about 1.43 cm and 1 block is 1 m.",
+
+	"max_range_blocks": 48,
+	"_max_range_blocks": "Host-world bound: Minecraft only simulates entities near players, so very long Skyrim ranges are capped.",
+
+	"cone_spread_is_half_angle": true,
+
+	"health_scale": 0.2,
+	"_health_scale": "A starting Skyrim character has 100 health; a Minecraft player has 20.",
+
+	"archetypes": {
+		"Stagger": { "effect": "knockback", "strength_per_magnitude": 2.0, "lift_per_magnitude": 0.35 },
+		"ValueModifier:Health": { "effect": "damage" }
+	},
+
+	"keywords": {
+		"_comment": "Which Minecraft entities count as having a Skyrim keyword, for HasKeyword conditions.",
+		"ImmuneStrongUnrelentingForce": [
+			"minecraft:ender_dragon",
+			"minecraft:wither",
+			"minecraft:warden",
+			"minecraft:iron_golem",
+			"minecraft:ravager"
+		]
+	},
+
+	"word_charge_settings": [null, "fShoutTime1", "fShoutTime2"],
+	"_word_charge_settings": "Skyrim game setting that holds how long the shout key must be held to reach each word."
+}

@@ -19,6 +19,13 @@ loom {
 			sourceSet sourceSets.client
 		}
 	}
+
+	// The test client and server read sampled files from the repository's cache/ folder.
+	runs {
+		configureEach {
+			vmArg "-Dreadyplayer2.cache=${rootProject.file('../../cache').absolutePath}"
+		}
+	}
 }
 
 dependencies {
@@ -38,10 +45,10 @@ processResources {
 		expand "version": version
 	}
 
-	// Shared ability files live in content/abilities/ at the repository root.
-	from("../../content/abilities") {
-		include "*.json"
-		into "readyplayer2/abilities"
+	// Shared data lives in content/ at the repository root (abilities, avatars, translation tables).
+	from("../../content") {
+		include "*/*.json"
+		into "readyplayer2"
 	}
 }
 

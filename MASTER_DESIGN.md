@@ -202,14 +202,22 @@ Neither layer can keep vanilla quests private per player inside one shared Skyri
 | --- | --- |
 | Minecraft Java 26.3, Fabric Loader 0.20.1, Fabric API 0.166.2+26.3 | Newest stable release with Fabric support on November 13, 2026. Minecraft 26.x uses Mojang's own code names and needs Java 25. |
 | Developer Java: a portable Eclipse Temurin JDK 25.0.5 in `Tools/`, not committed | No system-wide install; the launcher's bundled Java cannot compile code. |
-| The shout is named "Force Shout", not Skyrim's shout name or dragon words | Keeps Bethesda content out of the project (section 10). Uses only Minecraft's built-in sounds and particles. |
-| Abilities are JSON files using the effect vocabulary (`damage` and `knockback` so far); the adapter picks the sounds and particles | First concrete use of 4.3. The format lives in the Minecraft adapter until `protocol/` exists. |
-| Shout input: the Z key (rebindable) plus a `/rp2 shout` command; the server decides what is hit | Every player sees the same result in multiplayer. |
+| Abilities use the effect vocabulary (`damage` and `knockback` so far), with one or more words per ability | First concrete use of 4.3. The format lives in the Minecraft adapter until `protocol/` exists. |
+| Shout input: hold the Z key (rebindable) to charge words, plus `/rp2 shout [words]` and `/rp2 cooldown` test commands; the server times the charge and decides what is hit | Every player sees the same result in multiplayer. |
 | Testing uses Fabric's development client (`adapters/minecraft/run-test-client.cmd`) | Nothing is installed into the owner's `.minecraft` folder; it plays under an offline test name. A real launcher profile comes with the multiplayer test. |
 
-Starting tuning (expect changes after playtesting): 70 degree cone, 10 block range, 2 damage (one heart), knockback strength 2.5, 5 second cooldown.
+### 8.2 Sampled shout (DECIDED: owner approved the research recommendation, November 13, 2026)
 
-**Placeholders under principle 14:** the shout's look (Minecraft's dragon growl, wind-charge sound, and gust and cloud particles), its tuning numbers, and its name are temporary. They are to be replaced by the shout's own sound, effect settings, stats, and name sampled from the player's Skyrim install, through generic converters and a generic effect player.
+Research and sources: `docs/research/sampling-tools.md`.
+
+1. **Importer:** a .NET 10 program in `importer/` built on Mutagen (GPL-3.0-only, compatible with the project's GPLv3), with FFmpeg for audio. It samples every shout through the load order: words, recovery times, spells, effects with magnitudes and conditions, cone projectiles, game settings for word timing, and sound descriptors. Sounds become mono Ogg files in a resource pack in `cache/`.
+2. **Generic translation in the adapter:** `content/translation/skyrim.json` maps Skyrim effect archetypes to the effect vocabulary and sets the scaling (units per block, health scale, range cap, keyword-to-entity mapping). The translation table's numbers are PROPOSED and tuned by playtesting.
+3. **Conditions:** the adapter evaluates the Skyrim condition functions it understands (`HasKeyword`, `GetIsID` for the player, and `GetGlobalValue` using the sampled starting value) with Skyrim's AND/OR rules. Any other function counts as false, so that effect is skipped.
+4. **Delivery:** each word uses the cone projectile of its first effect that has one. Sounds played are that projectile's sound and that effect's release sound.
+5. **Runtime loading:** a client mixin adds the cache's resource pack as an always-on pack, because Fabric API can only add packs that ship inside a mod. The server sends sound events by name, so it needs no copy of the sound files.
+6. **Placeholders that remain (principle 14):** visuals (Minecraft gust and cloud particles) until the generic NIF effect player, the spoken shout voice (version 1.1), and the bundled `force_shout` fallback, used only when nothing has been sampled.
+
+Status: the importer samples 119 shouts and 71 sound events from the owner's install in about 8 seconds. The test client loads Unrelenting Force with 3 words and finds every sound file. In-game feel is still to be confirmed by the owner.
 
 ## 9. Items and Inventory
 
@@ -292,6 +300,8 @@ The project owner does not program yet and will learn along the way. Claude writ
 - A sampled Skyrim character model can be driven by Minecraft's player animations, and a sampled Minecraft model by Skyrim's, once converted (4.4).
 - Mojang's and Bethesda's terms allow sampling: loading one game's assets from the player's own install into a different game at runtime (4.10; reviewed under O14).
 - Prototype 1: the shout's key setting shows under "Ready Player-2" in Options > Controls (translation key format assumed).
+- Sampled shout (8.2): in spell effect conditions, "Subject" is the affected actor and "Target" is the caster; a projectile's cone spread is a half-angle in degrees; a spell is delivered by its first effect's projectile; Skyrim plays only the delivering effect's release sound and the projectile's sound.
+- Minecraft 26.3 positions only mono sounds in 3D (the importer converts to mono either way).
 - SKSE, Skyrim Together Reborn, and SkyMP support Skyrim SE 1.7.104, the owner's installed version (7.4).
 - Prototype 1: setting `needsSync` after `push()` sends the knockback to other players' screens (assumed to be the 26.x name for the older `hurtMarked`).
 
@@ -342,6 +352,7 @@ The project owner does not program yet and will learn along the way. Claude writ
 | 2026-11-13 | Non-commercial: no sales, paid features, paid early access, or ads | Principle 13; replaces "review terms before any monetization". A one-time terms review stays open (O14) |
 | 2026-11-13 | Sampling: the hub's asset importer loads sounds, textures, simple models, and game data from the player's own installs into a private local cache | 4.10. Never redistributed or committed; behavior is not sampled. Priority: sounds, then textures and data, then simple models; no animations |
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
+| 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
 | 2026-11-13 | Avatars may use sampled models, not only original ones | 4.4. Original models stay as the PROPOSED fallback for viewers without the source game and for animation |
 
 ## 17. How We Use This Document

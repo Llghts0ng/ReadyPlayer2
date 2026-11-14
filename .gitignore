@@ -30,6 +30,8 @@ cache/*
 !gradle/wrapper/gradle-wrapper.jar
 
 # Build output
+bin/
+obj/
 .gradle/
 build/
 out/
