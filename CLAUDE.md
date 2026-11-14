@@ -23,7 +23,10 @@ it briefly the first time.
 - Point out when an idea is weak or incorrect. Do not agree just to agree.
 - Keep game installs where Steam and the launchers put them. Never move or modify original game
   files; install mods the normal way, into a separate test profile for Minecraft.
-- Never commit game assets or anything copied from Skyrim or Minecraft. Original assets only.
+- Never commit or redistribute game files or anything copied from Skyrim or Minecraft. Committed
+  assets are original. Game assets may only be sampled at runtime from the player's own installs
+  (master doc 4.10).
+- The project is non-commercial: never add sales, paid features, paid early access, or ads.
 - Commit work with Git in small, clearly described steps so anything can be undone.
 - When a decision is made or changed, update the relevant section of `MASTER_DESIGN.md` and add
   a line to its Decision Log (section 16). Only the owner's confirmed choices are DECIDED; your own

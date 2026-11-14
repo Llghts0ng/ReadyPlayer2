@@ -40,12 +40,13 @@ First supported games: **Skyrim Special Edition** and **Minecraft Java Edition**
 10. **Built for fun with friends.** Anti-cheat and hiding IP addresses are not goals for now. Online only: there is no offline single-player version, and every world, including a private one, runs as an online instance.
 11. **Flawless transitions are the north star**, not a day-one feature.
 12. **Steve's building comes first.** Placing and removing blocks in Skyrim is built first; mining Skyrim's normal terrain is a later research item.
+13. **Non-commercial.** Ready Player-2 is never monetized: no sales, no paid features, no paid early access, and no ads.
 
 ## 4. Architecture
 
 ### 4.1 Components (PROPOSED)
 
-- **Hub app (launcher):** scans libraries, installs and pins the needed mod frameworks, launches games, hosts the avatar picker, manages sessions, and stores the player's avatar profile and item ledger. Suggested stack: Tauri.
+- **Hub app (launcher):** scans libraries, installs and pins the needed mod frameworks, launches games, hosts the avatar picker, manages sessions, and stores the player's avatar profile and item ledger. It also runs the asset importer that samples the player's own game installs (4.10). Suggested stack: Tauri.
 - **Nexus:** lightweight coordinator for sessions and portal routing between instances. It never simulates any game. It runs embedded in a host's hub, or standalone (section 5).
 - **World instances:** each instance is one world in one game. A Minecraft instance is a Minecraft server (or the game's own host mode for small groups). A Skyrim instance is the server program of the chosen Skyrim multiplayer layer.
 - **Adapters:** one per game, running inside the game. Minecraft: a Fabric mod with client and server halves. Skyrim: a plugin for whichever multiplayer layer is chosen (SKSE C++ for Skyrim Together Reborn, TypeScript for SkyMP).
@@ -110,6 +111,15 @@ Death follows the rules of the world you are in, for everything you carry. Cross
 7. **Minecraft death.** Items drop and can be recovered until they despawn.
 
 **Accepted consequences:** Skyrim death can undo items gained since the last save; dropped Minecraft items can be picked up by others.
+
+### 4.10 Sampling game assets (DECIDED)
+
+**Definition:** "sampling" means loading sounds, textures, simple models, and game data (stats, names, icons) from the player's own Skyrim and Minecraft installs at runtime.
+
+1. **Asset importer in the hub.** It reads the player's installed game files and converts them into a private local cache on that player's PC. Adapters load sampled assets from that cache.
+2. **Never redistributed.** Game files and converted copies are never committed, uploaded, shared between players, or bundled with the mod. Each player's cache is built from their own installs.
+3. **Assets only, not behavior.** Game behavior is never sampled. It comes from existing mods or our own code.
+4. **Priority order:** sounds first, then textures and data, then simple models. Animations are skipped.
 
 ## 5. Central Server Plan (PROPOSED)
 
@@ -211,10 +221,11 @@ Still to define: the profile format, how each item appears in the destination wo
 
 ## 10. Legal Guardrails
 
-- Never distribute game assets; everything loads from the player's own installed copy.
+- Never distribute or commit game files. Game assets are only sampled at runtime from the player's own installs into a private local cache (4.10).
 - Original meshes for cross-game avatars; use the player's own Minecraft skin rather than Mojang's default Steve art.
 - Keep "Minecraft", "Skyrim", "Mojang", and "Bethesda" out of the project name.
-- Review Mojang's EULA and Bethesda's modding terms before any monetization.
+- Non-commercial (principle 13): no sales, paid features, paid early access, or ads.
+- A free mod is still bound by Mojang's EULA and usage guidelines and by Bethesda's modding terms. Review them once, including whether they allow sampling (4.10); see O14.
 - License: GPLv3 for the whole project. If SkyMP is chosen, confirm its terms are compatible first.
 - Name: run a trademark search on "Ready Player-2" before building a community around it.
 
@@ -261,6 +272,7 @@ The project owner does not program yet and will learn along the way. Claude writ
 | O11 | Quest privacy model: personal plus shared instances (7.2) | OPEN |
 | O12 | Central directory as the long-term plan (section 5, phase 3) | PROPOSED |
 | O13 | Project name trademark check | OPEN |
+| O14 | One-time review of Mojang's and Bethesda's terms as they apply to a free mod, including sampling (section 10, 4.10) | OPEN |
 | S1-S5 | v1 scope (section 6) | PROPOSED |
 | O3 details | Item profile format, how items appear, balance caps | OPEN |
 
@@ -272,6 +284,7 @@ The project owner does not program yet and will learn along the way. Claude writ
 - Either layer can sync Steve's blocks, model, and abilities to other players.
 - The visitor-item snapshot (SKSE co-save) works alongside the chosen layer.
 - Hardware needs for a host running a game and a server together.
+- Mojang's and Bethesda's terms allow sampling: loading one game's assets from the player's own install into a different game at runtime (4.10; reviewed under O14).
 - Prototype 1: the shout's key setting shows under "Ready Player-2" in Options > Controls (translation key format assumed).
 - Prototype 1: setting `needsSync` after `push()` sends the knockback to other players' screens (assumed to be the 26.x name for the older `hurtMarked`).
 
@@ -319,6 +332,8 @@ The project owner does not program yet and will learn along the way. Claude writ
 | 2026-11-13 | Keizaal Online reviewed: evidence that SkyMP scales, not a base to build on | Strengthens the SkyMP lean for O1; a portal into Keizaal is a possible later partnership |
 | 2026-11-13 | `MASTER_DESIGN.md` in the repository is the source of truth | Replaces the claude.ai copy; decisions are logged here directly, and NOTES.md was retired |
 | 2026-11-13 | Prototype 1 built: Fabric mod with a data-driven Force Shout | Setup choices in 8.1 are PROPOSED until confirmed |
+| 2026-11-13 | Non-commercial: no sales, paid features, paid early access, or ads | Principle 13; replaces "review terms before any monetization". A one-time terms review stays open (O14) |
+| 2026-11-13 | Sampling: the hub's asset importer loads sounds, textures, simple models, and game data from the player's own installs into a private local cache | 4.10. Never redistributed or committed; behavior is not sampled. Priority: sounds, then textures and data, then simple models; no animations |
 
 ## 17. How We Use This Document
 
