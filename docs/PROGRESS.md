@@ -27,9 +27,12 @@ Phase 1 (see master design section 12 for detail):
 - [ ] 3. Evaluate existing shout mods (now mainly for their visual effects).
 - [x] 4. Shout working through the common language (owner confirmed).
 - [x] 5. Sampled Skyrim shout sounds and data (owner confirmed). Still to add: spoken voice (v1.1).
-- [ ] 6. First effect player with sampled textures and settings (research spike first).
+- [~] 6. Effect player: moved to after prototype 5 (compositing may replace it).
 - [ ] 7. LAN check: a second player sees the shout.
-- [ ] Milestone: demo video; recruit a Skyrim modder. Then tag `prototype-1` and do a tidy-up review.
+- [ ] Spoken shout voice (importer version 1.1).
+- [ ] Finish Phase 1: tag `prototype-1` and do a tidy-up review.
+- [~] Demo video: moved to after prototype 5, once real visuals exist. Recruiting can start with a
+  labeled work-in-progress clip before Phase 2 if the owner wants.
 
 Before Phase 2:
 - [ ] Check SKSE, Skyrim Together Reborn, and SkyMP support for Skyrim 1.7.104 (master design 7.4).
@@ -94,6 +97,9 @@ Waiting on the owner:
   planned dependencies (master design 11.3) and the decision to stay on 26.3. Studied
   Archipelago's protocol and proposed our item ID, data package, and ledger design
   (`docs/research/archipelago-protocol.md`, master design 4.9.9).
+
+- Owner decided: Universal Moder is not installed (read on GitHub when needed); the effect
+  player and demo video move to after prototype 5.
 
 **Broken or unconfirmed**
 - Owner playtested the sampled shout: it works as expected (task 2a).

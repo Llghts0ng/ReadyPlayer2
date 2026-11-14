@@ -346,10 +346,10 @@ Use existing tools when they genuinely help, as long as they keep to our rules. 
 3. Evaluate the existing shout mods and decide whether to reuse one. *Not done. The shout already works through sampling, so this now mainly checks whether an existing mod's visual effects could help the effect player.*
 4. Fus Ro Dah works in Minecraft through the common language, with placeholder sound and visuals. *Done; owner confirmed.*
 5. Sample the real shout sound from the Skyrim install. *Done: importer version 1 also samples words, timing, cooldowns, effects, and conditions (8.2); owner confirmed. Still to add: the spoken shout voice (version 1.1).*
-6. First version of the effect player, using Skyrim's own effect textures and settings. *Not started; needs a research spike on NIF particle systems (`docs/research/sampling-tools.md`, version 2).*
+6. ~~First version of the effect player~~ *Moved to after prototype 5 (owner's decision, November 13, 2026).* If avatar compositing works, Skyrim draws the shout's real visual effect and no effect player is needed. If it does not, build the generic NIF effect player then. Until then the shout keeps its placeholder visuals.
 7. Check that a second player on a LAN world sees the shout. *Not done.*
 
-**Milestone:** record a short video of the Dragonborn shouting mobs across Minecraft. Use it to recruit an experienced Skyrim modder; outside help pays off most right before the hard Skyrim phases.
+**Milestone (moved):** record the demo video of the Dragonborn shouting mobs across Minecraft once the real visuals exist, after prototype 5's compositing test or the effect player. Recruiting an experienced Skyrim modder was planned around this video, right before the hard Skyrim phases; it can still start before Phase 2 with a work-in-progress clip that labels the placeholder visuals. Phase 1 now ends with steps 3, 5 (spoken voice), and 7; then tag `prototype-1` and do a tidy-up review.
 
 **Phase 2: Steve in Skyrim (prototype 2)**
 
@@ -375,7 +375,7 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 1. **Minecraft in the background behind Skyrim** (the cheap direction), with background mode turning off everything unneeded. Measure RAM, CPU, and GPU with and without background mode, and each subsystem's savings separately. Check that inventory changes made in Skyrim reach the Minecraft home game.
 2. **Server-based home authority** on SkyMP and the Minecraft server, with no background client. List which calculations (for example armor reducing damage) only happen inside the running game.
 3. **Skyrim in the background behind Minecraft** (the hard direction): check whether Skyrim keeps running when unfocused, whether renderer hooking and sound blocking work through SKSE, whether a low frame rate is safe, and whether showing its inventory screen over Minecraft is practical.
-4. **Avatar compositing (4.4, route a):** Skyrim renders only the Dragonborn (and his shout effects) from Minecraft's camera, and his image and depth are composited into Minecraft's frame, following Universal Moder's GTA V + Minecraft technique (11.2). Measure the cost, and check depth sorting, animation sync, lag, and lighting mismatch. Also measure the multiplayer cost: every viewer who owns Skyrim must render every nearby Skyrim avatar. Sampling the model and animations (route b) stays the alternative.
+4. **Avatar compositing (4.4, route a):** Skyrim renders only the Dragonborn (and his shout effects) from Minecraft's camera, and his image and depth are composited into Minecraft's frame, following Universal Moder's GTA V + Minecraft technique (11.2). Measure the cost, and check depth sorting, animation sync, lag, and lighting mismatch. Also measure the multiplayer cost: every viewer who owns Skyrim must render every nearby Skyrim avatar. Sampling the model and animations (route b) stays the alternative. If compositing works, it also replaces Phase 1, step 6 (the effect player); if it fails, step 6 is built next.
 
 **Decision:** whether home authority becomes the default upgrade on capable PCs (O15).
 
@@ -475,6 +475,7 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 | 2026-11-13 | Sampling: the hub's asset importer loads sounds, textures, simple models, and game data from the player's own installs into a private local cache | 4.10. Never redistributed or committed; behavior is not sampled. Priority: sounds, then textures and data, then simple models; no animations |
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
+| 2026-11-13 | Effect player (Phase 1, step 6) and the demo video moved to after prototype 5 | Compositing may make the effect player unnecessary; placeholder visuals stay until then |
 | 2026-11-13 | Universal Moder not installed; read its files on GitHub when needed | O18. The VS Code extension cannot install plugins, and the owner tests personally |
 | 2026-11-13 | Stay on Minecraft 26.3 | 8.1. Native transfers and cookies are present; the survey's 1.21.x recommendation predates knowing we were on 26.3 |
 | 2026-11-13 | Planned dependencies recorded from the tools survey | 11.3; survey verified and corrected in `docs/research/tools-survey.md` |
