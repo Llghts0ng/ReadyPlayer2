@@ -9,9 +9,9 @@ of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go
 **Phase 1b: home-game feasibility (prototype 5's core tests, moved up).** Plan: master design section 12.
 Phase 1 (prototype 1) is finished and tagged `prototype-1`.
 
-**Next step: Phase 1b, step 1.** Minecraft in background mode behind Skyrim: a Fabric background
-mode (no 3D world rendering, no audio, the character parked in an empty dimension, a capped frame
-rate), then measure RAM, CPU, and GPU with and without it while Skyrim runs in front.
+**Next step: owner runs the Phase 1b, step 1 measurements** (three 60-second runs: Skyrim alone,
+Skyrim with Minecraft normal, Skyrim with Minecraft in background mode). Background mode and the
+measurement script are built; results land in `docs/measurements/phase1b.csv`.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -35,7 +35,8 @@ Phase 1 (see master design section 12 for detail):
 - [~] Demo video: moved to after prototype 5, once real visuals exist. No recruiting milestone.
 
 Phase 1b (home-game feasibility, master design section 12):
-- [ ] 1. Minecraft in background mode behind Skyrim: measure, unfocused, low frame rate.
+- [~] 1. Minecraft in background mode behind Skyrim: built (`/rp2 background on|off`,
+  `scripts/measure.cmd`); owner to measure.
 - [ ] 2. Skyrim behind Minecraft without a plugin (`bAlwaysActive`): measure.
 - [ ] 3. Skyrim modding setup and an SKSE plugin that skips rendering and sound. Includes checking SKSE
   and CommonLibSSE support for Skyrim 1.7.104 (master design 7.4).
@@ -128,6 +129,11 @@ Waiting on the owner:
 
 - Owner confirmed line of sight. Phase 1 finished: tidy-up review (setup guide, README, importer,
   content, and third_party READMEs updated to match what was built), tagged `prototype-1`.
+
+- Phase 1b, step 1 built: Minecraft background mode (no world rendering, sounds blocked at the
+  source, 10 fps cap, keeps running unfocused, player parked in an empty `limbo` dimension) and a
+  measurement script. Verified: builds, both mixins load, the script finds the game and records
+  it. Not yet tried in a world: the limbo dimension and the background command.
 
 **Broken or unconfirmed**
 - Owner playtested the sampled shout: it works as expected (task 2a).

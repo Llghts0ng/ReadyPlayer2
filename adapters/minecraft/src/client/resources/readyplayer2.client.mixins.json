@@ -3,7 +3,9 @@
 	"package": "readyplayer2.minecraft.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"PackRepositoryMixin"
+		"PackRepositoryMixin",
+		"GameRendererMixin",
+		"SoundManagerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

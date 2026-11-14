@@ -7,6 +7,8 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import readyplayer2.minecraft.ReadyPlayer2;
+import readyplayer2.minecraft.background.BackgroundPayload;
+import readyplayer2.minecraft.client.background.ClientBackgroundMode;
 import readyplayer2.minecraft.network.ShoutPayload;
 
 /**
@@ -22,6 +24,9 @@ public class ReadyPlayer2Client implements ClientModInitializer {
 	public void onInitializeClient() {
 		KeyMapping shoutKey = KeyMappingHelper.registerKeyMapping(
 				new KeyMapping("key.readyplayer2.shout", InputConstants.Type.KEYBOARD, InputConstants.KEY_Z, CATEGORY));
+
+		ClientPlayNetworking.registerGlobalReceiver(BackgroundPayload.TYPE,
+				(payload, context) -> ClientBackgroundMode.set(context.client(), payload.on()));
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (shoutKey.consumeClick()) {

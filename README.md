@@ -27,6 +27,7 @@ it reads assets from your own installs at runtime ("sampling") into a private lo
 | `hub/` | Launcher app (later) |
 | `nexus/` | Session coordinator (later) |
 | `third_party/` | Notes and licenses for reused mods and tools |
+| `scripts/` | Test helpers, such as the Phase 1b measurement script |
 | `cache/` | Your sampled game files; never uploaded |
 
 ## Getting started

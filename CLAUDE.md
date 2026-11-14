@@ -63,6 +63,7 @@ Each folder has a README saying what belongs there.
 - `hub/`                 launcher app (later)
 - `nexus/`               session coordinator (later)
 - `third_party/`         records and licenses of reused mods and tools
+- `scripts/`             test helpers, such as the Phase 1b measurement script
 - `cache/`               sampled game files; ignored by Git, never committed
 - `Tools/`               local developer tools (portable JDK); ignored by Git
 

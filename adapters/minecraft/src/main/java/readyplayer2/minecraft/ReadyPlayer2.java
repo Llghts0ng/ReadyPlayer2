@@ -16,6 +16,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import readyplayer2.minecraft.ability.AbilityDefinition;
 import readyplayer2.minecraft.ability.AbilityExecutor;
+import readyplayer2.minecraft.background.BackgroundMode;
+import readyplayer2.minecraft.background.BackgroundPayload;
 import readyplayer2.minecraft.network.ShoutPayload;
 import readyplayer2.minecraft.sampling.SampleCache;
 import readyplayer2.minecraft.sampling.SkyrimShoutTranslator;
@@ -43,6 +45,7 @@ public class ReadyPlayer2 implements ModInitializer {
 
 		// The client sends this message when the shout key goes down and comes up.
 		PayloadTypeRegistry.serverboundPlay().register(ShoutPayload.TYPE, ShoutPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(BackgroundPayload.TYPE, BackgroundPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ShoutPayload.TYPE, (payload, context) -> {
 			if (!payload.pressed()) {
 				shout.ifPresent(s -> s.release(context.player()));
@@ -70,7 +73,17 @@ public class ReadyPlayer2 implements ModInitializer {
 							ServerPlayer player = ctx.getSource().getPlayerOrException();
 							if (withShout(player)) shout.get().resetCooldown(player);
 							return 1;
-						}))));
+						}))
+						// "/rp2 background on|off": Phase 1b test of running Minecraft behind another game.
+						.then(Commands.literal("background")
+								.then(Commands.literal("on").executes(ctx -> {
+									BackgroundMode.enter(ctx.getSource().getPlayerOrException());
+									return 1;
+								}))
+								.then(Commands.literal("off").executes(ctx -> {
+									BackgroundMode.leave(ctx.getSource().getPlayerOrException());
+									return 1;
+								})))));
 	}
 
 	/** True if the shout is available; otherwise tells the player why not. */
