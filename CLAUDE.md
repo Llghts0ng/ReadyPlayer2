@@ -26,6 +26,9 @@ it briefly the first time.
 - Never commit or redistribute game files or anything copied from Skyrim or Minecraft. Committed
   assets are original. Game assets may only be sampled at runtime from the player's own installs
   (master doc 4.10).
+- Sample first (master doc principle 14): never hand-recreate a sound, texture, model, effect, or
+  stat that exists in a supported game. Build generic converters or players instead; placeholders
+  are temporary and must be labeled as such.
 - The project is non-commercial: never add sales, paid features, paid early access, or ads.
 - Commit work with Git in small, clearly described steps so anything can be undone.
 - When a decision is made or changed, update the relevant section of `MASTER_DESIGN.md` and add

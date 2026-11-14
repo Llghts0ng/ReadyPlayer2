@@ -41,6 +41,7 @@ First supported games: **Skyrim Special Edition** and **Minecraft Java Edition**
 11. **Flawless transitions are the north star**, not a day-one feature.
 12. **Steve's building comes first.** Placing and removing blocks in Skyrim is built first; mining Skyrim's normal terrain is a later research item.
 13. **Non-commercial.** Ready Player-2 is never monetized: no sales, no paid features, no paid early access, and no ads.
+14. **Sample first.** Anything that exists in a game we support (sounds, textures, models, effect settings, stats) is sampled from the player's own install (4.10), never hand-recreated. Where an engine cannot use sampled data directly, we build one generic player or converter that works for all data of that kind, never a recreation of one effect. Placeholders are allowed only temporarily.
 
 ## 4. Architecture
 
@@ -114,12 +115,13 @@ Death follows the rules of the world you are in, for everything you carry. Cross
 
 ### 4.10 Sampling game assets (DECIDED)
 
-**Definition:** "sampling" means loading sounds, textures, simple models, and game data (stats, names, icons) from the player's own Skyrim and Minecraft installs at runtime.
+**Definition:** "sampling" means loading sounds, textures, simple models, and game data (stats, names, icons, effect settings) from the player's own Skyrim and Minecraft installs at runtime. Principle 14 (sample first) makes it the default for anything that exists in a supported game.
 
 1. **Asset importer in the hub.** It reads the player's installed game files and converts them into a private local cache on that player's PC. Adapters load sampled assets from that cache.
 2. **Never redistributed.** Game files and converted copies are never committed, uploaded, shared between players, or bundled with the mod. Each player's cache is built from their own installs.
-3. **Assets only, not behavior.** Game behavior is never sampled. It comes from existing mods or our own code.
-4. **Priority order:** sounds first, then textures and data, then simple models. Animations are skipped.
+3. **Assets and data, not behavior.** Settings and stats are data and are sampled; game behavior (scripts, AI, engine logic) is never sampled. It comes from existing mods or our own code.
+4. **Generic converters and players.** When a host engine cannot use a kind of sampled data directly (for example Skyrim audio or Skyrim models in Minecraft), we build one converter or player that handles every file of that kind. Sampled stats still pass through the host world's scaling (4.2).
+5. **Priority order:** sounds first, then textures and data, then simple models. Animations are skipped.
 
 ## 5. Central Server Plan (PROPOSED)
 
@@ -205,6 +207,8 @@ Neither layer can keep vanilla quests private per player inside one shared Skyri
 | Testing uses Fabric's development client (`adapters/minecraft/run-test-client.cmd`) | Nothing is installed into the owner's `.minecraft` folder; it plays under an offline test name. A real launcher profile comes with the multiplayer test. |
 
 Starting tuning (expect changes after playtesting): 70 degree cone, 10 block range, 2 damage (one heart), knockback strength 2.5, 5 second cooldown.
+
+**Placeholders under principle 14:** the shout's look (Minecraft's dragon growl, wind-charge sound, and gust and cloud particles), its tuning numbers, and its name are temporary. They are to be replaced by the shout's own sound, effect settings, stats, and name sampled from the player's Skyrim install, through generic converters and a generic effect player.
 
 ## 9. Items and Inventory
 
@@ -335,6 +339,7 @@ The project owner does not program yet and will learn along the way. Claude writ
 | 2026-11-13 | Prototype 1 built: Fabric mod with a data-driven Force Shout | Setup choices in 8.1 are PROPOSED until confirmed |
 | 2026-11-13 | Non-commercial: no sales, paid features, paid early access, or ads | Principle 13; replaces "review terms before any monetization". A one-time terms review stays open (O14) |
 | 2026-11-13 | Sampling: the hub's asset importer loads sounds, textures, simple models, and game data from the player's own installs into a private local cache | 4.10. Never redistributed or committed; behavior is not sampled. Priority: sounds, then textures and data, then simple models; no animations |
+| 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Avatars may use sampled models, not only original ones | 4.4. Original models stay as the PROPOSED fallback for viewers without the source game and for animation |
 
 ## 17. How We Use This Document
