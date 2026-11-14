@@ -8,8 +8,9 @@ of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go
 
 **Phase 1: Dragonborn in Minecraft (prototype 1).** The plan is in master design section 12.
 
-**Next step: Phase 1, step 3.** Evaluate existing Minecraft shout mods, now mainly to see whether
-any of their visual effects could help the effect player (step 6). Research only; report first.
+**Next step: owner tests the spoken shout voice.** Hold Z: you should hear "FUS..." while charging and
+"RO!" or "RO DAH!" on release; a tap gives "FUS!". After that, Phase 1 is finished: tag
+`prototype-1`, tidy up, and start Phase 2 (Skyrim 1.7.104 version check first).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -24,15 +25,14 @@ Phase 0:
 Phase 1 (see master design section 12 for detail):
 - [x] 1. Minecraft modding setup.
 - [x] 2. Common-language spec: `protocol/ability.md` version 0.1 with a JSON Schema (owner to read it).
-- [ ] 3. Evaluate existing shout mods (now mainly for their visual effects).
+- [x] 3. Evaluate existing shout mods: neither reused (`docs/research/shout-mods.md`).
 - [x] 4. Shout working through the common language (owner confirmed).
 - [x] 5. Sampled Skyrim shout sounds and data (owner confirmed). Still to add: spoken voice (v1.1).
 - [~] 6. Effect player: moved to after prototype 5 (compositing may replace it).
-- [ ] 7. LAN check: a second player sees the shout.
-- [ ] Spoken shout voice (importer version 1.1).
+- [~] 7. LAN check: postponed; single player first, multiplayer later (always designed for it).
+- [x] Spoken shout voice (importer version 1.1): built; owner to test.
 - [ ] Finish Phase 1: tag `prototype-1` and do a tidy-up review.
-- [~] Demo video: moved to after prototype 5, once real visuals exist. Recruiting can start with a
-  labeled work-in-progress clip before Phase 2 if the owner wants.
+- [~] Demo video: moved to after prototype 5, once real visuals exist. No recruiting milestone.
 
 Before Phase 2:
 - [ ] Check SKSE, Skyrim Together Reborn, and SkyMP support for Skyrim 1.7.104 (master design 7.4).
@@ -101,7 +101,14 @@ Waiting on the owner:
 - Owner decided: Universal Moder is not installed (read on GitHub when needed); the effect
   player and demo video move to after prototype 5.
 
+- Evaluated existing shout mods (not reused). Built importer 1.1: the spoken shout voice for all
+  10 player voices (64 shouts have voice lines; 1,297 sound events, about 28 MB of cache). The mod
+  plays "FUS..." while charging and the ending on release; `/rp2 shout N` now behaves like holding
+  the key. Ability format 0.2 adds `voice`. Verified: builds, schema passes, the test client loads
+  the voice lines with no missing sounds.
+
 **Broken or unconfirmed**
+- The spoken voice has not been heard in game yet (owner's test).
 - Owner playtested the sampled shout: it works as expected (task 2a).
 - Owner's PC (read locally): 61.6 GB RAM, AMD Ryzen 7 9800X3D (8 cores, 16 threads),
   NVIDIA GeForce RTX 5070 Ti. Relevant to a possible two-games-at-once test.

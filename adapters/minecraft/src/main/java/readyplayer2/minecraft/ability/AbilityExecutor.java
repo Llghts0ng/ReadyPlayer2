@@ -19,8 +19,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Runs an {@link AbilityDefinition} on the server. The player holds the key to charge through the
- * words; the shout fires on release, or by itself once the last word is reached. Timing, hits, and
- * cooldowns are all decided here, so every player sees the same result.
+ * words; the shout fires on release, or by itself once the last word is reached. Timing, hits,
+ * cooldowns, and the voice are all decided here, so every player sees and hears the same result.
  */
 public class AbilityExecutor {
 	/** A standard Minecraft player's full health (10 hearts); damage shares are taken of this. */
@@ -28,9 +28,21 @@ public class AbilityExecutor {
 	/** Minecraft speeds are blocks per tick; the protocol uses meters per second. */
 	private static final double TICKS_PER_SECOND = 20.0;
 
+	/** One shout being charged. targetWords is 0 while the key is held, or a fixed count for /rp2 shout. */
+	private static final class Charge {
+		final long startTick;
+		final int targetWords;
+		boolean chargeVoicePlayed;
+
+		Charge(long startTick, int targetWords) {
+			this.startTick = startTick;
+			this.targetWords = targetWords;
+		}
+	}
+
 	private final AbilityDefinition ability;
 	private final Map<UUID, Long> readyAtTick = new HashMap<>();
-	private final Map<UUID, Long> chargeStartTick = new HashMap<>();
+	private final Map<UUID, Charge> charging = new HashMap<>();
 
 	public AbilityExecutor(AbilityDefinition ability) {
 		this.ability = ability;
@@ -43,39 +55,51 @@ public class AbilityExecutor {
 	/** The shout key went down. */
 	public void startCharging(ServerPlayer player) {
 		if (!canUse(player, true)) return;
-		chargeStartTick.put(player.getUUID(), player.level().getGameTime());
+		charging.put(player.getUUID(), new Charge(player.level().getGameTime(), 0));
 	}
 
 	/** The shout key came up. */
 	public void release(ServerPlayer player) {
-		Long start = chargeStartTick.remove(player.getUUID());
-		if (start == null) return;
-		double heldSeconds = (player.level().getGameTime() - start) / 20.0;
-		fire(player, wordsReached(heldSeconds));
+		Charge charge = charging.get(player.getUUID());
+		if (charge == null || charge.targetWords != 0) return;
+		charging.remove(player.getUUID());
+		fire(player, wordsReached(heldSeconds(player, charge)), charge);
 	}
 
-	/** Called every server tick: fires shouts that have reached their last word. */
+	/** Shouts the given number of words as if the key were held that long (the /rp2 shout command). */
+	public void shoutWords(ServerPlayer player, int words) {
+		if (!canUse(player, true)) return;
+		int target = Math.max(1, Math.min(words, ability.words().size()));
+		charging.put(player.getUUID(), new Charge(player.level().getGameTime(), target));
+	}
+
+	/** Called every server tick: plays the charging voice and fires shouts that are fully charged. */
 	public void tick(MinecraftServer server) {
-		if (chargeStartTick.isEmpty()) return;
-		double fullCharge = ability.words().getLast().chargeSeconds();
-		chargeStartTick.entrySet().removeIf(entry -> {
+		if (charging.isEmpty()) return;
+		charging.entrySet().removeIf(entry -> {
 			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
 			if (player == null) return true;
-			double held = (player.level().getGameTime() - entry.getValue()) / 20.0;
-			if (held < fullCharge) return false;
-			fire(player, ability.words().size());
+			Charge charge = entry.getValue();
+			double held = heldSeconds(player, charge);
+			int maxWords = charge.targetWords != 0 ? charge.targetWords : ability.words().size();
+
+			// Past the first word, Skyrim starts the drawn-out first word ("FUS...").
+			if (!charge.chargeVoicePlayed && maxWords > 1 && held >= ability.words().get(1).chargeSeconds()) {
+				playVoice(player, ability.voice().charge());
+				charge.chargeVoicePlayed = true;
+			}
+			if (held < ability.words().get(maxWords - 1).chargeSeconds()) return false;
+			fire(player, maxWords, charge);
 			return true;
 		});
 	}
 
-	/** Fires immediately with the given number of words (used by the /rp2 shout command). */
-	public void fireNow(ServerPlayer player, int words) {
-		if (!canUse(player, true)) return;
-		fire(player, Math.max(1, Math.min(words, ability.words().size())));
-	}
-
 	public void resetCooldown(ServerPlayer player) {
 		readyAtTick.remove(player.getUUID());
+	}
+
+	private static double heldSeconds(ServerPlayer player, Charge charge) {
+		return (player.level().getGameTime() - charge.startTick) / TICKS_PER_SECOND;
 	}
 
 	private int wordsReached(double heldSeconds) {
@@ -98,11 +122,19 @@ public class AbilityExecutor {
 		return false;
 	}
 
-	private void fire(ServerPlayer player, int wordCount) {
+	private void fire(ServerPlayer player, int wordCount, Charge charge) {
 		if (!canUse(player, false)) return;
 		AbilityDefinition.Word word = ability.words().get(wordCount - 1);
 		ServerLevel level = player.level();
-		readyAtTick.put(player.getUUID(), level.getGameTime() + Math.round(word.cooldownSeconds() * 20));
+		readyAtTick.put(player.getUUID(), level.getGameTime() + Math.round(word.cooldownSeconds() * TICKS_PER_SECOND));
+
+		// The spoken shout: one line for a single word, otherwise the charge line plus the ending.
+		if (wordCount == 1) {
+			playVoice(player, ability.voice().tap());
+		} else {
+			if (!charge.chargeVoicePlayed) playVoice(player, ability.voice().charge());
+			playVoice(player, ability.voice().release().get(wordCount));
+		}
 
 		Vec3 eye = player.getEyePosition();
 		Vec3 look = player.getLookAngle();
@@ -147,14 +179,23 @@ public class AbilityExecutor {
 		}
 	}
 
+	private static void playVoice(ServerPlayer player, String soundId) {
+		if (soundId == null) return;
+		playSound(player.level(), player.getEyePosition(), soundId);
+	}
+
+	/**
+	 * A direct sound event: clients look the id up in their resource packs (for sampled sounds, the
+	 * pack in their own cache), so the server needs no copy of the files.
+	 */
+	private static void playSound(ServerLevel level, Vec3 at, String soundId) {
+		Holder<SoundEvent> sound = Holder.direct(SoundEvent.createVariableRangeEvent(Identifier.parse(soundId)));
+		level.playSound(null, at.x, at.y, at.z, sound, SoundSource.PLAYERS, 2.0f, 1.0f);
+	}
+
 	private void present(ServerLevel level, Vec3 eye, Vec3 look, AbilityDefinition.Word word) {
-		for (String id : word.sounds()) {
-			// A direct sound event: clients look the id up in their resource packs (for sampled
-			// sounds, the pack in their own cache), so the server needs no copy of the files.
-			Holder<SoundEvent> sound = Holder.direct(SoundEvent.createVariableRangeEvent(Identifier.parse(id)));
-			level.playSound(null, eye.x, eye.y, eye.z, sound, SoundSource.PLAYERS, 2.0f, 1.0f);
-		}
-		// PLACEHOLDER visuals (principle 14) until the generic NIF effect player exists.
+		for (String id : word.sounds()) playSound(level, eye, id);
+		// PLACEHOLDER visuals (principle 14) until prototype 5 decides between compositing and an effect player.
 		double particleRange = Math.min(word.target().rangeMeters(), 16);
 		for (double d = 1.5; d <= particleRange; d += 1.5) {
 			Vec3 p = eye.add(look.scale(d));

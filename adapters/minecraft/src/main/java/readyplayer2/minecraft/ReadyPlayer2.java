@@ -39,16 +39,16 @@ public class ReadyPlayer2 implements ModInitializer {
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> shout.tick(server));
 
-		// "/rp2 shout [words]" shouts right away; "/rp2 cooldown" clears your cooldown. For testing.
+		// "/rp2 shout [words]" shouts that many words as if the key were held; "/rp2 cooldown" clears your cooldown.
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
 				dispatcher.register(Commands.literal("rp2")
 						.then(Commands.literal("shout")
 								.executes(ctx -> {
-									shout.fireNow(ctx.getSource().getPlayerOrException(), shout.ability().words().size());
+									shout.shoutWords(ctx.getSource().getPlayerOrException(), shout.ability().words().size());
 									return 1;
 								})
 								.then(Commands.argument("words", IntegerArgumentType.integer(1, 3)).executes(ctx -> {
-									shout.fireNow(ctx.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(ctx, "words"));
+									shout.shoutWords(ctx.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(ctx, "words"));
 									return 1;
 								})))
 						.then(Commands.literal("cooldown").executes(ctx -> {
@@ -59,14 +59,17 @@ public class ReadyPlayer2 implements ModInitializer {
 
 	/** The Dragonborn's shout: sampled from the player's Skyrim install if available, else the placeholder. */
 	private static AbilityDefinition loadDragonbornShout() {
-		JsonObject avatar = SampleCache.bundled("avatars/dragonborn").getAsJsonObject("shout");
+		JsonObject dragonborn = SampleCache.bundled("avatars/dragonborn");
+		JsonObject avatar = dragonborn.getAsJsonObject("shout");
+		String voiceType = dragonborn.has("voice_type") ? dragonborn.get("voice_type").getAsString() : "MaleEvenToned";
 		String sampled = avatar.get("sampled").getAsString();
 		var sampledShout = SampleCache.read(sampled);
 		if (sampledShout.isPresent()) {
 			var settings = SampleCache.read("skyrim/shout_settings").orElseGet(JsonObject::new);
 			AbilityDefinition ability = new SkyrimShoutTranslator(SampleCache.bundled("translation/skyrim"), settings)
-					.translate(sampledShout.get());
-			LOGGER.info("Loaded sampled shout '{}' from {} with {} word(s)", ability.displayName(), SampleCache.root(), ability.words().size());
+					.translate(sampledShout.get(), voiceType);
+			LOGGER.info("Loaded sampled shout '{}' from {} with {} word(s); voice {}: {}", ability.displayName(), SampleCache.root(),
+					ability.words().size(), voiceType, ability.voice());
 			for (AbilityDefinition.Word w : ability.words()) {
 				LOGGER.info("  {}: charge {}s, cooldown {}s, range {} m, cone {} degrees, sounds {}",
 						w.name(), w.chargeSeconds(), w.cooldownSeconds(), String.format("%.1f", w.target().rangeMeters()),

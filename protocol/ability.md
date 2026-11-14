@@ -1,12 +1,12 @@
-# Ability format, version 0.1
+# Ability format, version 0.2
 
 *Status: PROPOSED. The first piece of the common language (master design 4.3). Machine-checkable
 version: [ability.schema.json](ability.schema.json).*
 
 An **ability** is something an avatar can do in any world, described without reference to any one
 game. Each game's adapter turns it into native behavior, scaled and limited by that world's rules
-(master design 4.2). Version 0.1 covers exactly what the Dragonborn's shout needs; later versions
-add effects as abilities need them.
+(master design 4.2). Versions 0.1 and 0.2 cover exactly what the Dragonborn's shout needs; later
+versions add effects as abilities need them.
 
 Ability files are data that the project ships or samples, so they are JSON. Messages sent between
 running programs (hub, Nexus, adapters) are a separate part of the protocol and will use Protobuf
@@ -31,9 +31,10 @@ player's health and 10% of a standard Skyrim character's health (master design 4
 
 ```
 ability
-├── format         "readyplayer2.ability/0.1"
+├── format         "readyplayer2.ability/0.2"
 ├── id             short machine name, e.g. "force_shout"
 ├── display_name   what players see
+├── voice          optional: the avatar's spoken lines (see "Voice")
 └── words[]        one or more stages; holding the ability key longer reaches later words
     ├── name             what players see for this word
     ├── charge_seconds   how long the key must be held to reach this word (first word: 0)
@@ -72,6 +73,21 @@ A sound is a name in the host game's sound naming scheme, for example
 player's game has no sound by that name (for example they do not own the source game), it plays
 nothing. A game-neutral sound reference is an open item for version 0.2.
 
+## Voice
+
+Optional. The avatar's spoken lines, as sound names (see "Sounds"):
+
+| Field | Played when |
+| --- | --- |
+| `tap` | the ability fires on its first word |
+| `charge` | the user keeps holding past the first word |
+| `release` | the ability fires after charging; an object keyed by the number of words reached, from `"2"` |
+
+Example from a sampled Skyrim shout: `tap` is "FUS!", `charge` is the drawn-out "FUS...", and
+`release` holds "RO!" for 2 words and "RO DAH!" for 3. Which voice is used (for example a male or
+female voice) belongs to the avatar, not the ability, so adapters pick the lines for the avatar's
+voice when they build the ability.
+
 ## Example
 
 The placeholder shout ([content/abilities/force_shout.json](../content/abilities/force_shout.json)),
@@ -79,7 +95,7 @@ used only when nothing has been sampled:
 
 ```json
 {
-	"format": "readyplayer2.ability/0.1",
+	"format": "readyplayer2.ability/0.2",
 	"id": "force_shout",
 	"display_name": "Force Shout",
 	"words": [
@@ -107,3 +123,4 @@ used only when nothing has been sampled:
 ## Changes
 
 - 0.1 (2026-11-13): first version, covering one multi-word shout.
+- 0.2 (2026-11-13): optional `voice` (tap, charge, release lines).

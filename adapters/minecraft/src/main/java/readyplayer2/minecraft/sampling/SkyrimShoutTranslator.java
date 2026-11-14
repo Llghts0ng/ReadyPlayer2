@@ -29,7 +29,8 @@ public final class SkyrimShoutTranslator {
 		this.settings = shoutSettings;
 	}
 
-	public AbilityDefinition translate(JsonObject shout) {
+	/** @param voiceType the avatar's Skyrim voice type, for example "MaleEvenToned" */
+	public AbilityDefinition translate(JsonObject shout, String voiceType) {
 		List<AbilityDefinition.Word> words = new ArrayList<>();
 		var chargeSettings = table.getAsJsonArray("word_charge_settings");
 		int index = 0;
@@ -43,7 +44,8 @@ public final class SkyrimShoutTranslator {
 			words.add(translateWord(word, charge));
 			index++;
 		}
-		return new AbilityDefinition(shout.get("editor_id").getAsString(), shout.get("name").getAsString(), List.copyOf(words));
+		return new AbilityDefinition(shout.get("editor_id").getAsString(), shout.get("name").getAsString(), List.copyOf(words),
+				voice(shout.getAsJsonObject("voice"), voiceType));
 	}
 
 	private AbilityDefinition.Word translateWord(JsonObject word, double chargeSeconds) {
@@ -96,6 +98,27 @@ public final class SkyrimShoutTranslator {
 				? word.get("translation").getAsString() : word.get("editor_id").getAsString();
 		return new AbilityDefinition.Word(name, chargeSeconds, word.get("recovery_seconds").getAsDouble(),
 				new AbilityDefinition.Target("cone", range, angle), List.copyOf(sounds), List.copyOf(effects));
+	}
+
+	/**
+	 * Skyrim's shout voice phases: start short (one word), start long (holding past the first word),
+	 * end short (released on word 2), and end long (released on word 3).
+	 */
+	private static AbilityDefinition.Voice voice(JsonObject voice, String voiceType) {
+		if (voice == null) return AbilityDefinition.Voice.NONE;
+		java.util.Map<Integer, String> release = new java.util.HashMap<>();
+		String endShort = line(voice, "VoicePowerEndShort", voiceType);
+		String endLong = line(voice, "VoicePowerEndLong", voiceType);
+		if (endShort != null) release.put(2, endShort);
+		if (endLong != null) release.put(3, endLong);
+		return new AbilityDefinition.Voice(line(voice, "VoicePowerStartShort", voiceType),
+				line(voice, "VoicePowerStartLong", voiceType), java.util.Map.copyOf(release));
+	}
+
+	private static String line(JsonObject voice, String phase, String voiceType) {
+		if (!voice.has(phase)) return null;
+		JsonElement id = voice.getAsJsonObject(phase).get(voiceType);
+		return id == null || id.isJsonNull() ? null : id.getAsString();
 	}
 
 	private static void addSound(List<String> sounds, JsonElement id) {

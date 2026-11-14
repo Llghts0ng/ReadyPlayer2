@@ -3,12 +3,14 @@ package readyplayer2.minecraft.ability;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
- * A game-neutral ability in the common-language format (protocol/ability.md, version 0.1). An
+ * A game-neutral ability in the common-language format (protocol/ability.md, version 0.2). An
  * ability has one or more words: holding the key longer reaches later words, like Skyrim shouts.
  * All numbers are in the protocol's neutral units (meters, seconds, share of health, meters per
  * second); {@link AbilityExecutor} converts them to Minecraft units.
@@ -16,7 +18,15 @@ import net.minecraft.world.entity.LivingEntity;
  * It comes either from a bundled JSON file (placeholders) or from a sampled Skyrim shout via
  * {@link readyplayer2.minecraft.sampling.SkyrimShoutTranslator}.
  */
-public record AbilityDefinition(String id, String displayName, List<Word> words) {
+public record AbilityDefinition(String id, String displayName, List<Word> words, Voice voice) {
+
+	/**
+	 * The avatar's spoken lines, as sound names: tap (fired on the first word), charge (holding past
+	 * the first word), and release (keyed by the number of words reached, from 2). Any may be absent.
+	 */
+	public record Voice(String tap, String charge, Map<Integer, String> release) {
+		public static final Voice NONE = new Voice(null, null, Map.of());
+	}
 
 	/** One stage of the ability. Charge seconds is how long the key must be held to reach it. */
 	public record Word(String name, double chargeSeconds, double cooldownSeconds, Target target,
@@ -43,7 +53,7 @@ public record AbilityDefinition(String id, String displayName, List<Word> words)
 	/** Pushes the target away from the user at this speed (m/s), plus an upward speed (m/s). */
 	public record Knockback(double speedMps, double liftMps, Requirement requirement) implements Effect {}
 
-	public static final String FORMAT = "readyplayer2.ability/0.1";
+	public static final String FORMAT = "readyplayer2.ability/0.2";
 
 	/** Reads the JSON format defined in protocol/ability.md. */
 	public static AbilityDefinition parse(JsonObject json) {
@@ -73,6 +83,16 @@ public record AbilityDefinition(String id, String displayName, List<Word> words)
 			words.add(new Word(word.get("name").getAsString(), word.get("charge_seconds").getAsDouble(),
 					word.get("cooldown_seconds").getAsDouble(), target, List.copyOf(sounds), List.copyOf(effects)));
 		}
-		return new AbilityDefinition(json.get("id").getAsString(), json.get("display_name").getAsString(), List.copyOf(words));
+		Voice voice = Voice.NONE;
+		if (json.has("voice")) {
+			JsonObject v = json.getAsJsonObject("voice");
+			Map<Integer, String> release = new HashMap<>();
+			if (v.has("release")) {
+				for (var r : v.getAsJsonObject("release").entrySet()) release.put(Integer.parseInt(r.getKey()), r.getValue().getAsString());
+			}
+			voice = new Voice(v.has("tap") ? v.get("tap").getAsString() : null,
+					v.has("charge") ? v.get("charge").getAsString() : null, Map.copyOf(release));
+		}
+		return new AbilityDefinition(json.get("id").getAsString(), json.get("display_name").getAsString(), List.copyOf(words), voice);
 	}
 }

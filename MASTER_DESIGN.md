@@ -36,7 +36,7 @@ First supported games: **Skyrim Special Edition** and **Minecraft Java Edition**
 6. **Every item can travel to every world.** It may not function, or not function in a unique way, in the destination world.
 7. **Death follows the rules of the world you are in, for items native to that world.** When a character dies in a visited world, only items native to that world drop or are lost, following that world's death rules. Their home-game gear and items from any other world stay with them. An item's origin, not when it was obtained, decides this (see 4.9 and 4.12). *Supersedes the earlier rule "death follows the rules of the world you are in, for everything you carry" (November 13, 2026).*
 8. **Progress belongs to each player** and is saved when hopping between worlds. How private quests can be inside a shared Skyrim world is limited by the multiplayer layer (see 7.2).
-9. **Multiplayer is required.** Many players is the long-term goal, reached through many small instances.
+9. **Multiplayer is required.** *Build order (owner, November 13, 2026): make each feature work in single player first, then add multiplayer, but design every feature with multiplayer in mind (server-side decisions, messages other players' games can follow).* Many players is the long-term goal, reached through many small instances.
 10. **Built for fun with friends.** Anti-cheat and hiding IP addresses are not goals for now. Online only: there is no offline single-player version, and every world, including a private one, runs as an online instance.
 11. **Flawless transitions are the north star**, not a day-one feature.
 12. **Steve's building comes first.** Placing and removing blocks in Skyrim is built first; mining Skyrim's normal terrain is a later research item.
@@ -67,7 +67,7 @@ When the layers conflict, the host layer bounds the avatar layer: the ability st
 
 Abilities are built from a fixed vocabulary of effects (`damage`, `knockback`, `spawn_object`, `remove_object`, `apply_status`). Each adapter translates them into native behavior scaled to the host world. Sandboxed scripts come later for mechanics the data format cannot express. This keeps new games cheap to add and downloaded avatars safe to load.
 
-**Written spec:** [protocol/ability.md](protocol/ability.md), version 0.1 (PROPOSED), with a JSON Schema. It uses neutral units that every adapter converts: meters, degrees, seconds, damage as a share of a standard character's health (matching 4.12), and pushes as speeds in meters per second. Version 0.1 defines `damage` and `knockback`; game-neutral conditions and sound references are open items for 0.2.
+**Written spec:** [protocol/ability.md](protocol/ability.md), version 0.2 (PROPOSED), with a JSON Schema. It uses neutral units that every adapter converts: meters, degrees, seconds, damage as a share of a standard character's health (matching 4.12), and pushes as speeds in meters per second. Version 0.1 defines `damage` and `knockback`; game-neutral conditions and sound references are open items for 0.2.
 
 ### 4.4 Avatar model (PROPOSED)
 
@@ -260,7 +260,8 @@ Research and sources: `docs/research/sampling-tools.md`.
 3. **Conditions:** the adapter evaluates the Skyrim condition functions it understands (`HasKeyword`, `GetIsID` for the player, and `GetGlobalValue` using the sampled starting value) with Skyrim's AND/OR rules. Any other function counts as false, so that effect is skipped.
 4. **Delivery:** each word uses the cone projectile of its first effect that has one. Sounds played are that projectile's sound and that effect's release sound.
 5. **Runtime loading:** a client mixin adds the cache's resource pack as an always-on pack, because Fabric API can only add packs that ship inside a mod. The server sends sound events by name, so it needs no copy of the sound files.
-6. **Placeholders that remain (principle 14):** visuals (Minecraft gust and cloud particles) until the generic NIF effect player, the spoken shout voice (version 1.1), and the bundled `force_shout` fallback, used only when nothing has been sampled.
+6. **Spoken voice (importer version 1.1):** the importer finds each shout's lines in Skyrim's VoicePowers dialogue (one topic per phase: start short, start long, end short, end long, linked to the shout by a GetEquippedShout condition) for all 10 player voices, and samples them. The avatar file sets the voice type (default MaleEvenToned, PROPOSED; later read from the player's Skyrim character through home-world authority). Ability format 0.2 carries the lines.
+7. **Placeholders that remain (principle 14):** visuals (Minecraft gust and cloud particles) until prototype 5 decides between compositing and an effect player, and the bundled `force_shout` fallback, used only when nothing has been sampled.
 
 Status: the importer samples 119 shouts and 71 sound events from the owner's install in about 8 seconds. The test client loads Unrelenting Force with 3 words and finds every sound file. The owner playtested it in single player on November 13, 2026: it works as expected.
 
@@ -343,13 +344,13 @@ Use existing tools when they genuinely help, as long as they keep to our rules. 
 
 1. Set up Minecraft modding with a separate test profile. *Done: portable JDK 25 and Fabric's development client (8.1).*
 2. Write the first piece of the common language: just enough to describe one shout. *Done: [protocol/ability.md](protocol/ability.md) version 0.1 with a JSON Schema; the Minecraft adapter reads it and converts its neutral units.*
-3. Evaluate the existing shout mods and decide whether to reuse one. *Not done. The shout already works through sampling, so this now mainly checks whether an existing mod's visual effects could help the effect player.*
+3. Evaluate the existing shout mods and decide whether to reuse one. *Done: neither is reused (`docs/research/shout-mods.md`). They use vanilla or hand-made effects, and one has Skyrim-named assets of unclear origin.*
 4. Fus Ro Dah works in Minecraft through the common language, with placeholder sound and visuals. *Done; owner confirmed.*
-5. Sample the real shout sound from the Skyrim install. *Done: importer version 1 also samples words, timing, cooldowns, effects, and conditions (8.2); owner confirmed. Still to add: the spoken shout voice (version 1.1).*
+5. Sample the real shout sound from the Skyrim install. *Done: importer version 1 samples words, timing, cooldowns, effects, conditions, and sounds (8.2); version 1.1 adds the spoken shout voice for all 10 player voices ("FUS!", the drawn-out "FUS..." while charging, then "RO!" or "RO DAH!" on release). Owner confirmed version 1; voice awaits the owner's test.*
 6. ~~First version of the effect player~~ *Moved to after prototype 5 (owner's decision, November 13, 2026).* If avatar compositing works, Skyrim draws the shout's real visual effect and no effect player is needed. If it does not, build the generic NIF effect player then. Until then the shout keeps its placeholder visuals.
-7. Check that a second player on a LAN world sees the shout. *Not done.*
+7. Check that a second player on a LAN world sees the shout. *Postponed (owner, November 13, 2026): single player first, multiplayer later. The shout is already decided on the server and its sounds are sent by name, so it is built to work in multiplayer.*
 
-**Milestone (moved):** record the demo video of the Dragonborn shouting mobs across Minecraft once the real visuals exist, after prototype 5's compositing test or the effect player. Recruiting an experienced Skyrim modder was planned around this video, right before the hard Skyrim phases; it can still start before Phase 2 with a work-in-progress clip that labels the placeholder visuals. Phase 1 now ends with steps 3, 5 (spoken voice), and 7; then tag `prototype-1` and do a tidy-up review.
+**Milestone (moved):** record the demo video of the Dragonborn shouting mobs across Minecraft once the real visuals exist, after prototype 5's compositing test or the effect player. No recruiting milestone: the owner recruits help personally if needed. Phase 1 ends with the owner's test of the spoken voice; then tag `prototype-1` and do a tidy-up review.
 
 **Phase 2: Steve in Skyrim (prototype 2)**
 
@@ -475,6 +476,9 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 | 2026-11-13 | Sampling: the hub's asset importer loads sounds, textures, simple models, and game data from the player's own installs into a private local cache | 4.10. Never redistributed or committed; behavior is not sampled. Priority: sounds, then textures and data, then simple models; no animations |
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
+| 2026-11-13 | Single player first, multiplayer later, always designed with multiplayer in mind; LAN check postponed; no recruiting milestone | Principle 9 note; Phase 1 steps 7 and milestone |
+| 2026-11-13 | Existing shout mods evaluated: not reused | `docs/research/shout-mods.md` |
+| 2026-11-13 | Spoken shout voice sampled (importer 1.1); ability format 0.2 adds `voice` | 8.2 item 6; `protocol/ability.md` |
 | 2026-11-13 | Effect player (Phase 1, step 6) and the demo video moved to after prototype 5 | Compositing may make the effect player unnecessary; placeholder visuals stay until then |
 | 2026-11-13 | Universal Moder not installed; read its files on GitHub when needed | O18. The VS Code extension cannot install plugins, and the owner tests personally |
 | 2026-11-13 | Stay on Minecraft 26.3 | 8.1. Native transfers and cookies are present; the survey's 1.21.x recommendation predates knowing we were on 26.3 |

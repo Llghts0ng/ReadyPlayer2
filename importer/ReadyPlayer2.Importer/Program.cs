@@ -36,6 +36,7 @@ public static class Program
         Console.WriteLine($"Load order: {env.LoadOrder.Count} plugins");
 
         var sounds = new SoundSampler(dataFolder, options, SoundNamespace);
+        var voiceLines = VoiceLines.Find(env, links);
         var shoutsOut = Path.Combine(options.CacheFolder, "skyrim", "shouts");
         Directory.CreateDirectory(shoutsOut);
 
@@ -44,6 +45,7 @@ public static class Program
         {
             if (string.IsNullOrEmpty(shout.EditorID)) continue;
             var json = DescribeShout(shout, links, sounds);
+            json["voice"] = voiceLines.Sample(shout, sounds);
             File.WriteAllText(Path.Combine(shoutsOut, shout.EditorID.ToLowerInvariant() + ".json"),
                 json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
             count++;
@@ -176,33 +178,47 @@ sealed class SoundSampler
         if (descriptor?.EditorID == null) return null;
         if (sampledDescriptors.TryGetValue(descriptor.EditorID, out var existing)) return existing;
 
-        string eventName = descriptor.EditorID.ToLowerInvariant();
+        string? id = SampleFiles(descriptor.EditorID.ToLowerInvariant(),
+            descriptor.SoundFiles.Select(f => Normalize(f.DataRelativePath.Path)), descriptor.EditorID);
+        sampledDescriptors[descriptor.EditorID] = id;
+        return id;
+    }
+
+    /// Samples a set of game sound files as one Minecraft sound event (Minecraft picks one of them at
+    /// random each time, like Skyrim does). Returns the event id, or null if no file was found.
+    public string? SampleFiles(string eventName, IEnumerable<string> gamePaths, string owner)
+    {
         var entries = new JsonArray();
         int index = 0;
-        foreach (var gamePath in descriptor.SoundFiles)
+        foreach (var key in gamePaths)
         {
-            var key = Normalize(gamePath.DataRelativePath.Path);
             if (!archiveFiles.TryGetValue(key, out var file))
             {
-                Console.WriteLine($"  missing sound file {key} for {descriptor.EditorID}");
+                Console.WriteLine($"  missing sound file {key} for {owner}");
                 continue;
             }
-            string relative = $"skyrim/{eventName}/{index++}";
+            string relative = $"skyrim/{eventName.Replace('.', '/')}/{index++}";
             string target = Path.Combine(packRoot, "assets", ns, "sounds", relative.Replace('/', Path.DirectorySeparatorChar) + ".ogg");
             if (!File.Exists(target)) ConvertToOgg(file, key, target);
             entries.Add(new JsonObject { ["name"] = $"{ns}:{relative}" });
             FileCount++;
         }
-        if (entries.Count == 0)
-        {
-            sampledDescriptors[descriptor.EditorID] = null;
-            return null;
-        }
+        if (entries.Count == 0) return null;
         soundsJson[eventName] = new JsonObject { ["sounds"] = entries };
-        string id = $"{ns}:{eventName}";
-        sampledDescriptors[descriptor.EditorID] = id;
-        return id;
+        return $"{ns}:{eventName}";
     }
+
+    /// Voice files for one dialogue line and voice type, found by Skyrim's file naming rule:
+    /// sound\voice\<plugin>\<voice type>\<quest>_<topic>_<line form ID>_<response number>.fuz
+    public IEnumerable<string> VoiceFiles(string plugin, string voiceType, uint formId)
+    {
+        string folder = $"sound\\voice\\{plugin.ToLowerInvariant()}\\{voiceType.ToLowerInvariant()}\\";
+        string marker = $"_{formId:x8}_";
+        voiceIndex ??= archiveFiles.Keys.Where(k => k.StartsWith("sound\\voice\\")).ToLookup(k => k[..(k.LastIndexOf('\\') + 1)]);
+        return voiceIndex[folder].Where(k => k.Contains(marker)).OrderBy(k => k);
+    }
+
+    ILookup<string, string>? voiceIndex;
 
     void ConvertToOgg(IArchiveFile file, string gamePath, string target)
     {
@@ -295,6 +311,65 @@ static class Conditions
             });
         }
         return list;
+    }
+}
+
+/// Finds the spoken lines Skyrim plays when a player shouts. They are dialogue lines in the
+/// VoicePowers quest, one topic per phase (start short, start long, end short, end long), and each
+/// line names its shout with a GetEquippedShout condition. Generic: works for every shout.
+sealed class VoiceLines
+{
+    readonly Dictionary<FormKey, Dictionary<string, IDialogResponsesGetter>> byShout = new();
+    readonly List<string> playerVoiceTypes;
+
+    VoiceLines(List<string> playerVoiceTypes) => this.playerVoiceTypes = playerVoiceTypes;
+
+    public static VoiceLines Find(IGameEnvironment<ISkyrimMod, ISkyrimModGetter> env, ILinkCache links)
+    {
+        // The player's possible voices are listed in the VoicesPlayer form list.
+        var voiceTypes = new List<string>();
+        if (links.TryResolve<IFormListGetter>("VoicesPlayer", out var list))
+        {
+            foreach (var item in list.Items)
+                if (links.TryResolveIdentifier(item.FormKey, out var id) && id != null) voiceTypes.Add(id);
+        }
+        var result = new VoiceLines(voiceTypes);
+        foreach (var ctx in env.LoadOrder.PriorityOrder.DialogResponses().WinningContextOverrides(links))
+        {
+            if (ctx.Parent?.Record is not IDialogTopicGetter topic) continue;
+            if (topic.Quest.TryResolve(links)?.EditorID != "VoicePowers") continue;
+            string phase = topic.Subtype.ToString();
+            if (!phase.StartsWith("VoicePower")) continue;
+            foreach (var c in ctx.Record.Conditions)
+            {
+                if (c.Data is not IGetEquippedShoutConditionDataGetter equipped) continue;
+                var shout = equipped.Shout.Link.FormKey;
+                if (!result.byShout.TryGetValue(shout, out var phases)) result.byShout[shout] = phases = new();
+                phases[phase] = ctx.Record;
+            }
+        }
+        Console.WriteLine($"Found shout voice lines for {result.byShout.Count} shouts and {voiceTypes.Count} player voices.");
+        return result;
+    }
+
+    /// { phase: { voice type: sound event id } } for one shout, sampling the voice files on the way.
+    public JsonObject Sample(IShoutGetter shout, SoundSampler sounds)
+    {
+        var voice = new JsonObject();
+        if (!byShout.TryGetValue(shout.FormKey, out var phases)) return voice;
+        foreach (var (phase, line) in phases)
+        {
+            var perVoice = new JsonObject();
+            foreach (var voiceType in playerVoiceTypes)
+            {
+                string eventName = $"voice.{shout.EditorID!.ToLowerInvariant()}.{phase.ToLowerInvariant()}.{voiceType.ToLowerInvariant()}";
+                var files = sounds.VoiceFiles(line.FormKey.ModKey.FileName, voiceType, line.FormKey.ID);
+                var id = sounds.SampleFiles(eventName, files, $"{shout.EditorID} {phase} {voiceType}");
+                if (id != null) perVoice[voiceType] = id;
+            }
+            voice[phase] = perVoice;
+        }
+        return voice;
     }
 }
 
