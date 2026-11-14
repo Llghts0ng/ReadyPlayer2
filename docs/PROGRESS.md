@@ -10,8 +10,7 @@ Open, in rough order:
 1. ~~Step 1a: playtest the shout~~ Done: the owner confirmed the shout works.
 2. ~~Research before building~~ Done: see [research/sampling-tools.md](research/sampling-tools.md).
    Approved by the owner and built as importer version 1 (master design 8.2).
-2a. **Playtest the sampled shout** (owner): hold Z for one, two, or three words; check sounds,
-   push, cooldowns, and range. Tune `content/translation/skyrim.json` from the feedback.
+2a. ~~Playtest the sampled shout~~ Done: the owner confirmed it works as expected.
 2b. Next sampling steps: the spoken shout voice (version 1.1), then research the generic NIF
    effect player for visuals (version 2).
 3. **Multiplayer check for prototype 1:** a second player on a LAN world sees the shout.
@@ -56,7 +55,9 @@ Open, in rough order:
   active, and no sound files are missing.
 
 **Broken or unconfirmed**
-- The sampled shout has not been playtested in game yet (task 2a).
+- Owner playtested the sampled shout: it works as expected (task 2a).
+- Owner's PC (read locally): 61.6 GB RAM, AMD Ryzen 7 9800X3D (8 cores, 16 threads),
+  NVIDIA GeForce RTX 5070 Ti. Relevant to a possible two-games-at-once test.
 - The shout's visuals are still placeholders under principle 14; its sounds, numbers, and name are
   now sampled.
 - Commits use a placeholder author name ("Ready Player-2").

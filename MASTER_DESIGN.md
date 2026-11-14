@@ -217,7 +217,7 @@ Research and sources: `docs/research/sampling-tools.md`.
 5. **Runtime loading:** a client mixin adds the cache's resource pack as an always-on pack, because Fabric API can only add packs that ship inside a mod. The server sends sound events by name, so it needs no copy of the sound files.
 6. **Placeholders that remain (principle 14):** visuals (Minecraft gust and cloud particles) until the generic NIF effect player, the spoken shout voice (version 1.1), and the bundled `force_shout` fallback, used only when nothing has been sampled.
 
-Status: the importer samples 119 shouts and 71 sound events from the owner's install in about 8 seconds. The test client loads Unrelenting Force with 3 words and finds every sound file. In-game feel is still to be confirmed by the owner.
+Status: the importer samples 119 shouts and 71 sound events from the owner's install in about 8 seconds. The test client loads Unrelenting Force with 3 words and finds every sound file. The owner playtested it in single player on November 13, 2026: it works as expected.
 
 ## 9. Items and Inventory
 
