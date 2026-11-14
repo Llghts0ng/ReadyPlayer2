@@ -10,6 +10,7 @@ of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go
 
 **Next step: Phase 1, step 3.** Evaluate existing Minecraft shout mods, now mainly to see whether
 any of their visual effects could help the effect player (step 6). Research only; report first.
+Waiting on the owner in parallel: whether to install Universal Moder (O18).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -35,6 +36,7 @@ Before Phase 2:
 - [ ] Check SKSE, Skyrim Together Reborn, and SkyMP support for Skyrim 1.7.104 (master design 7.4).
 
 Waiting on the owner:
+- [ ] Approve installing Universal Moder as a Claude Code plugin (master design 11.2, O18).
 - [ ] Confirm master design 8.1 setup choices (PROPOSED).
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
@@ -81,6 +83,11 @@ Waiting on the owner:
   protocol's neutral units (meters, share of health, meters per second). Checked: the mod builds,
   the schema is valid, the placeholder file passes it, and the converted numbers equal the old
   ones exactly, so the shout behaves the same.
+
+- Evaluated Universal Moder from its repository files (`docs/research/universal-modder.md`):
+  recommend installing it for in-game testing, the Bethesda playbook, and showcase videos; its
+  compositing technique added to prototype 5. Recorded the quality bar (principle 15) and the
+  avatar appearance rule (4.4).
 
 **Broken or unconfirmed**
 - Owner playtested the sampled shout: it works as expected (task 2a).

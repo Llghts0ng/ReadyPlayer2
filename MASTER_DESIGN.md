@@ -42,6 +42,7 @@ First supported games: **Skyrim Special Edition** and **Minecraft Java Edition**
 12. **Steve's building comes first.** Placing and removing blocks in Skyrim is built first; mining Skyrim's normal terrain is a later research item.
 13. **Non-commercial.** Ready Player-2 is never monetized: no sales, no paid features, no paid early access, and no ads.
 14. **Sample first.** Anything that exists in a game we support (sounds, textures, models, effect settings, stats) is sampled from the player's own install (4.10), never hand-recreated. Where an engine cannot use sampled data directly, we build one generic player or converter that works for all data of that kind, never a recreation of one effect. Placeholders are allowed only temporarily.
+15. **Quality bar: Ready Player One-level polish.** Avatars appear as themselves at their home game's full fidelity: the actual Dragonborn in Minecraft, not a Minecraft-style one. No visible seams between games, consistent lighting, and transitions that feel like travel rather than loading. Each prototype first proves something works; polish passes then hold it to this bar. Placeholders are temporary scaffolding, never the standard.
 
 ## 4. Architecture
 
@@ -70,7 +71,7 @@ Abilities are built from a fixed vocabulary of effects (`damage`, `knockback`, `
 
 ### 4.4 Avatar model (PROPOSED)
 
-1. **Appearance:** avatars may use models sampled from the player's own installs (DECIDED, 4.10), for example the Dragonborn's Skyrim model shown in Minecraft. An original project-made model per world remains as the fallback (PROPOSED), for two cases: a viewer who does not own the source game has no cached copy of the sampled model, and sampling skips animations, so a sampled character model needs the host world's own animations or it cannot move naturally. Skins load from the player's own accounts.
+1. **Appearance (DECIDED):** an avatar's appearance comes from its home game, rendered or sampled from the player's own install. Two routes, both tested: (a) **compositing**: the home game renders the avatar and the visited world layers that image in using depth (prototype 5); (b) **sampling** the model, textures, and animations into the visited world (4.10). Project-made or generated models are only a fallback, for example for viewers who do not own the home game, who have nothing to render or sample from. Skins load from the player's own accounts. *Supersedes "an original project-made model per world" and the later "sampled models allowed, original model as fallback" wording.*
 2. **Archetype stats:** how the avatar maps onto the host world's stat model (health, stamina, carry weight).
 3. **Ability kit:** abilities run through the translation layer.
 
@@ -126,7 +127,7 @@ Death follows the rules of the world you are in for items native to that world (
 2. **Never redistributed.** Game files and converted copies are never committed, uploaded, shared between players, or bundled with the mod. Each player's cache is built from their own installs.
 3. **Assets and data, not behavior.** Settings and stats are data and are sampled; game behavior (scripts, AI, engine logic) is never sampled. It comes from existing mods or our own code.
 4. **Generic converters and players.** When a host engine cannot use a kind of sampled data directly (for example Skyrim audio or Skyrim models in Minecraft), we build one converter or player that handles every file of that kind. Sampled stats still pass through the host world's scaling (4.2).
-5. **Priority order:** sounds first, then textures and data, then simple models. Animations are skipped.
+5. **Priority order:** sounds first, then textures and data, then simple models. Animations are skipped for now. If compositing (4.4, route a) cannot show avatars at full fidelity, sampling animations becomes necessary to meet the quality bar (principle 15) and is revisited then.
 
 ### 4.11 Translation and home-world authority (PROPOSED; home-world authority is an OPEN option until prototype 5)
 
@@ -276,7 +277,7 @@ Still to define: the profile format, how each item appears in the destination wo
 ## 10. Legal Guardrails
 
 - Never distribute or commit game files. Game assets are only sampled at runtime from the player's own installs into a private local cache (4.10).
-- Cross-game avatars may use sampled models from the player's own installs (4.4, 4.10); any model the project ships is original. Use the player's own Minecraft skin.
+- Cross-game avatars are rendered or sampled from the player's own installs (4.4, 4.10); any model the project ships is original, and generated art is a last resort (11.2). Use the player's own Minecraft skin.
 - Keep "Minecraft", "Skyrim", "Mojang", and "Bethesda" out of the project name.
 - Non-commercial (principle 13): no sales, paid features, paid early access, or ads.
 - A free mod is still bound by Mojang's EULA and usage guidelines and by Bethesda's modding terms. Review them once, including whether they allow sampling (4.10); see O14.
@@ -295,6 +296,17 @@ Still to define: the profile format, how each item appears in the destination wo
 ### 11.1 How we work (DECIDED)
 
 The project owner does not program yet and will learn along the way. Claude writes and edits most of the code and directs each step. The owner tests on their own PC, since Skyrim and Minecraft run there, and reports what happens with screenshots and log files. Prototypes are run single-player only as a development test; the product itself is online only.
+
+### 11.2 Existing tools (DECIDED principle; tool choices PROPOSED)
+
+Use existing tools when they genuinely help, as long as they keep to our rules. Ready Player-2 aims to be more polished and more connected than one-off mods, so tools serve the design rather than replace it.
+
+**Universal Moder** (MIT, evaluated November 13, 2026; full report in `docs/research/universal-modder.md`):
+
+- **Recommendation:** install it as a Claude Code plugin once the owner approves (O18). Use its in-game testing tools (screenshots, recording, and input sent only to the game window), so Claude can run part of each step's test; its Bethesda playbook for Phase 2 (SKSE with CommonLibSSE-NG, Address Library); and its showcase-video tooling for the Phase 1 milestone.
+- **Not now:** its paid fal art generation, and its commands that publish field notes or PRs to its repository.
+- **Compositing:** its working GTA V + Minecraft example composites one game's picture and depth into the other, relighting it from the host's light. It is worth testing for avatars and shout visuals in prototype 5.
+- **Rules that still apply when using it:** generated art only as a last resort for things no supported game has, with the owner's approval each time, and never with sampled game files as inputs. Nothing decompiled goes into the repository. Ask before Claude drives the mouse and keyboard. Read the plugin's hooks before trusting them. This project's CLAUDE.md wins where its instructions differ.
 
 ## 12. Roadmap (DECIDED action plan, November 13, 2026)
 
@@ -343,6 +355,7 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 1. **Minecraft in the background behind Skyrim** (the cheap direction), with background mode turning off everything unneeded. Measure RAM, CPU, and GPU with and without background mode, and each subsystem's savings separately. Check that inventory changes made in Skyrim reach the Minecraft home game.
 2. **Server-based home authority** on SkyMP and the Minecraft server, with no background client. List which calculations (for example armor reducing damage) only happen inside the running game.
 3. **Skyrim in the background behind Minecraft** (the hard direction): check whether Skyrim keeps running when unfocused, whether renderer hooking and sound blocking work through SKSE, whether a low frame rate is safe, and whether showing its inventory screen over Minecraft is practical.
+4. **Avatar compositing (4.4, route a):** Skyrim renders only the Dragonborn (and his shout effects) from Minecraft's camera, and his image and depth are composited into Minecraft's frame, following Universal Moder's GTA V + Minecraft technique (11.2). Measure the cost, and check depth sorting, animation sync, lag, and lighting mismatch. Also measure the multiplayer cost: every viewer who owns Skyrim must render every nearby Skyrim avatar. Sampling the model and animations (route b) stays the alternative.
 
 **Decision:** whether home authority becomes the default upgrade on capable PCs (O15).
 
@@ -367,6 +380,7 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 | O15 | Home-world authority as an optional upgrade, by background client or by server (4.11) | OPEN; decide after prototype 5 |
 | O16 | Damage translation and defense cap, default 50% (4.12) | PROPOSED |
 | O17 | Visitor death in Skyrim: respawn at the arrival portal, lose carried Skyrim items (4.12) | PROPOSED |
+| O18 | Install Universal Moder as a Claude Code plugin and use its testing tools (11.2) | PROPOSED; waiting on the owner |
 | S1-S5 | v1 scope (section 6) | PROPOSED |
 | O3 details | Item profile format, how items appear, balance caps | OPEN |
 
@@ -381,6 +395,8 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 - Prototype 5: running Skyrim and Minecraft together needs roughly 32 GB of RAM without background mode (an unmeasured estimate).
 - Prototype 5: Skyrim keeps running while unfocused when `bAlwaysActive=1` is set in its settings file (not set on the owner's PC yet).
 - Prototype 5: an SKSE plugin can skip Skyrim's 3D rendering, block its sound requests, and keep the menu layer, and Skyrim's physics and scripts tolerate a capped low frame rate.
+- Prototype 5: Skyrim's avatar-only image and depth can be exported each frame through an SKSE renderer hook or a ReShade add-on, fast enough to composite into Minecraft without visible lag.
+- Universal Moder's `um win` tools need no admin rights, and its plugin hooks only put its tool on the PATH (code not yet read).
 - Prototype 5: a game's server (SkyMP, Minecraft) holds enough of a character's state to act as home authority; armor and perk calculations may need the running game.
 - A sampled Skyrim character model can be driven by Minecraft's player animations, and a sampled Minecraft model by Skyrim's, once converted (4.4).
 - Mojang's and Bethesda's terms allow sampling: loading one game's assets from the player's own install into a different game at runtime (4.10; reviewed under O14).
@@ -438,6 +454,9 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 | 2026-11-13 | Sampling: the hub's asset importer loads sounds, textures, simple models, and game data from the player's own installs into a private local cache | 4.10. Never redistributed or committed; behavior is not sampled. Priority: sounds, then textures and data, then simple models; no animations |
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
+| 2026-11-13 | Quality bar: Ready Player One-level polish; avatars appear as themselves at home-game fidelity | Principle 15. Owner's requirement: the actual Dragonborn in Minecraft |
+| 2026-11-13 | Avatar appearance comes from the home game, by compositing or sampling; project-made or generated models are fallback only | 4.4. Supersedes the earlier appearance wording |
+| 2026-11-13 | Use existing tools when they help; Universal Moder evaluated and recommended as a plugin | 11.2 and `docs/research/universal-modder.md`. Install waits on the owner (O18); avatar compositing added to prototype 5 |
 | 2026-11-13 | Ability format 0.1 written as the first common-language spec, with neutral units | `protocol/ability.md` and schema. PROPOSED. Adapter and content files converted; shout behavior unchanged |
 | 2026-11-13 | Build plan adopted: phases 0 to 5 with a build, test, fix, commit loop per step | Section 12 replaced. Steps already finished are marked done |
 | 2026-11-13 | Death rule changed: only items native to the world you die in follow its death rules; home gear and other worlds' items stay with you; origin decides | Principle 7; supersedes "for everything you carry". Owner chose option (b) |
