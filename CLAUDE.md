@@ -44,7 +44,8 @@ it briefly the first time.
 - Mark facts you rely on but have not confirmed as UNVERIFIED.
 
 ## Build plan (master doc section 12)
-Phases 0 to 5: foundation; Dragonborn in Minecraft (prototype 1); Steve in Skyrim (prototype 2);
+Phases 0 to 5: foundation; Dragonborn in Minecraft (prototype 1); home-game feasibility (Phase 1b,
+prototype 5's core tests moved up); Steve in Skyrim (prototype 2);
 choose the Skyrim multiplayer layer (prototype 3); portal loop (prototype 4); home authority
 (prototype 5). The current phase and next step are at the top of `docs/PROGRESS.md`.
 

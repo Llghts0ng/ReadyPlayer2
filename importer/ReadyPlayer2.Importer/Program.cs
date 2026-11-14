@@ -1,7 +1,8 @@
 ﻿// Ready Player-2 importer: samples Skyrim shouts (data and sounds) from the player's own install
 // into the private local cache (master design 4.10). Read-only toward the game folder.
 //
-// Usage: ReadyPlayer2.Importer [--skyrim <Skyrim folder>] [--cache <cache folder>] [--ffmpeg <ffmpeg.exe>]
+// Usage: ReadyPlayer2.Importer [--skyrim <Skyrim folder>] [--cache <cache folder>] [--ffmpeg <ffmpeg.exe>] [--save <save.ess>]
+// Without --save, the newest save in Documents/My Games/Skyrim Special Edition/Saves picks the character.
 // Defaults come from importer/game-paths.local.json and the repository's cache/ folder.
 
 using System.Diagnostics;
@@ -65,6 +66,15 @@ public static class Program
         }
         File.WriteAllText(Path.Combine(options.CacheFolder, "skyrim", "shout_settings.json"),
             settings.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+
+        // The player's own character (from their newest save, or --save), so the avatar uses its voice.
+        var character = PlayerCharacter.Read(options.SavePath, links);
+        if (character != null)
+        {
+            File.WriteAllText(Path.Combine(options.CacheFolder, "skyrim", "character.json"),
+                character.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            Console.WriteLine($"Character: {character["name"]}, {character["sex"]} {character["race"]}, voice {character["voice_type"]} ({character["save_file"]}).");
+        }
 
         sounds.WriteResourcePack(ResourcePackFormat);
         Console.WriteLine($"Sampled {count} shouts and {sounds.EventCount} sound events ({sounds.FileCount} files).");
@@ -373,6 +383,66 @@ sealed class VoiceLines
     }
 }
 
+/// Reads the player's character from a Skyrim save: only the save's header (name, level, race, sex),
+/// never the rest, and never changes the file. No maintained library reads Special Edition saves, so
+/// this follows the header layout documented on UESP (Skyrim Mod:Save File Format). The voice comes
+/// from the race's default voice types in the game data, read with Mutagen.
+static class PlayerCharacter
+{
+    public static JsonObject? Read(string? savePath, ILinkCache links)
+    {
+        string? path = savePath ?? NewestSave();
+        if (path == null)
+        {
+            Console.WriteLine("No Skyrim save found; the avatar file's voice_type is used.");
+            return null;
+        }
+        using var reader = new BinaryReader(File.OpenRead(path));
+        if (new string(reader.ReadChars(13)) != "TESV_SAVEGAME") throw new InvalidDataException($"{path} is not a Skyrim save");
+        reader.ReadUInt32(); // header size
+        uint version = reader.ReadUInt32();
+        reader.ReadUInt32(); // save number
+        string name = WString(reader);
+        uint level = reader.ReadUInt32();
+        WString(reader); // location
+        WString(reader); // in-game date
+        string raceId = WString(reader);
+        bool female = reader.ReadUInt16() == 1;
+
+        string? voice = null;
+        if (links.TryResolve<IRaceGetter>(raceId, out var race) && race.Voices != null)
+        {
+            var link = female ? race.Voices.Female : race.Voices.Male;
+            if (links.TryResolveIdentifier(link.FormKey, link.Type, out var id)) voice = id;
+        }
+        return new JsonObject
+        {
+            ["source"] = "skyrim_special_edition",
+            ["save_file"] = Path.GetFileName(path),
+            ["save_format_version"] = version,
+            ["name"] = name,
+            ["level"] = level,
+            ["race"] = raceId,
+            ["sex"] = female ? "female" : "male",
+            ["voice_type"] = voice,
+        };
+    }
+
+    static string? NewestSave()
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            "My Games", "Skyrim Special Edition", "Saves");
+        if (!Directory.Exists(folder)) return null;
+        return new DirectoryInfo(folder).GetFiles("*.ess").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName;
+    }
+
+    static string WString(BinaryReader reader)
+    {
+        int length = reader.ReadUInt16();
+        return System.Text.Encoding.Latin1.GetString(reader.ReadBytes(length));
+    }
+}
+
 /// A .fuz voice file is a small header, lip-sync data, then xWMA audio.
 static class Fuz
 {
@@ -384,12 +454,12 @@ static class Fuz
     }
 }
 
-sealed record Options(string SkyrimFolder, string CacheFolder, string FfmpegPath)
+sealed record Options(string SkyrimFolder, string CacheFolder, string FfmpegPath, string? SavePath)
 {
     public static Options Parse(string[] args)
     {
         string repoRoot = FindRepoRoot();
-        string? skyrim = null, cache = null, ffmpeg = null;
+        string? skyrim = null, cache = null, ffmpeg = null, save = null;
         for (int i = 0; i + 1 < args.Length; i += 2)
         {
             switch (args[i])
@@ -397,6 +467,7 @@ sealed record Options(string SkyrimFolder, string CacheFolder, string FfmpegPath
                 case "--skyrim": skyrim = args[i + 1]; break;
                 case "--cache": cache = args[i + 1]; break;
                 case "--ffmpeg": ffmpeg = args[i + 1]; break;
+                case "--save": save = args[i + 1]; break;
                 default: throw new ArgumentException($"Unknown option {args[i]}");
             }
         }
@@ -404,7 +475,7 @@ sealed record Options(string SkyrimFolder, string CacheFolder, string FfmpegPath
         if (skyrim == null && File.Exists(local))
             skyrim = JsonNode.Parse(File.ReadAllText(local))?["skyrim_special_edition"]?.GetValue<string>();
         if (skyrim == null) throw new ArgumentException("Pass --skyrim or create importer/game-paths.local.json");
-        return new Options(skyrim, cache ?? Path.Combine(repoRoot, "cache"), ffmpeg ?? "ffmpeg");
+        return new Options(skyrim, cache ?? Path.Combine(repoRoot, "cache"), ffmpeg ?? "ffmpeg", save);
     }
 
     static string FindRepoRoot()

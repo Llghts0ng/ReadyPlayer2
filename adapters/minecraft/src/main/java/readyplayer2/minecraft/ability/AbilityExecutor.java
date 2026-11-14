@@ -158,7 +158,9 @@ public class AbilityExecutor {
 			Vec3 toTarget = e.getBoundingBox().getCenter().subtract(eye);
 			double distance = toTarget.length();
 			// Very close targets are always hit, so a narrow cone still catches someone standing next to you.
-			return distance <= range && (distance < 1.5 || toTarget.normalize().dot(look) >= minDot);
+			boolean inCone = distance <= range && (distance < 1.5 || toTarget.normalize().dot(look) >= minDot);
+			// Shouts do not go through walls: the user must be able to see the target.
+			return inCone && player.hasLineOfSight(e);
 		});
 	}
 

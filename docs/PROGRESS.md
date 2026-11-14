@@ -8,9 +8,9 @@ of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go
 
 **Phase 1: Dragonborn in Minecraft (prototype 1).** The plan is in master design section 12.
 
-**Next step: owner tests the spoken shout voice.** Hold Z: you should hear "FUS..." while charging and
-"RO!" or "RO DAH!" on release; a tap gives "FUS!". After that, Phase 1 is finished: tag
-`prototype-1`, tidy up, and start Phase 2 (Skyrim 1.7.104 version check first).
+**Next step: owner tests line of sight and the save-based voice.** Then Phase 1 is finished (tag
+`prototype-1`, tidy up), and Phase 1b starts: home-game feasibility tests, beginning with Minecraft
+in background mode behind Skyrim.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -34,8 +34,11 @@ Phase 1 (see master design section 12 for detail):
 - [ ] Finish Phase 1: tag `prototype-1` and do a tidy-up review.
 - [~] Demo video: moved to after prototype 5, once real visuals exist. No recruiting milestone.
 
-Before Phase 2:
-- [ ] Check SKSE, Skyrim Together Reborn, and SkyMP support for Skyrim 1.7.104 (master design 7.4).
+Phase 1b (home-game feasibility, master design section 12):
+- [ ] 1. Minecraft in background mode behind Skyrim: measure, unfocused, low frame rate.
+- [ ] 2. Skyrim behind Minecraft without a plugin (`bAlwaysActive`): measure.
+- [ ] 3. Skyrim modding setup and an SKSE plugin that skips rendering and sound. Includes checking SKSE
+  and CommonLibSSE support for Skyrim 1.7.104 (master design 7.4).
   Partly answered: Address Library v13 supports it; CommonLibSSE-GG fork supports 1.7.99.
 
 Waiting on the owner:
@@ -112,6 +115,11 @@ Waiting on the owner:
   longer falls back to a placeholder shout; without sampled data the shout is unavailable with a
   message. The placeholder moved to `protocol/examples/`. Builds; the missing-data message has not
   been tried in game.
+
+- Importer reads the player's character from the newest Skyrim save header (Lightsong, male Nord),
+  and picks the voice from the race's default voices in the game data; the mod uses it. Shouts now
+  need line of sight. Recorded principle 17 (home game always in background, pending Phase 1b,
+  with a written fallback decision) and moved prototype 5's core tests up to Phase 1b.
 
 **Broken or unconfirmed**
 - Owner playtested the sampled shout: it works as expected (task 2a).

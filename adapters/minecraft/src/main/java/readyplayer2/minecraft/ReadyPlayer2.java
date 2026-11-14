@@ -83,7 +83,16 @@ public class ReadyPlayer2 implements ModInitializer {
 	/** The Dragonborn's shout, translated from the player's sampled Skyrim data. */
 	private static Optional<AbilityDefinition> loadDragonbornShout() {
 		JsonObject dragonborn = SampleCache.bundled("avatars/dragonborn");
-		String voiceType = dragonborn.has("voice_type") ? dragonborn.get("voice_type").getAsString() : "MaleEvenToned";
+		// The voice of the player's own Skyrim character, read from their save by the importer.
+		// The avatar file's voice_type is used only when no save was found.
+		String voiceType = SampleCache.read("skyrim/character")
+				.filter(c -> c.has("voice_type") && !c.get("voice_type").isJsonNull())
+				.map(c -> {
+					LOGGER.info("Character from Skyrim save: {} ({} {})", c.get("name").getAsString(),
+							c.get("sex").getAsString(), c.get("race").getAsString());
+					return c.get("voice_type").getAsString();
+				})
+				.orElseGet(() -> dragonborn.has("voice_type") ? dragonborn.get("voice_type").getAsString() : "MaleEvenToned");
 		String sampled = dragonborn.getAsJsonObject("shout").get("sampled").getAsString();
 		var sampledShout = SampleCache.read(sampled);
 		if (sampledShout.isEmpty()) {
