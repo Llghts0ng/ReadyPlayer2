@@ -45,6 +45,8 @@ First supported games: **Skyrim Special Edition** and **Minecraft Java Edition**
 15. **Quality bar: Ready Player One-level polish.** Avatars appear as themselves at their home game's full fidelity: the actual Dragonborn in Minecraft, not a Minecraft-style one. No visible seams between games, consistent lighting, and transitions that feel like travel rather than loading. Each prototype first proves something works; polish passes then hold it to this bar. Placeholders are temporary scaffolding, never the standard.
 16. **Owning the games is a requirement; no fallbacks.** Every player in a session must own every game used in that session (owner's choice, November 13, 2026: own the session's games, not every game Ready Player-2 supports). So every player can sample every avatar, sound, and effect they will meet, and the design has no fallback sounds, fallback or generated avatar models, or placeholder abilities for players without a game. The hub checks each player's library before they join a session and tells them which games they are missing. This is separate from translation, which stays the base layer for every interaction between avatars and worlds (4.11). Accepted cost: a smaller audience, and friends can only play together when their libraries cover the session's games.
 17. **The home game always runs in background mode (DECIDED, pending prototype 5).** Every player runs their avatar's home game in background mode behind the world they are in, so the avatar's own systems (inventory, perks, stats, skills, menus) are never translated. There is no path for PCs that cannot run it; the hardware requirement is set from prototype 5's measurements. Translation remains for every interaction between avatars and worlds. **Fallback decision if prototype 5 finds a dealbreaker:** translate the avatar's own state instead.
+18. **Two-game cap.** Each player runs at most two games: the world they are in, plus their own avatar's home game in background mode. Other players' avatars are rendered from models and animations sampled from the viewer's own install, never by running more games. Players must own every game used in their session (principle 16), so this is always possible.
+19. **Only easily moddable games, with full support.** Ready Player-2 supports only games that are easy to mod and allow this kind of modding. Every supported game must fully support both being visited and being an avatar's home (background mode); there is no partial support. The checklist is in 11.4.
 
 ## 4. Architecture
 
@@ -73,7 +75,7 @@ Abilities are built from a fixed vocabulary of effects (`damage`, `knockback`, `
 
 ### 4.4 Avatar model (PROPOSED)
 
-1. **Appearance (DECIDED):** *Compositing and sampling cover how the avatar and their effects look. What abilities do to the visited world (pushing Minecraft mobs, damage, cooldowns, what other players' servers see) always goes through translation (4.11), because the home game cannot see the visited world's creatures.*  an avatar's appearance comes from its home game, rendered or sampled from the player's own install. Two routes, both tested: (a) **compositing**: the home game renders the avatar and the visited world layers that image in using depth (prototype 5); (b) **sampling** the model, textures, and animations into the visited world (4.10). There are no fallback models (principle 16): every viewer owns the home game, so every viewer can render or sample the avatar. Skins load from the player's own accounts. *Supersedes "an original project-made model per world", the later "sampled models allowed, original model as fallback" wording, and "project-made or generated models as fallback" (all November 13, 2026).*
+1. **Appearance (DECIDED):** *Compositing and sampling cover how the avatar and their effects look. What abilities do to the visited world (pushing Minecraft mobs, damage, cooldowns, what other players' servers see) always goes through translation (4.11), because the home game cannot see the visited world's creatures.*  an avatar's appearance comes from its home game, rendered or sampled from the player's own install. Two routes: (a) **compositing**: the home game renders the avatar and the visited world layers that image in using depth (prototype 5); (b) **sampling** the model, textures, and animations into the visited world (4.10). Under the two-game cap (principle 18), route (b) is **required** for other players' avatars, since a viewer's PC runs only their own home game. Route (a) can only ever show a player's own avatar. Whether your own avatar uses (a) or (b) is decided in prototype 5; using (b) for everyone keeps all avatars lit and drawn the same way. There are no fallback models (principle 16): every viewer owns the home game, so every viewer can render or sample the avatar. Skins load from the player's own accounts. *Supersedes "an original project-made model per world", the later "sampled models allowed, original model as fallback" wording, and "project-made or generated models as fallback" (all November 13, 2026).*
 2. **Archetype stats:** how the avatar maps onto the host world's stat model (health, stamina, carry weight).
 3. **Ability kit:** abilities run through the translation layer.
 
@@ -131,7 +133,7 @@ Death follows the rules of the world you are in for items native to that world (
 2. **Never redistributed.** Game files and converted copies are never committed, uploaded, shared between players, or bundled with the mod. Each player's cache is built from their own installs.
 3. **Assets and data, not behavior.** Settings and stats are data and are sampled; game behavior (scripts, AI, engine logic) is never sampled. It comes from existing mods or our own code.
 4. **Generic converters and players.** When a host engine cannot use a kind of sampled data directly (for example Skyrim audio or Skyrim models in Minecraft), we build one converter or player that handles every file of that kind. Sampled stats still pass through the host world's scaling (4.2).
-5. **Priority order:** sounds first, then textures and data, then simple models. Animations are skipped for now. If compositing (4.4, route a) cannot show avatars at full fidelity, sampling animations becomes necessary to meet the quality bar (principle 15) and is revisited then.
+5. **Priority order:** sounds first, then textures and data, then models. Animations are **needed**: under the two-game cap, other players' avatars are drawn from sampled models (4.4, route b), and the quality bar (principle 15) needs them to move like themselves. Sampling skinned models, skeletons, and animations (PyNifly, a glTF renderer in the mod) is planned work, scheduled with prototype 5. *Supersedes "animations are skipped".*
 
 ### 4.11 Translation and home-world authority (DECIDED, pending prototype 5; principle 17)
 
@@ -140,7 +142,7 @@ Death follows the rules of the world you are in for items native to that world (
 1. **Translation (base layer, always on).** The common language (effect vocabulary, damage messages, item rules) carries every interaction between an avatar and a world: a shout pushing Minecraft mobs, a creeper hurting the Dragonborn, stone entering a Skyrim inventory, and the Minecraft body that other players see. Every player uses it. If a home game crashes, the visited world holds the avatar safe (no damage, no actions) until it restarts; the details are designed in prototype 5.
 2. **Home-world authority (required, pending prototype 5).** The avatar's home game stays in charge of the avatar itself: inventory, stats, perks, skills, abilities, and their menus. The visited world handles everything around them. It sends and receives the same common-language messages as the base layer; it changes where the avatar's state lives, not how worlds talk. There is one system to maintain.
 
-**Open question O20 (decide from prototype 5's measurements):** in sessions with several games, does each player composite only their own avatar and show other players' avatars with models sampled from their own install (which they own, so this fits principle 16), or run every session game in the background? Leaning toward the first, because five games in a session could otherwise mean one game in front and four behind on every PC.
+**O20, resolved by the two-game cap (principle 18):** each player runs only their own home game behind the world; other players' avatars come from models sampled from the viewer's own install.
 
 **Two ways to provide home-world authority (both tested in prototype 5):**
 
@@ -170,6 +172,20 @@ The window is minimized and the frame rate capped. Measure each subsystem's savi
 5. **Death is decided by the visited world.** While visiting, the home game's own death handling is disabled (Skyrim's death reloads a save, which would rewind the character mid-visit). When health reaches zero, the visited world's death rules run, and items follow principle 7.
 6. **Home effects work natively.** Home-game effects such as Become Ethereal, healing potions, and fire resistance affect the visited world through the hub (for example, ignore damage while Ethereal).
 7. **Visitor death in Skyrim (PROPOSED, a project invention, not a native Skyrim rule).** A visitor who dies in Skyrim respawns at the portal they arrived through and loses any Skyrim items they were carrying, because Skyrim has no item-dropping death and reloading a save does not apply to visitors.
+
+### 4.13 Scaling to many games (DECIDED)
+
+1. **One adapter per game.** The common language means ten games need ten adapters, not a bridge for every pair.
+2. **Two-game cap** (principle 18).
+3. **Common formats as hubs.** Models go through glTF, audio through Ogg, and behavior through the common language, so each game needs one exporter and one importer rather than one per other game.
+4. **Items described by traits** (section 9), so each world handles a few dozen traits instead of every item ever made.
+5. **Full support from every game** (principle 19, checklist in 11.4). The idea of separate "world game" and "home game" roles was considered and not adopted, because only fully moddable games are supported.
+
+**Known limits that no rule removes:**
+
+- **Ownership splits players into groups.** With principle 16, the more games exist, the fewer friends share a full library, so sessions form around library overlap. The single shared OASIS becomes many overlapping groups. Accepted for fidelity.
+- **Very different genres strain the common language.** First- and third-person action and adventure games share a lot of vocabulary; racing or strategy games share little. Expect the network to work best among similar games and to stretch with each genre leap.
+- **Maintenance grows with every game.** Each game updates on its own schedule and can break its adapter. Pinned versions help; long-term, each game should have its own maintainer.
 
 ## 5. Central Server Plan (PROPOSED)
 
@@ -277,8 +293,9 @@ Status: the importer samples 119 shouts and 71 sound events from the owner's ins
 | Every item can travel to every world, e.g. Minecraft stone is still in your inventory in Skyrim. | DECIDED |
 | An item may not function, or not function uniquely, in another world. Redstone travels but does nothing special in Skyrim. | DECIDED |
 | Item behavior depends on the avatar: for Steve, stone in Skyrim stays a placeable, minable block. | DECIDED |
-| A registry sets each item's default behavior per world; avatar profiles override it; contributors add entries by pull request. | DECIDED |
-| Items with no rule travel as a generic item with no special function. | PROPOSED |
+| Items are described by **traits** in the common language (for example "placeable block, stone" or "one-handed sword, iron"); each world handles traits, not individual items (4.13). | DECIDED |
+| A registry of per-item rules exists only as **overrides** of the trait-based default; avatar profiles can override further; contributors add entries by pull request. *Supersedes "a registry sets each item's default behavior per world".* | DECIDED |
+| Items with no matching trait travel as a generic item with no special function. | PROPOSED |
 | The avatar kit (Steve's pickaxe, Dragonborn's Voice) travels with the avatar and is translated by each adapter. | PROPOSED |
 
 Still to define: the profile format, how each item appears in the destination world, and balance caps.
@@ -333,6 +350,20 @@ Use existing tools when they genuinely help, as long as they keep to our rules. 
 | CustomMCglTF | MIT | glTF renderer for Minecraft | WATCH: 1.20.1 only, needs porting to 26.3 if route (b) is chosen |
 
 **Studied, not depended on:** Archipelago (MIT; its protocol shapes our item messages, 4.9.9), Wabbajack (model for one-click setup), Mod Organizer 2 and USVFS (MO2 is GPL-3.0; a model for installing without touching game folders). **Watch:** blender-hkx, SkyMeshGLTF. *VRM was listed for fallback avatars; dropped with principle 16.*
+
+### 11.4 Criteria for adding a game (DECIDED)
+
+A game can join Ready Player-2 only if it meets every point (principle 19). Contributors check this before starting an adapter.
+
+1. An established mod loader or official modding support.
+2. Multiplayer on self-hosted servers, natively or through mods.
+3. No anti-cheat that blocks mods.
+4. A mod can switch off its rendering and audio, so it can run in background mode.
+5. Its assets are in formats that open-source tools can read, for sampling.
+6. Its modding terms allow a free, non-commercial mod like this one.
+7. Enough overlap with the common language to be worth connecting (a similar genre).
+
+Minecraft Java Edition (Fabric) and Skyrim Special Edition (SKSE) are expected to meet all seven; points 2 and 4 for Skyrim are confirmed by prototype 3 and Phase 1b.
 
 ## 12. Roadmap (DECIDED action plan, November 13, 2026)
 
@@ -389,7 +420,7 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 1. **Minecraft as Steve's home authority behind Skyrim** (the cheap direction): measure each background-mode subsystem's savings separately, and check that inventory changes made in Skyrim reach the Minecraft home game.
 2. **Server-based home authority** on SkyMP and the Minecraft server, with no background client. List which calculations (for example armor reducing damage) only happen inside the running game.
 3. **Skyrim as the Dragonborn's home authority behind Minecraft** (the hard direction): building on Phase 1b, check whether showing its inventory screen over Minecraft is practical.
-4. **Avatar compositing (4.4, route a):** Skyrim renders only the Dragonborn (and his shout effects) from Minecraft's camera, and his image and depth are composited into Minecraft's frame, following Universal Moder's GTA V + Minecraft technique (11.2). Measure the cost, and check depth sorting, animation sync, lag, and lighting mismatch. Also measure the multiplayer cost: every viewer who owns Skyrim must render every nearby Skyrim avatar. Sampling the model and animations (route b) stays the alternative. If compositing works, it also replaces Phase 1, step 6 (the effect player); if it fails, step 6 is built next.
+4. **Avatar rendering (4.4).** (a) Compositing your own avatar: Skyrim renders only the Dragonborn (and his shout effects) from Minecraft's camera, and his image and depth are composited into Minecraft's frame, following Universal Moder's GTA V + Minecraft technique (11.2); measure the cost, and check depth sorting, animation sync, lag, and lighting. (b) Sampling avatars, required for other players under the two-game cap: convert the Dragonborn's model, skeleton, and animations (PyNifly) to glTF and render them in Minecraft with a skeletal renderer (port CustomMCglTF or write our own). Decide whether your own avatar uses (a) or (b). If compositing works for your own avatar's shout effects, it also replaces Phase 1, step 6 (the effect player) for them; other players' shout effects still need a sampled path.
 
 **Decisions:** O20 (how avatars are shown in sessions with several games), and whether server-based authority can replace the background client for some games.
 
@@ -416,7 +447,8 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | O17 | Visitor death in Skyrim: respawn at the arrival portal, lose carried Skyrim items (4.12) | PROPOSED |
 | O18 | Install Universal Moder as a Claude Code plugin (11.2) | DECIDED: not installed. Its files (playbooks, field notes, example code) are read from GitHub when a step needs them |
 | O19 | Message encoding: JSON over WebSocket for prototype 4, Protobuf later (4.1, 4.6) | PROPOSED |
-| O20 | Several games in a session: composite only your own avatar and sample others from your install, or run every session game in the background (4.11) | OPEN; decide from Phase 1b and prototype 5 measurements |
+| O20 | Several games in a session: how other players' avatars are shown (4.11) | DECIDED: two-game cap; others sampled from the viewer's own install (principle 18) |
+| O21 | Your own avatar: composited by your home game, or sampled like everyone else's (4.4) | OPEN; decide in prototype 5 |
 | S1-S5 | v1 scope (section 6) | PROPOSED |
 | O3 details | Item profile format, how items appear, balance caps | OPEN |
 
@@ -450,6 +482,8 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 - Hosts with weak PCs; slow game swaps at portals.
 - Legal exposure from the name or from third-party terms.
 - Too few contributors before a working demo exists.
+- Sampling skinned models and animations (now required for other players' avatars) is the hardest sampling work and is not yet proven.
+- Scaling limits (4.13): ownership splits players into groups, genre differences strain the common language, and maintenance grows per game.
 
 ## 16. Decision Log
 
@@ -490,6 +524,9 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | 2026-11-13 | Sampling: the hub's asset importer loads sounds, textures, simple models, and game data from the player's own installs into a private local cache | 4.10. Never redistributed or committed; behavior is not sampled. Priority: sounds, then textures and data, then simple models; no animations |
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
+| 2026-11-13 | Two-game cap: each player runs only the visited world plus their own home game; other avatars sampled from the viewer's install | Principle 18. Resolves O20. Makes sampling models and animations required (4.4, 4.10) |
+| 2026-11-13 | Only easily moddable games, each with full support for being visited and being a home; criteria checklist added | Principle 19, 11.4. Two-role idea not adopted |
+| 2026-11-13 | Scaling rules: one adapter per game, common formats as hubs (glTF, Ogg, the common language), items described by traits with per-item rules as overrides | 4.13, section 9. Known limits recorded |
 | 2026-11-13 | Home game always runs in background mode for every player; avatar's own systems never translated | Principle 17. DECIDED pending Phase 1b; fallback decision: translate the avatar's own state. Replaces 4.7's one-client rule |
 | 2026-11-13 | Prototype 5's core feasibility tests moved up to Phase 1b, before Phase 2 | Section 12. Phase 2's version check and toolchain move into Phase 1b |
 | 2026-11-13 | Voice type read from the player's newest Skyrim save (race and sex, then the race's default voice); shouts need line of sight | Importer and adapter |

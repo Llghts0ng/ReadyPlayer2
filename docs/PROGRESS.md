@@ -19,8 +19,7 @@ fixes it, commits, and updates this file.
 
 Phase 0:
 - [x] Organize folders, `.gitignore`, license, progress log.
-- [ ] Create a private GitHub repository and push (needs the owner's GitHub account name and the
-  commit author name to use).
+- [~] Create a private GitHub repository and push: on hold (owner, November 13, 2026).
 
 Phase 1 (see master design section 12 for detail):
 - [x] 1. Minecraft modding setup.
@@ -120,6 +119,11 @@ Waiting on the owner:
   and picks the voice from the race's default voices in the game data; the mod uses it. Shouts now
   need line of sight. Recorded principle 17 (home game always in background, pending Phase 1b,
   with a written fallback decision) and moved prototype 5's core tests up to Phase 1b.
+
+- Recorded the scaling decisions: two-game cap (principle 18), only fully moddable games with a
+  criteria checklist (principle 19, 11.4), common formats as hubs and items by traits (4.13).
+  Consequence: sampling avatar models and animations is now required (scheduled with prototype 5).
+  GitHub left alone for now (owner).
 
 **Broken or unconfirmed**
 - Owner playtested the sampled shout: it works as expected (task 2a).
