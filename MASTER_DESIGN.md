@@ -386,7 +386,7 @@ Minecraft Java Edition (Fabric) and Skyrim Special Edition (SKSE) are expected t
 6. ~~First version of the effect player~~ *Moved to after prototype 5 (owner's decision, November 13, 2026).* If avatar compositing works, Skyrim draws the shout's real visual effect and no effect player is needed. If it does not, build the generic NIF effect player then. Until then the shout keeps its placeholder visuals.
 7. Check that a second player on a LAN world sees the shout. *Postponed (owner, November 13, 2026): single player first, multiplayer later. The shout is already decided on the server and its sounds are sent by name, so it is built to work in multiplayer.*
 
-**Milestone (moved):** record the demo video of the Dragonborn shouting mobs across Minecraft once the real visuals exist, after prototype 5's compositing test or the effect player. No recruiting milestone: the owner recruits help personally if needed. Phase 1 ends with the owner's test of the spoken voice; then tag `prototype-1` and do a tidy-up review.
+**Milestone (moved):** record the demo video of the Dragonborn shouting mobs across Minecraft once the real visuals exist, after prototype 5's compositing test or the effect player. No recruiting milestone: the owner recruits help personally if needed. *Phase 1 finished November 13, 2026: the owner confirmed the spoken voice and line of sight; tagged `prototype-1` after a tidy-up review.*
 
 **Phase 1b: Home-game feasibility (prototype 5's core tests, moved up)**
 

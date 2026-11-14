@@ -6,11 +6,12 @@ of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go
 
 ## Current phase and next step
 
-**Phase 1: Dragonborn in Minecraft (prototype 1).** The plan is in master design section 12.
+**Phase 1b: home-game feasibility (prototype 5's core tests, moved up).** Plan: master design section 12.
+Phase 1 (prototype 1) is finished and tagged `prototype-1`.
 
-**Next step: owner tests line of sight and the save-based voice.** Then Phase 1 is finished (tag
-`prototype-1`, tidy up), and Phase 1b starts: home-game feasibility tests, beginning with Minecraft
-in background mode behind Skyrim.
+**Next step: Phase 1b, step 1.** Minecraft in background mode behind Skyrim: a Fabric background
+mode (no 3D world rendering, no audio, the character parked in an empty dimension, a capped frame
+rate), then measure RAM, CPU, and GPU with and without it while Skyrim runs in front.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -30,7 +31,7 @@ Phase 1 (see master design section 12 for detail):
 - [~] 6. Effect player: moved to after prototype 5 (compositing may replace it).
 - [~] 7. LAN check: postponed; single player first, multiplayer later (always designed for it).
 - [x] Spoken shout voice (importer version 1.1): owner confirmed.
-- [ ] Finish Phase 1: tag `prototype-1` and do a tidy-up review.
+- [x] Finish Phase 1: tidy-up review done, tagged `prototype-1`.
 - [~] Demo video: moved to after prototype 5, once real visuals exist. No recruiting milestone.
 
 Phase 1b (home-game feasibility, master design section 12):
@@ -124,6 +125,9 @@ Waiting on the owner:
   criteria checklist (principle 19, 11.4), common formats as hubs and items by traits (4.13).
   Consequence: sampling avatar models and animations is now required (scheduled with prototype 5).
   GitHub left alone for now (owner).
+
+- Owner confirmed line of sight. Phase 1 finished: tidy-up review (setup guide, README, importer,
+  content, and third_party READMEs updated to match what was built), tagged `prototype-1`.
 
 **Broken or unconfirmed**
 - Owner playtested the sampled shout: it works as expected (task 2a).

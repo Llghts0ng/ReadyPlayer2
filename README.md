@@ -5,10 +5,12 @@ You pick one persistent avatar (for example Steve or the Dragonborn), travel bet
 portals, and keep your abilities and a cross-world inventory. First games: Minecraft Java Edition
 (Fabric) and Skyrim Special Edition. Licensed under GPLv3.
 
-**Status:** early prototypes. Prototype 1, a Dragonborn shout in Minecraft, builds and loads in a
-test client.
+**Status:** early prototypes. Prototype 1 is done: the Dragonborn's Unrelenting Force works in
+Minecraft with its real words, timing, cooldowns, sounds, and spoken voice, sampled from the player's
+own Skyrim install (single player; visuals are still placeholders). Next: Phase 1b, testing whether
+a game can run in the background behind another.
 
-You need your own copies of the supported games. The project never includes or shares game files:
+You need your own copies of every game used in your session. The project never includes or shares game files:
 it reads assets from your own installs at runtime ("sampling") into a private local cache.
 
 ## Where things are

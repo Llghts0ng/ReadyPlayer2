@@ -19,8 +19,11 @@
    Skyrim folder.
 2. Double-click `importer/run-importer.cmd`.
 
-It reads your game files (never changes them) and writes sounds and shout data into `cache/`, which
-is never uploaded. Without this step the mod falls back to a placeholder shout.
+It reads your game files and your newest save's header (never changes them) and writes shout data,
+sounds, the spoken shout voices, and your character's voice type into `cache/`, which is never
+uploaded. You must own Skyrim: without this step the shout is unavailable (there is no
+placeholder). To use a different character than your newest save, run the importer with
+`--save <path to the .ess file>`.
 
 ## Step 2: run the test client
 
@@ -34,11 +37,13 @@ offline under a test username, so it cannot join online servers; that is expecte
 
 - **Hold Z** to shout (change it in Options > Controls > Ready Player-2). Like Skyrim, holding
   longer reaches more words; the shout fires when you let go, or by itself at the last word.
-- Words, timing, cooldowns, range, cone, push, damage, and sounds all come from your Skyrim data,
-  scaled by `content/translation/skyrim.json`.
-- Test commands: `/rp2 shout 1` (or 2 or 3) shouts that many words at once; `/rp2 cooldown`
-  clears your cooldown.
-- The visuals (gusts and clouds) are still placeholders.
+- Words, timing, cooldowns, range, cone, push, damage, sounds, and your character's spoken voice all
+  come from your Skyrim data, scaled by `content/translation/skyrim.json`. Shouts need line of sight.
+- A tap says "FUS!"; holding says "FUS..." and then "RO!" or "RO DAH!" when you let go.
+- Test commands: `/rp2 shout 1` (or 2 or 3) shouts that many words as if you held the key;
+  `/rp2 cooldown` clears your cooldown.
+- The visuals (gusts and clouds) are still placeholders, until prototype 5 decides how Skyrim's own
+  effects are shown.
 
 ## Building the mod file
 
