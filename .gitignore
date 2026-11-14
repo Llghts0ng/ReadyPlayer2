@@ -6,6 +6,9 @@ Tools/
 cache/*
 !cache/README.md
 
+# Per-PC settings such as game install paths (contain the Windows user name).
+*.local.json
+
 # Game files must never be committed (master design 4.10 and section 10).
 # Skyrim archives, plugins, models, textures, audio, animations, scripts:
 *.bsa

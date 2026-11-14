@@ -1,0 +1,5 @@
+{
+	"_comment": "Copy this file to game-paths.local.json (ignored by Git) and fill in your own paths. The hub's library scan will find these automatically later.",
+	"skyrim_special_edition": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Skyrim Special Edition",
+	"minecraft_java": "C:\\Users\\<your Windows user>\\AppData\\Roaming\\.minecraft"
+}

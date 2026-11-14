@@ -18,7 +18,9 @@ Open, in rough order:
 3. **Multiplayer check for prototype 1:** a second player on a LAN world sees the shout.
 4. **Owner to confirm:** master design 8.1 setup choices (PROPOSED); whether donations for server
    costs are allowed (section 5, phase 3); the Git author name to use on commits.
-5. Tag `prototype-1` in Git once prototype 1 is done; tidy-up review at that milestone.
+5. **Before prototype 2:** check whether SKSE, Skyrim Together Reborn, and SkyMP support
+   Skyrim 1.7.104 (the owner's version; master design 7.4).
+6. Tag `prototype-1` in Git once prototype 1 is done; tidy-up review at that milestone.
 
 ## Sessions
 
@@ -33,6 +35,14 @@ Open, in rough order:
 - Organized the repository into the long-term folder layout, with a README in each folder, a
   stricter `.gitignore` (cache and game file types), and this progress log. Moved the shout's ability
   file to `content/abilities/`.
+- Located the game installs for sampling (read-only) and saved them in
+  `importer/game-paths.local.json` (ignored by Git; `game-paths.example.json` shows the format).
+  - Skyrim SE 1.7.104 at the Steam default path, with Anniversary Edition content. Data archives
+    total about 17 GB: sounds in `Skyrim - Sounds.bsa`, shout and effect records in `Skyrim.esm`.
+  - Minecraft launcher folder `%APPDATA%\.minecraft`. Only 26.2 is downloaded there (asset index 32);
+    the mod targets 26.3 (asset index 34), which the launcher fetches the next time it runs the
+    latest release. Sounds are in `assets/objects` (named through `assets/indexes`); textures,
+    models, and data are inside each version's jar.
 
 **Broken or unconfirmed**
 - The shout has not been playtested yet (step 1a).

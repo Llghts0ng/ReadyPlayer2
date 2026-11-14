@@ -186,6 +186,7 @@ Neither layer can keep vanilla quests private per player inside one shared Skyri
 ### 7.4 Other Skyrim constraints
 
 - Skyrim Special Edition 1.6 on Steam only; no Skyrim VR; older versions deprecated or unsupported.
+- The owner's install (checked November 13, 2026) is version **1.7.104** with the Anniversary Edition Creation Club content and one extra plugin (`eoa_echoesofancients.esp`). Whether SKSE, Skyrim Together Reborn, and SkyMP support 1.7.104 is UNVERIFIED and must be checked before prototype 2. Anniversary Edition content may also have to match across all players in a session.
 - All players in a session must run the same mods in the same load order; both layers recommend few other mods.
 - A new Reborn character must leave the opening Helgen sequence before connecting.
 
@@ -291,6 +292,7 @@ The project owner does not program yet and will learn along the way. Claude writ
 - A sampled Skyrim character model can be driven by Minecraft's player animations, and a sampled Minecraft model by Skyrim's, once converted (4.4).
 - Mojang's and Bethesda's terms allow sampling: loading one game's assets from the player's own install into a different game at runtime (4.10; reviewed under O14).
 - Prototype 1: the shout's key setting shows under "Ready Player-2" in Options > Controls (translation key format assumed).
+- SKSE, Skyrim Together Reborn, and SkyMP support Skyrim SE 1.7.104, the owner's installed version (7.4).
 - Prototype 1: setting `needsSync` after `push()` sends the knockback to other players' screens (assumed to be the 26.x name for the older `hurtMarked`).
 
 ## 15. Known Risks
