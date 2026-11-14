@@ -404,7 +404,14 @@ The design now rests on running the home game in the background (principle 17), 
    | Background mode | 0.4% | 0.2% | 2.3 GB | 0.5 GB |
 
    Skyrim alone used about 8% CPU, 14% GPU, and 2.1 GB RAM, and was unchanged with Minecraft behind it. Background mode cut Minecraft's CPU by about 70% and GPU by about 90%; RAM is the remaining cost and is not reduced yet. Entering and leaving worked (the owner saw the world disappear, menus still worked, and `off` returned them instantly). **Known issue:** entering background mode shows Minecraft's "Loading terrain" screen for 30 seconds, because Minecraft waits to draw the new area and background mode stops drawing; fix later by switching the client to background mode only after the dimension change finishes, or skipping that wait. **Conclusion:** Minecraft as a background home game is affordable on the owner's PC. Typical-PC numbers are still unmeasured.
-2. **Skyrim behind Minecraft, without a plugin.** Skyrim minimized in an empty interior with `bAlwaysActive` set: measure the same, and check that it keeps running unfocused and behaves at a capped frame rate.
+2. **Skyrim behind Minecraft, without a plugin.** Skyrim minimized in an empty interior with `bAlwaysActive` set: measure the same, and check that it keeps running unfocused and behaves at a capped frame rate. *Passed November 14, 2026 (owner's PC, Skyrim in Dragonsreach, Minecraft in front). `bAlwaysActive=1` only works in `Skyrim.ini` `[General]`, not in `SkyrimPrefs.ini`. Skyrim then keeps running unfocused and minimized (its sound kept playing).*
+
+   | Skyrim behind Minecraft | CPU (of 16 threads) | GPU | RAM | Graphics memory |
+   | --- | --- | --- | --- | --- |
+   | Hidden behind the Minecraft window | 8.2% | 13.5% | 1.8 GB | 1.8 GB |
+   | Minimized | 8.2% | 1.4% | 1.8 GB | 1.6 GB |
+
+   Minimizing alone stops most of Skyrim's drawing (GPU down about 90%). CPU (about 8%) and audio are unchanged, so the step 3 plugin targets CPU (a frame cap and skipping world updates) and blocking sound. A capped low frame rate was not tested: Skyrim has no built-in cap, so that also moves to step 3.
 3. **Skyrim behind Minecraft, with an SKSE plugin.** Skip its 3D rendering and block its sound requests. This needs the Skyrim modding setup, so Phase 2's steps 1 and 2 (version check, toolchain) move here.
 4. **Record the results and decide:** confirm principle 17 or take the fallback decision (translate the avatar's own state), and set the hardware requirement.
 
@@ -472,7 +479,7 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 - The visitor-item snapshot (SKSE co-save) works alongside the chosen layer.
 - Hardware needs for a host running a game and a server together.
 - Prototype 5: running Skyrim and Minecraft together needs roughly 32 GB of RAM without background mode (an unmeasured estimate).
-- Prototype 5: Skyrim keeps running while unfocused when `bAlwaysActive=1` is set in its settings file (not set on the owner's PC yet).
+- ~~Prototype 5: Skyrim keeps running while unfocused when `bAlwaysActive=1` is set in its settings file.~~ *Confirmed November 14, 2026, with the setting in `Skyrim.ini` `[General]` (Phase 1b, step 2).*
 - Prototype 5: an SKSE plugin can skip Skyrim's 3D rendering, block its sound requests, and keep the menu layer, and Skyrim's physics and scripts tolerate a capped low frame rate.
 - Prototype 5: Skyrim's avatar-only image and depth can be exported each frame through an SKSE renderer hook or a ReShade add-on, fast enough to composite into Minecraft without visible lag.
 - Universal Moder's `um win` tools need no admin rights, and its plugin hooks only put its tool on the PATH (code not yet read).
@@ -536,6 +543,7 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
 | 2026-11-14 | Phase 1b, step 1 passed: Minecraft in background mode costs about 0.4% CPU, 0.2% GPU, and 2.3 GB RAM behind Skyrim on the owner's PC | Section 12. Known issue: 30-second loading screen when entering |
+| 2026-11-14 | Phase 1b, step 2 passed: Skyrim keeps running behind Minecraft with `bAlwaysActive=1` in Skyrim.ini; minimized it costs about 8% CPU, 1.4% GPU, 1.8 GB RAM | Section 12. CPU and audio left for the step 3 plugin |
 | 2026-11-14 | Background frame cap applies only while nothing from that game is on screen; menus and composited avatars run at full frame rate | 4.11. Owner's requirement; rule PROPOSED |
 | 2026-11-13 | Two-game cap: each player runs only the visited world plus their own home game; other avatars sampled from the viewer's install | Principle 18. Resolves O20. Makes sampling models and animations required (4.4, 4.10) |
 | 2026-11-13 | Only easily moddable games, each with full support for being visited and being a home; criteria checklist added | Principle 19, 11.4. Two-role idea not adopted |

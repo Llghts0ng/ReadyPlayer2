@@ -9,10 +9,10 @@ of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go
 **Phase 1b: home-game feasibility (prototype 5's core tests, moved up).** Plan: master design section 12.
 Phase 1 (prototype 1) is finished and tagged `prototype-1`.
 
-**Next step: Phase 1b, step 2.** Skyrim behind Minecraft without a plugin: Skyrim minimized in an
-empty interior with `bAlwaysActive` set in its settings file, Minecraft in front; measure the same
-way, and check that Skyrim keeps running unfocused and behaves at a low frame rate. Changing
-`SkyrimPrefs.ini` needs the owner's OK (back it up first; it is a settings file, not a game file).
+**Next step: Phase 1b, step 3.** A Skyrim SKSE plugin that blocks Skyrim's sound and caps its frame
+rate while it runs in the background, then measure again and check that a low frame rate is safe.
+First: check SKSE and CommonLibSSE (NG or the GG fork) support for Skyrim 1.7.104, and agree with
+the owner how SKSE and Address Library get installed (they add files to the game folder).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -38,7 +38,8 @@ Phase 1 (see master design section 12 for detail):
 Phase 1b (home-game feasibility, master design section 12):
 - [x] 1. Minecraft in background mode behind Skyrim: passed (about 0.4% CPU, 0.2% GPU, 2.3 GB RAM).
   Known issue: 30-second loading screen when entering background mode.
-- [ ] 2. Skyrim behind Minecraft without a plugin (`bAlwaysActive`): measure.
+- [x] 2. Skyrim behind Minecraft without a plugin: passed (minimized: 8.2% CPU, 1.4% GPU, 1.8 GB RAM;
+  `bAlwaysActive=1` must be in Skyrim.ini).
 - [ ] 3. Skyrim modding setup and an SKSE plugin that skips rendering and sound. Includes checking SKSE
   and CommonLibSSE support for Skyrim 1.7.104 (master design 7.4).
   Partly answered: Address Library v13 supports it; CommonLibSSE-GG fork supports 1.7.99.
@@ -62,7 +63,11 @@ Waiting on the owner:
 
 - With the owner's OK, backed up `Documents\My Games\Skyrim Special Edition\SkyrimPrefs.ini` to
   `SkyrimPrefs.ini.rp2-backup-2026-11-14` and added `bAlwaysActive=1` under `[General]`. **To undo:**
-  delete SkyrimPrefs.ini and rename the backup back. Until undone, Skyrim keeps running when unfocused.
+  delete SkyrimPrefs.ini and rename the backup back. That line had no effect; the working copy is in
+  `Skyrim.ini` (backup `Skyrim.ini.rp2-backup-2026-11-14`, undo the same way). Until undone, Skyrim
+  keeps running when unfocused.
+- Phase 1b, step 2 measured: Skyrim behind Minecraft keeps running; hidden it costs 8.2% CPU and
+  13.5% GPU, minimized 8.2% CPU and 1.4% GPU, 1.8 GB RAM either way. Sound keeps playing.
 
 **Broken or unconfirmed**
 - Entering background mode shows "Loading terrain" for 30 seconds (Minecraft waits to draw the new
