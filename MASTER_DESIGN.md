@@ -251,7 +251,7 @@ The project owner does not program yet and will learn along the way. Claude writ
 
 **Phase 0: prove it with four prototypes.** Each answers a question that could change a decision.
 
-1. **Dragonborn shout in Minecraft** (Fabric mod). An easy, visible first demo. Status, November 13, 2026: the mod builds and loads in the test client. Still to confirm: the shout knocks back and damages mobs, the cooldown message appears, and a second player on a LAN world sees it.
+1. **Dragonborn shout in Minecraft** (Fabric mod). An easy, visible first demo. Status, November 13, 2026: the shout works in single player (confirmed by the owner) with placeholder sound, visuals and numbers. Next: replace the placeholders with samples from Skyrim (see `docs/research/sampling-tools.md`), then check that a second player on a LAN world sees it.
 2. **Steve block in single-player Skyrim.** Place, remove, and persist a block; observe NPC pathing and save size.
 3. **The same block in multiplayer, on Reborn and on SkyMP.** Do other players see it? This decides 7.1. Benchmark hardware here.
 4. **Portal loop, single player.** The hub closes one game, settles the ledger, and launches the other with the stone in your inventory.

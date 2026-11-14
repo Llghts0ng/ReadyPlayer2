@@ -7,14 +7,10 @@ of "Sessions" and update "Tasks". Decisions go in `MASTER_DESIGN.md`, not here.
 
 Open, in rough order:
 
-1. **Step 1a: playtest the shout** (owner). In the test client, press Z at mobs: confirm knockback,
-   damage, and the "ready in Xs" cooldown message. Send a screenshot.
-2. **Research before building** (Claude, after step 1a). Report on open-source tools that can
-   (1) extract files from Skyrim's archives, (2) convert Skyrim audio to Ogg, (3) read effect and
-   shout settings from Skyrim's data files, and (4) convert Skyrim models into something a Fabric
-   mod can render. Give each tool's license and maintenance status, mark anything uncertain
-   UNVERIFIED, and recommend how to build a first generic effect player for the Unrelenting Force
-   shout. Report first; no building until the owner agrees.
+1. ~~Step 1a: playtest the shout~~ Done: the owner confirmed the shout works.
+2. ~~Research before building~~ Done: see [research/sampling-tools.md](research/sampling-tools.md).
+   **Waiting on the owner** to approve the recommendation (a .NET importer using Mutagen and FFmpeg;
+   version 1 = sampled sounds and data) and to install the .NET SDK.
 3. **Multiplayer check for prototype 1:** a second player on a LAN world sees the shout.
 4. **Owner to confirm:** master design 8.1 setup choices (PROPOSED); whether donations for server
    costs are allowed (section 5, phase 3); the Git author name to use on commits.
@@ -44,10 +40,15 @@ Open, in rough order:
     latest release. Sounds are in `assets/objects` (named through `assets/indexes`); textures,
     models, and data are inside each version's jar.
 
+- Owner playtested the shout: it works (step 1a).
+- Researched sampling tools and confirmed locally, read-only: the shout's sounds are `.wav` in
+  `Skyrim - Sounds.bsa`; `Skyrim.esm` links shout → words → spells → effects → sounds; FFmpeg on
+  this PC decodes xWMA and encodes Ogg. Report in `docs/research/sampling-tools.md`.
+
 **Broken or unconfirmed**
-- The shout has not been playtested yet (step 1a).
 - The shout's sound, particles, numbers, and name are placeholders under principle 14.
 - Commits use a placeholder author name ("Ready Player-2").
 
 **Next**
-- Owner runs step 1a; then Claude does the research report (task 2).
+- Owner approves (or changes) the research recommendation and installs the .NET SDK; then Claude
+  builds importer version 1 (sampled shout sounds and data).
