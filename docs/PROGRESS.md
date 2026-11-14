@@ -18,7 +18,9 @@ Open, in rough order:
    costs are allowed (section 5, phase 3); the Git author name to use on commits.
 5. **Before prototype 2:** check whether SKSE, Skyrim Together Reborn, and SkyMP support
    Skyrim 1.7.104 (the owner's version; master design 7.4).
-6. Tag `prototype-1` in Git once prototype 1 is done; tidy-up review at that milestone.
+6. Prototype 5 (home-world authority, master design 4.11 and section 12), after the earlier
+   prototypes: start with a Minecraft client in background mode behind Skyrim.
+7. Tag `prototype-1` in Git once prototype 1 is done; tidy-up review at that milestone.
 
 ## Sessions
 
@@ -53,6 +55,10 @@ Open, in rough order:
   translation table in `content/translation/skyrim.json`, and a client mixin that loads the cache's
   sound pack. Verified in the test client log: the sampled shout loads with 3 words, the pack is
   active, and no sound files are missing.
+
+- Recorded in MASTER_DESIGN.md: new death rule (principle 7, superseding the old one), prototype 5
+  "home-world authority with background mode" (4.11, roadmap), translation as the base layer with
+  home authority as an optional upgrade, and the damage and death translation (4.12).
 
 **Broken or unconfirmed**
 - Owner playtested the sampled shout: it works as expected (task 2a).

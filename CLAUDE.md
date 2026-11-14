@@ -45,6 +45,9 @@ it briefly the first time.
 2. Steve block in single-player Skyrim (development test only).
 3. The same block in multiplayer on Skyrim Together Reborn and on SkyMP; decides the Skyrim layer.
 4. Portal loop: close one game, settle the item ledger, launch the other.
+5. Home-world authority with background mode: the home game (or its server) keeps the avatar's own
+   state while visiting; test the Minecraft-in-background direction first. Translation always
+   stays the base layer.
 
 ## Folder layout
 Each folder has a README saying what belongs there.

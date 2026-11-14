@@ -34,7 +34,7 @@ First supported games: **Skyrim Special Edition** and **Minecraft Java Edition**
 4. **Native participation, not ghosts.** An avatar in a world is a real player character in that game's simulation: it fights mobs, takes damage, opens inventories and containers, and uses the host game's real systems.
 5. **The avatar shapes the rules; the host world sets the physics.** Steve in Skyrim should feel like Steve from Minecraft, and the Dragonborn in Minecraft should feel like the Dragonborn. Gravity, collision, movement, and damage units always follow the world you are in.
 6. **Every item can travel to every world.** It may not function, or not function in a unique way, in the destination world.
-7. **Death follows the rules of the world you are in**, for everything you carry.
+7. **Death follows the rules of the world you are in, for items native to that world.** When a character dies in a visited world, only items native to that world drop or are lost, following that world's death rules. Their home-game gear and items from any other world stay with them. An item's origin, not when it was obtained, decides this (see 4.9 and 4.12). *Supersedes the earlier rule "death follows the rules of the world you are in, for everything you carry" (November 13, 2026).*
 8. **Progress belongs to each player** and is saved when hopping between worlds. How private quests can be inside a shared Skyrim world is limited by the multiplayer layer (see 7.2).
 9. **Multiplayer is required.** Many players is the long-term goal, reached through many small instances.
 10. **Built for fun with friends.** Anti-cheat and hiding IP addresses are not goals for now. Online only: there is no offline single-player version, and every world, including a private one, runs as an online instance.
@@ -85,13 +85,15 @@ Adapter to local hub: local socket (WebSocket or gRPC). Hub to Nexus: QUIC or We
 
 ### 4.7 Hosting and performance (PROPOSED)
 
-1. **One game client at a time (v1).** Only the world you are in is running. A joining player needs about what one game needs on its own.
+1. **One game client at a time (v1).** Only the world you are in is running. A joining player needs about what one game needs on its own. *Challenged by prototype 5 (home-world authority, 4.11): keep for v1 unless that test shows a background home game is affordable.*
 2. **Servers run only when occupied.** The portal's loading screen covers startup.
 3. **Spread the hosting.** Each world server runs on whichever machine in the session suits it best. The hub advertises each machine's RAM and CPU.
 4. **Lightest server per game.** Servers draw no graphics. Cap players and simulation distance per instance.
 5. **Dedicated hosts are optional.** A spare PC or rented server can host, but nothing requires it.
 
 **Hardware target (unmeasured guess):** joining players need what the game needs alone; a host needs roughly 16 GB of RAM and a recent 6-core CPU for one game client plus one server. Replace this with measured numbers during prototype 3.
+
+**Owner's test PC (read November 13, 2026):** 61.6 GB RAM, AMD Ryzen 7 9800X3D (8 cores, 16 threads), NVIDIA GeForce RTX 5070 Ti. Well above the target, so it can run prototype 5's two-games-at-once tests, but results on it overstate what typical players can run.
 
 ### 4.8 Saving progress across worlds (PROPOSED)
 
@@ -101,15 +103,16 @@ Adapter to local hub: local socket (WebSocket or gRPC). Hub to Nexus: QUIC or We
 
 ### 4.9 Cross-world inventory and death (DECIDED principle, PROPOSED mechanics)
 
-Death follows the rules of the world you are in, for everything you carry. Cross-world items live outside any one world's save, so:
+Death follows the rules of the world you are in for items native to that world (principle 7). Cross-world items live outside any one world's save, so:
 
 1. **Ledger, check-out, check-in.** The hub keeps the avatar's cross-world inventory as a ledger. Entering a world checks items out to it; leaving checks them back in as whatever the world reports. Inside a world, that world is authoritative.
-2. **One world at a time.** An avatar is checked out to at most one world. This prevents duplication.
+2. **One world at a time.** An avatar is checked out to at most one world. This prevents duplication. *Challenged by prototype 5: with home-world authority the home game stays live while the avatar visits elsewhere, so the ledger must name one authority per item at every moment (home-game gear: the home game; items picked up in the visited world: the visited world).*
 3. **Tagged visitor items.** Every cross-world item carries a hidden tag so the adapter can find, strip, and re-grant it.
 4. **Snapshot with each save.** In Skyrim, visitor items are stored with each save, so reloading after death rewinds them together with the world.
 5. **Arrival checkpoint.** Saves from before the current visit cannot recreate items already spent elsewhere; the ledger wins.
 6. **Native saves as the safety net.** No live syncing. After a crash, the hub settles the ledger from the world's last save, so a crash costs what the game's own save interval would cost.
-7. **Minecraft death.** Items drop and can be recovered until they despawn.
+7. **Minecraft death.** Minecraft-native items drop and can be recovered until they despawn. Items from other worlds stay with the character (principle 7).
+8. **Origin tag.** Every item records the world it is native to, so the dying world's adapter knows which items its death rules cover. Example: stone mined in Minecraft, carried to Skyrim and back, still drops when its carrier dies in Minecraft.
 
 **Accepted consequences:** Skyrim death can undo items gained since the last save; dropped Minecraft items can be picked up by others.
 
@@ -122,6 +125,42 @@ Death follows the rules of the world you are in, for everything you carry. Cross
 3. **Assets and data, not behavior.** Settings and stats are data and are sampled; game behavior (scripts, AI, engine logic) is never sampled. It comes from existing mods or our own code.
 4. **Generic converters and players.** When a host engine cannot use a kind of sampled data directly (for example Skyrim audio or Skyrim models in Minecraft), we build one converter or player that handles every file of that kind. Sampled stats still pass through the host world's scaling (4.2).
 5. **Priority order:** sounds first, then textures and data, then simple models. Animations are skipped.
+
+### 4.11 Translation and home-world authority (PROPOSED; home-world authority is an OPEN option until prototype 5)
+
+**Two layers, one system:**
+
+1. **Translation (base layer, always on).** The common language (effect vocabulary, damage messages, item rules) carries every interaction between an avatar and a world: a shout pushing Minecraft mobs, a creeper hurting the Dragonborn, stone entering a Skyrim inventory, and the Minecraft body that other players see. Every player uses it. It also keeps a player in the game on weaker PCs, when a home game crashes or an update breaks background-mode hooks, and in future games that cannot run in the background.
+2. **Home-world authority (optional upgrade).** When the PC and the game support it, the avatar's home game stays in charge of the avatar itself: inventory, stats, perks, skills, abilities, and their menus. The visited world handles everything around them. The upgrade sends and receives the same common-language messages as the base layer; it changes where the avatar's state lives, not how worlds talk. There is one system to maintain, not two.
+
+**Two ways to provide home-world authority (both tested in prototype 5):**
+
+- **Background client:** the home game keeps running on the player's PC in background mode (below).
+- **Server-based:** the home game's server already stores the character's state: SkyMP's server for the Dragonborn, a Minecraft server's player data for Steve. It could act as the authority with no hidden client. Some calculations, such as armor reducing damage or perk effects, may only happen inside the running game. Prototype 5 records which ones, so it shows how much of the authority the server alone can provide.
+
+**Background mode (background-client approach).** When a player goes through a portal, the home game does as little as possible while keeping the character fully playable. General rule: turn off every subsystem the character does not need instead of hiding it.
+
+| Turn off | Keep running |
+| --- | --- |
+| 3D world rendering (skipped through the adapter) | Inventory, stats, perks, abilities |
+| Audio playback and decoding: block sound requests at the source rather than removing the audio device, which can crash games | The menu layer, drawn only when the player opens an inventory overlay |
+| Nearby world simulation, by parking the character in an empty space (an empty interior cell in Skyrim, a custom empty dimension in Minecraft) | The character's own scripts and effects |
+| AI, weather, particles | The connection to the hub |
+| Autosaves | One save when leaving background mode |
+
+The window is minimized and the frame rate capped. Measure each subsystem's savings during prototype 5, so we know which ones matter most.
+
+**Feasibility by direction:** Minecraft in the background (Steve visiting Skyrim) is the cheap direction: Fabric mods can change the renderer, create an empty dimension, and stop the sound engine directly. Skyrim in the background (the Dragonborn visiting Minecraft) is harder. Renderer hooking, blocking sounds, and low-frame-rate safety through an SKSE plugin are all UNVERIFIED.
+
+### 4.12 Damage and death across worlds (PROPOSED, except the item rule, which is DECIDED in principle 7)
+
+1. **Damage as a share of health.** Damage crosses worlds as a share of a standard character's health in the visited world, plus a damage type (explosion, fire, fall, melee, poison, and so on). Example: a creeper blast that would take 15 of a normal Minecraft player's 20 health travels as "75%, explosion".
+2. **Applied natively at home.** With home-world authority, the home game applies that share to the character's real maximum health, then reduces it with their real armor and resistances using its own rules. Without home-world authority, the adapter applies the same message using translated stats.
+3. **Defense cap.** Home-game defenses can reduce visited-world damage by at most a host-adjustable limit (default 50%), so each world keeps its dangers: Daedric armor helps against a creeper, but a creeper is never harmless.
+4. **One health bar.** The visited world's health display mirrors the character's real health.
+5. **Death is decided by the visited world.** While visiting, the home game's own death handling is disabled (Skyrim's death reloads a save, which would rewind the character mid-visit). When health reaches zero, the visited world's death rules run, and items follow principle 7.
+6. **Home effects work natively.** Home-game effects such as Become Ethereal, healing potions, and fire resistance affect the visited world through the hub (for example, ignore damage while Ethereal).
+7. **Visitor death in Skyrim (PROPOSED, a project invention, not a native Skyrim rule).** A visitor who dies in Skyrim respawns at the portal they arrived through and loses any Skyrim items they were carrying, because Skyrim has no item-dropping death and reloading a save does not apply to visitors.
 
 ## 5. Central Server Plan (PROPOSED)
 
@@ -263,6 +302,11 @@ The project owner does not program yet and will learn along the way. Claude writ
 2. **Steve block in single-player Skyrim.** Place, remove, and persist a block; observe NPC pathing and save size.
 3. **The same block in multiplayer, on Reborn and on SkyMP.** Do other players see it? This decides 7.1. Benchmark hardware here.
 4. **Portal loop, single player.** The hub closes one game, settles the ledger, and launches the other with the stone in your inventory.
+5. **Home-world authority with background mode (4.11).** A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time"); those stay in force unless this test justifies changing them. Translation remains the base layer whatever the result.
+   - **First, the cheap direction:** a Minecraft client in background mode behind Skyrim. Measure RAM, CPU, and GPU with and without background mode, and each subsystem's savings separately. Check that inventory changes made in Skyrim reach the Minecraft home game.
+   - **Then Skyrim behind Minecraft:** check whether Skyrim keeps running when unfocused, whether renderer hooking and sound blocking work through SKSE, whether a low frame rate is safe, and whether showing its inventory screen over Minecraft is practical.
+   - **Server-based home authority:** try SkyMP's server for the Dragonborn and a Minecraft server for Steve as the authority with no background client. List which calculations (for example armor reducing damage) only happen inside the running game.
+   - Record results here. Home-world authority stays an open option (O15), not a decision, until then.
 
 **Then:**
 
@@ -286,6 +330,9 @@ The project owner does not program yet and will learn along the way. Claude writ
 | O12 | Central directory as the long-term plan (section 5, phase 3) | PROPOSED |
 | O13 | Project name trademark check | OPEN |
 | O14 | One-time review of Mojang's and Bethesda's terms as they apply to a free mod, including sampling (section 10, 4.10) | OPEN |
+| O15 | Home-world authority as an optional upgrade, by background client or by server (4.11) | OPEN; decide after prototype 5 |
+| O16 | Damage translation and defense cap, default 50% (4.12) | PROPOSED |
+| O17 | Visitor death in Skyrim: respawn at the arrival portal, lose carried Skyrim items (4.12) | PROPOSED |
 | S1-S5 | v1 scope (section 6) | PROPOSED |
 | O3 details | Item profile format, how items appear, balance caps | OPEN |
 
@@ -297,6 +344,10 @@ The project owner does not program yet and will learn along the way. Claude writ
 - Either layer can sync Steve's blocks, model, and abilities to other players.
 - The visitor-item snapshot (SKSE co-save) works alongside the chosen layer.
 - Hardware needs for a host running a game and a server together.
+- Prototype 5: running Skyrim and Minecraft together needs roughly 32 GB of RAM without background mode (an unmeasured estimate).
+- Prototype 5: Skyrim keeps running while unfocused when `bAlwaysActive=1` is set in its settings file (not set on the owner's PC yet).
+- Prototype 5: an SKSE plugin can skip Skyrim's 3D rendering, block its sound requests, and keep the menu layer, and Skyrim's physics and scripts tolerate a capped low frame rate.
+- Prototype 5: a game's server (SkyMP, Minecraft) holds enough of a character's state to act as home authority; armor and perk calculations may need the running game.
 - A sampled Skyrim character model can be driven by Minecraft's player animations, and a sampled Minecraft model by Skyrim's, once converted (4.4).
 - Mojang's and Bethesda's terms allow sampling: loading one game's assets from the player's own install into a different game at runtime (4.10; reviewed under O14).
 - Prototype 1: the shout's key setting shows under "Ready Player-2" in Options > Controls (translation key format assumed).
@@ -353,6 +404,10 @@ The project owner does not program yet and will learn along the way. Claude writ
 | 2026-11-13 | Sampling: the hub's asset importer loads sounds, textures, simple models, and game data from the player's own installs into a private local cache | 4.10. Never redistributed or committed; behavior is not sampled. Priority: sounds, then textures and data, then simple models; no animations |
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
+| 2026-11-13 | Death rule changed: only items native to the world you die in follow its death rules; home gear and other worlds' items stay with you; origin decides | Principle 7; supersedes "for everything you carry". Owner chose option (b) |
+| 2026-11-13 | Prototype 5 added: home-world authority with background mode, tested by background client and by server | 4.11. Challenges 4.7 and 4.9; open option O15 until tested |
+| 2026-11-13 | Translation is the always-on base layer; home-world authority is an optional upgrade on the same common-language messages | 4.11. One system with an upgrade, not two systems. PROPOSED |
+| 2026-11-13 | Damage crosses worlds as a share of health plus a type, with a defense cap (default 50%); the visited world decides death | 4.12. PROPOSED (O16); visitor death in Skyrim PROPOSED (O17) |
 | 2026-11-13 | Avatars may use sampled models, not only original ones | 4.4. Original models stay as the PROPOSED fallback for viewers without the source game and for animation |
 
 ## 17. How We Use This Document
