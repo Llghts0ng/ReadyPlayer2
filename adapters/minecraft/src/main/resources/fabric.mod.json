@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "readyplayer2",
+	"version": "${version}",
+	"name": "Ready Player-2",
+	"description": "Prototype 1: the Dragonborn's force shout as a data-driven ability.",
+	"authors": ["Ready Player-2 contributors"],
+	"license": "GPL-3.0-or-later",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["readyplayer2.minecraft.ReadyPlayer2"],
+		"client": ["readyplayer2.minecraft.client.ReadyPlayer2Client"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

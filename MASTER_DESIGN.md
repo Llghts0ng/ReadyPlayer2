@@ -1,0 +1,311 @@
+# Ready Player-2: Master Design Document
+
+*Project name: Ready Player-2 (provisional; trademark and search-confusion check pending, because it closely matches Ernest Cline's novel Ready Player Two). "Nexus" is the name of the coordinating component. Living document: every decision, open question, and assumption is recorded here so we can both refer back to it.*
+
+**Last updated:** November 13, 2026 (full revision after the feasibility review)
+
+**Status legend:** DECIDED = confirmed by you. PROPOSED = Claude's recommendation, awaiting your confirmation. OPEN = needs a decision. UNVERIFIED = a fact the design relies on that has not been confirmed by an official source or a test.
+
+## 1. Vision
+
+The long-term goal is a Ready Player One-style interconnection of many games: one persistent avatar that travels between the worlds of different real games, keeping its identity, abilities, and items, and taking part in each world as a native player. Think of the OASIS, built from existing games instead of one engine.
+
+First supported games: **Skyrim Special Edition** and **Minecraft Java Edition**. More games join later through a documented adapter SDK.
+
+## 2. Feasibility Summary (review of November 13, 2026)
+
+**Verdict:** feasible as a hobby open-source mod, in a narrower form than the full vision. The design is ahead of the evidence, so the next step is building small prototypes (section 12), not more decisions.
+
+**Solid and buildable:** the hub, portal travel with a loading screen, the cross-world item ledger, data-driven abilities, death following each game's rules, the Minecraft side in general, GPLv3, and self-hosting.
+
+**Hardest parts, most serious first:**
+
+1. **Steve in Skyrim.** Placing blocks is achievable; digging Skyrim's terrain likely is not (section 7.3). Placed blocks also raise NPC pathing, save size, and multiplayer sync problems.
+2. **The Skyrim multiplayer layer.** Syncing Steve's model, blocks, and abilities to other players is not something either Skyrim multiplayer mod does today. Expect to extend or fork one.
+3. **Game updates.** Skyrim and Minecraft updates routinely break the mod frameworks this depends on. One-click setup needs version pinning.
+4. **Asymmetry.** Dragonborn in Minecraft is very achievable; Steve in Skyrim is an order of magnitude harder.
+5. **People.** Contributors usually arrive after a working demo exists. Who builds the first prototypes sets the timeline.
+
+## 3. Core Principles (DECIDED)
+
+1. **Open-source mod on GitHub, GPLv3.** The more people who genuinely contribute, the better. Contributor experience is a first-class goal.
+2. **One-click library integration.** The hub reads the player's Steam library (plus Minecraft launchers, since Minecraft is not on Steam); pressing "Add games" enables every supported game they own.
+3. **One persistent avatar** carries identity, abilities, and a cross-world inventory everywhere.
+4. **Native participation, not ghosts.** An avatar in a world is a real player character in that game's simulation: it fights mobs, takes damage, opens inventories and containers, and uses the host game's real systems.
+5. **The avatar shapes the rules; the host world sets the physics.** Steve in Skyrim should feel like Steve from Minecraft, and the Dragonborn in Minecraft should feel like the Dragonborn. Gravity, collision, movement, and damage units always follow the world you are in.
+6. **Every item can travel to every world.** It may not function, or not function in a unique way, in the destination world.
+7. **Death follows the rules of the world you are in**, for everything you carry.
+8. **Progress belongs to each player** and is saved when hopping between worlds. How private quests can be inside a shared Skyrim world is limited by the multiplayer layer (see 7.2).
+9. **Multiplayer is required.** Many players is the long-term goal, reached through many small instances.
+10. **Built for fun with friends.** Anti-cheat and hiding IP addresses are not goals for now. Online only: there is no offline single-player version, and every world, including a private one, runs as an online instance.
+11. **Flawless transitions are the north star**, not a day-one feature.
+12. **Steve's building comes first.** Placing and removing blocks in Skyrim is built first; mining Skyrim's normal terrain is a later research item.
+
+## 4. Architecture
+
+### 4.1 Components (PROPOSED)
+
+- **Hub app (launcher):** scans libraries, installs and pins the needed mod frameworks, launches games, hosts the avatar picker, manages sessions, and stores the player's avatar profile and item ledger. Suggested stack: Tauri.
+- **Nexus:** lightweight coordinator for sessions and portal routing between instances. It never simulates any game. It runs embedded in a host's hub, or standalone (section 5).
+- **World instances:** each instance is one world in one game. A Minecraft instance is a Minecraft server (or the game's own host mode for small groups). A Skyrim instance is the server program of the chosen Skyrim multiplayer layer.
+- **Adapters:** one per game, running inside the game. Minecraft: a Fabric mod with client and server halves. Skyrim: a plugin for whichever multiplayer layer is chosen (SKSE C++ for Skyrim Together Reborn, TypeScript for SkyMP).
+- **Shared protocol:** versioned Protobuf schemas in their own folder. The key contributor-facing artifact.
+- **Avatar format:** JSON or YAML defining appearance references, archetype stats, ability kit, and item behavior overrides.
+- **World manifest:** each adapter declares its world's physics and rules (gravity, health model, whether building is allowed).
+
+### 4.2 Rule layers (PROPOSED)
+
+- **Host world layer:** physics, collision, movement, damage units, and anything that would break the world's integrity. It wins any conflict.
+- **Avatar layer:** which abilities you have, how you use them, and how foreign items behave for you.
+
+When the layers conflict, the host layer bounds the avatar layer: the ability still happens, scaled and constrained by the host world.
+
+### 4.3 Abilities (DECIDED: hybrid, data-driven first)
+
+Abilities are built from a fixed vocabulary of effects (`damage`, `knockback`, `spawn_object`, `remove_object`, `apply_status`). Each adapter translates them into native behavior scaled to the host world. Sandboxed scripts come later for mechanics the data format cannot express. This keeps new games cheap to add and downloaded avatars safe to load.
+
+### 4.4 Avatar model (PROPOSED)
+
+1. **Appearance:** an original project-made model per world, with skins loaded from the player's own accounts.
+2. **Archetype stats:** how the avatar maps onto the host world's stat model (health, stamina, carry weight).
+3. **Ability kit:** abilities run through the translation layer.
+
+### 4.5 Identity and library (PROPOSED)
+
+- Phase 1 needs no accounts: the hub scans the Steam library locally and keeps the avatar profile on the player's PC.
+- Minecraft sign-in stays with Microsoft's official launcher.
+- "One click" also means installing and version-pinning SKSE or Skyrim Platform, the Skyrim multiplayer layer, and Fabric, then warning players when a game update breaks them.
+- Central sign-in arrives with the central directory in phase 3 (section 5).
+
+### 4.6 Transport (PROPOSED)
+
+Adapter to local hub: local socket (WebSocket or gRPC). Hub to Nexus: QUIC or WebSocket with Protobuf.
+
+### 4.7 Hosting and performance (PROPOSED)
+
+1. **One game client at a time (v1).** Only the world you are in is running. A joining player needs about what one game needs on its own.
+2. **Servers run only when occupied.** The portal's loading screen covers startup.
+3. **Spread the hosting.** Each world server runs on whichever machine in the session suits it best. The hub advertises each machine's RAM and CPU.
+4. **Lightest server per game.** Servers draw no graphics. Cap players and simulation distance per instance.
+5. **Dedicated hosts are optional.** A spare PC or rented server can host, but nothing requires it.
+
+**Hardware target (unmeasured guess):** joining players need what the game needs alone; a host needs roughly 16 GB of RAM and a recent 6-core CPU for one game client plus one server. Replace this with measured numbers during prototype 3.
+
+### 4.8 Saving progress across worlds (PROPOSED)
+
+1. **One save per avatar per world.** The hub loads that avatar's save on entry and forces a save before leaving.
+2. **Hop safety.** Save before every portal transition and keep the last good save in case a game crashes mid-hop.
+3. **Log off anywhere.** The avatar can log off in any world and resume there (DECIDED requirement).
+
+### 4.9 Cross-world inventory and death (DECIDED principle, PROPOSED mechanics)
+
+Death follows the rules of the world you are in, for everything you carry. Cross-world items live outside any one world's save, so:
+
+1. **Ledger, check-out, check-in.** The hub keeps the avatar's cross-world inventory as a ledger. Entering a world checks items out to it; leaving checks them back in as whatever the world reports. Inside a world, that world is authoritative.
+2. **One world at a time.** An avatar is checked out to at most one world. This prevents duplication.
+3. **Tagged visitor items.** Every cross-world item carries a hidden tag so the adapter can find, strip, and re-grant it.
+4. **Snapshot with each save.** In Skyrim, visitor items are stored with each save, so reloading after death rewinds them together with the world.
+5. **Arrival checkpoint.** Saves from before the current visit cannot recreate items already spent elsewhere; the ledger wins.
+6. **Native saves as the safety net.** No live syncing. After a crash, the hub settles the ledger from the world's last save, so a crash costs what the game's own save interval would cost.
+7. **Minecraft death.** Items drop and can be recovered until they despawn.
+
+**Accepted consequences:** Skyrim death can undo items gained since the last save; dropped Minecraft items can be picked up by others.
+
+## 5. Central Server Plan (PROPOSED)
+
+The Ready Player One goal eventually needs a shared place where players find worlds and where one avatar is recognized across many hosts. It never needs a central server that runs games. The plan grows in three phases, and the hub always talks to "a Nexus" through the same protocol, so each phase adds on without a rewrite.
+
+| Phase | What exists | Cost | Status |
+| --- | --- | --- | --- |
+| **1. No central server** | The session host's hub runs the Nexus. Each player's avatar profile and item ledger live in their own hub and travel with them to any session. Friends join by invite code or IP address. | $0 | DECIDED |
+| **2. Rendezvous service** | A tiny service for invite codes and connection setup, so nobody needs port forwarding. | Small monthly cost | DECIDED (planned) |
+| **3. Central directory (the OASIS layer)** | Accounts, avatar backup, a directory of public worlds, and friends and presence. Worlds stay hosted by the community. | Small server, could be community-funded | PROPOSED |
+
+Phase 1 works without a central ledger only because anti-cheat is not a goal: a host trusts the avatar file each player brings. A central directory becomes necessary once strangers share worlds.
+
+## 6. Scope for v1 (PROPOSED, awaiting confirmation)
+
+| # | Scope | Status |
+| --- | --- | --- |
+| S1 | You see only players in the same world instance. | PROPOSED |
+| S2 | Seeing players who are in other games is a later feature. | PROPOSED |
+| S3 | Desktop only; VR later. Skyrim VR is not supported by either Skyrim multiplayer layer. | PROPOSED |
+| S4 | One game runs at a time, with a loading handoff. | PROPOSED |
+| S5 | Friends who step through a portal together arrive together. | PROPOSED |
+| S6 | One Skyrim world and one Minecraft world. | DECIDED |
+
+## 7. Skyrim
+
+### 7.1 Multiplayer layer (REOPENED)
+
+Skyrim Together Reborn was chosen for vanilla quests. The feasibility review found that Reborn's quests are shared through a party leader rather than kept per player, and the Ready Player One goal favors a persistent, server-controlled world. Both points reopen the choice.
+
+|  | Skyrim Together Reborn | SkyMP |
+| --- | --- | --- |
+| **Built for** | Co-op playthrough of vanilla Skyrim | Persistent multiplayer servers |
+| **World state** | The party leader hosts the world; others are guests | Mostly server-controlled; stored in files or MongoDB |
+| **Players per world** | 8 by default; developers advise against more | Hundreds: Keizaal Online, a server built on SkyMP, reached about 645 concurrent players in 2026 |
+| **Vanilla quests** | Synced through the party leader only | Limited; script sync is work in progress |
+| **Custom objects (Steve's blocks)** | Not synced today; likely needs a fork (UNVERIFIED) | Server keeps custom properties; likely easier (UNVERIFIED) |
+| **Scripting** | Limited | TypeScript and Papyrus |
+| **License** | GPLv3 or later per README; confirm LICENSE file | Own terms: disclose the source of forks; GPLv3 compatibility UNVERIFIED |
+| **Maintenance** | Active; 1.8.1 supports current Skyrim SE | In active use in 2026 (Keizaal Online); repository activity still to check |
+| **Fits the OASIS goal** | Partly: small co-op instances | Better: persistent shared worlds |
+
+**Recommendation (PROPOSED):** SkyMP is the better long-term fit for the Ready Player One goal; Reborn is the better fit for co-op vanilla questing. Decide after prototype 3 builds the same block test on both. Keep the ledger and ability translation independent of the layer either way. Keizaal Online, a SkyMP roleplay server with about 645 concurrent players in 2026, shows SkyMP scales. It cannot be built on directly, because it is a community server with its own rules rather than a framework, but a portal into it could be explored later with its team's cooperation.
+
+### 7.2 Quest privacy (OPEN)
+
+Neither layer can keep vanilla quests private per player inside one shared Skyrim world, because Skyrim's quest system assumes one world. **Proposed model:** personal instances (a private online Skyrim world with your own quests) plus shared instances (co-op, where quests follow the party leader). Your progress is always saved and yours to resume.
+
+### 7.3 Building and mining (DECIDED: blocks first)
+
+**Phase 1:** Steve places and removes his own blocks in Skyrim. Builds last forever (may be revisited).
+
+**Constraints to design around:**
+
+- **Terrain:** Skyrim's landscape is expected to be impossible to dig at runtime (UNVERIFIED). Mining is limited to Steve's own blocks, and possibly ore veins and harvestable objects.
+- **NPC pathing:** NPCs may walk through or get stuck on placed blocks, because their paths are precomputed (UNVERIFIED).
+- **Save size:** thousands of permanent blocks may bloat saves. Consider a per-world block limit.
+- **Multiplayer:** other players only see blocks if the multiplayer layer syncs them (see 7.1).
+
+**Phase 2 (research):** mining Skyrim's normal terrain, for example by replacing terrain areas with Steve-minable objects.
+
+### 7.4 Other Skyrim constraints
+
+- Skyrim Special Edition 1.6 on Steam only; no Skyrim VR; older versions deprecated or unsupported.
+- All players in a session must run the same mods in the same load order; both layers recommend few other mods.
+- A new Reborn character must leave the opening Helgen sequence before connecting.
+
+## 8. Minecraft
+
+- **Java Edition with Fabric** (PROPOSED). Bedrock cannot run Fabric mods, so it is out of scope.
+- **Dragonborn in Minecraft:** shouts as abilities built from the effect vocabulary. The best first prototype.
+- **Player data:** Minecraft keeps player data inside each world. v1 uses one Minecraft world; later the avatar's player data and inventory follow them to any Minecraft world (DECIDED, later enhancement).
+
+## 9. Items and Inventory
+
+| Rule | Status |
+| --- | --- |
+| Every item can travel to every world, e.g. Minecraft stone is still in your inventory in Skyrim. | DECIDED |
+| An item may not function, or not function uniquely, in another world. Redstone travels but does nothing special in Skyrim. | DECIDED |
+| Item behavior depends on the avatar: for Steve, stone in Skyrim stays a placeable, minable block. | DECIDED |
+| A registry sets each item's default behavior per world; avatar profiles override it; contributors add entries by pull request. | DECIDED |
+| Items with no rule travel as a generic item with no special function. | PROPOSED |
+| The avatar kit (Steve's pickaxe, Dragonborn's Voice) travels with the avatar and is translated by each adapter. | PROPOSED |
+
+Still to define: the profile format, how each item appears in the destination world, and balance caps.
+
+## 10. Legal Guardrails
+
+- Never distribute game assets; everything loads from the player's own installed copy.
+- Original meshes for cross-game avatars; use the player's own Minecraft skin rather than Mojang's default Steve art.
+- Keep "Minecraft", "Skyrim", "Mojang", and "Bethesda" out of the project name.
+- Review Mojang's EULA and Bethesda's modding terms before any monetization.
+- License: GPLv3 for the whole project. If SkyMP is chosen, confirm its terms are compatible first.
+- Name: run a trademark search on "Ready Player-2" before building a community around it.
+
+## 11. Contributor Strategy (PROPOSED)
+
+- Monorepo: `hub`, `protocol`, `nexus`, `adapters/skyrim`, `adapters/minecraft`, and a template adapter.
+- Adapter SDK with documentation, so adding a game means implementing a documented interface.
+- Supported-games and item-rule registries that people improve by pull request.
+- A conformance test suite every adapter must pass.
+- Good first issues, architecture decision records, CI, and a Discord.
+- A working demo before recruiting; moderation tools arrive with public worlds in phase 3.
+
+### 11.1 How we work (DECIDED)
+
+The project owner does not program yet and will learn along the way. Claude writes and edits most of the code and directs each step. The owner tests on their own PC, since Skyrim and Minecraft run there, and reports what happens with screenshots and log files. Prototypes are run single-player only as a development test; the product itself is online only.
+
+## 12. Roadmap (PROPOSED)
+
+**Phase 0: prove it with four prototypes.** Each answers a question that could change a decision.
+
+1. **Dragonborn shout in Minecraft** (Fabric mod). An easy, visible first demo.
+2. **Steve block in single-player Skyrim.** Place, remove, and persist a block; observe NPC pathing and save size.
+3. **The same block in multiplayer, on Reborn and on SkyMP.** Do other players see it? This decides 7.1. Benchmark hardware here.
+4. **Portal loop, single player.** The hub closes one game, settles the ledger, and launches the other with the stone in your inventory.
+
+**Then:**
+
+1. Spec: protocol, avatar format, world manifest, instance and portal model.
+2. Minecraft multiplayer through the Nexus.
+3. Skyrim adapter on the chosen layer.
+4. Ability translation for both avatars.
+5. Multiplayer portals and instance transfer.
+6. Library scan, installer, and hub UI.
+7. Rendezvous service (phase 2), then the central directory (phase 3).
+8. Research: mining Skyrim terrain.
+9. More games through the adapter SDK.
+10. Seeing players who are in other games.
+
+## 13. Open Decisions
+
+| # | Question | Status |
+| --- | --- | --- |
+| O1 | Skyrim multiplayer layer: Reborn or SkyMP (7.1) | REOPENED; decide after prototype 3 |
+| O11 | Quest privacy model: personal plus shared instances (7.2) | OPEN |
+| O12 | Central directory as the long-term plan (section 5, phase 3) | PROPOSED |
+| O13 | Project name trademark check | OPEN |
+| S1-S5 | v1 scope (section 6) | PROPOSED |
+| O3 details | Item profile format, how items appear, balance caps | OPEN |
+
+## 14. Unverified Assumptions
+
+- Reborn's LICENSE file matches the GPLv3 statement in its README.
+- SkyMP's license compatibility with GPLv3 and its repository's current activity. (Its player count is confirmed by Keizaal Online.)
+- Skyrim terrain cannot be dug at runtime; NPC paths ignore placed blocks.
+- Either layer can sync Steve's blocks, model, and abilities to other players.
+- The visitor-item snapshot (SKSE co-save) works alongside the chosen layer.
+- Hardware needs for a host running a game and a server together.
+
+## 15. Known Risks
+
+- Steve in Skyrim may deliver less than the vision (terrain, pathing, sync).
+- Maintaining a fork of a large Skyrim multiplayer codebase.
+- Game and framework updates breaking the mod.
+- Hosts with weak PCs; slow game swaps at portals.
+- Legal exposure from the name or from third-party terms.
+- Too few contributors before a working demo exists.
+
+## 16. Decision Log
+
+| Date | Decision | Notes |
+| --- | --- | --- |
+| 2026-11-13 | Open source on GitHub, contributor-friendly | Core principle |
+| 2026-11-13 | One-click Steam library integration | Minecraft needs non-Steam detection |
+| 2026-11-13 | First games: Skyrim and Minecraft | Others later via the adapter SDK |
+| 2026-11-13 | VRChat-style avatar selection and world-to-world travel |  |
+| 2026-11-13 | Multiplayer is required | Harder path chosen deliberately |
+| 2026-11-13 | Native participation: avatars are real player characters | Replaces the "ghost" framing |
+| 2026-11-13 | One persistent avatar with a cross-world inventory |  |
+| 2026-11-13 | The avatar shapes the rules; host world sets the physics | Two rule layers (4.2) |
+| 2026-11-13 | Every item can travel to every world, even if it does not function there | Supersedes per-world exclusions |
+| 2026-11-13 | Item rules: registry defaults plus avatar overrides |  |
+| 2026-11-13 | Abilities: hybrid, data-driven first |  |
+| 2026-11-13 | Local online play; anyone may run their own server; no paid cloud hosting for now |  |
+| 2026-11-13 | Nexus phase 1 (host's hub) now, rendezvous service planned |  |
+| 2026-11-13 | Avatar can log off in any world and resume there |  |
+| 2026-11-13 | Steve's builds and breaks last forever | May be revisited; 5-minute expiry shelved |
+| 2026-11-13 | Built for fun: anti-cheat and IP privacy not goals | Revisit if strangers join |
+| 2026-11-13 | Death follows the rules of the world you are in |  |
+| 2026-11-13 | Minecraft player data travels to any Minecraft world | Later enhancement |
+| 2026-11-13 | Skyrim layer: Skyrim Together Reborn | Superseded: reopened the same day (see below) |
+| 2026-11-13 | Progress belongs to each player; quests not shared | Refined: limited by the Skyrim layer (7.2) |
+| 2026-11-13 | Scale through many small instances |  |
+| 2026-11-13 | License GPLv3; name Ready Player-2 (provisional) |  |
+| 2026-11-13 | Feasibility review: feasible in a narrower form; prototypes before more decisions |  |
+| 2026-11-13 | Skyrim layer choice reopened | Reborn shares quests through a party leader; the OASIS goal favors persistent worlds |
+| 2026-11-13 | Steve's blocks first; mining Skyrim terrain later |  |
+| 2026-11-13 | Long-term goal restated: a Ready Player One-style interconnection of many games |  |
+| 2026-11-13 | Online only: no offline single-player version | Private worlds are online instances; single-player runs are for development testing only |
+| 2026-11-13 | Claude writes most of the code; the owner tests and learns along the way | See 11.1 |
+| 2026-11-13 | Keizaal Online reviewed: evidence that SkyMP scales, not a base to build on | Strengthens the SkyMP lean for O1; a portal into Keizaal is a possible later partnership |
+
+## 17. How We Use This Document
+
+- When a decision is made, mark it DECIDED and add a line to the Decision Log.
+- When something changes, update the relevant section and note why in the log.
+- Mark facts we rely on but have not confirmed as UNVERIFIED, and remove the label once a source or test confirms them.
+- At the start of future sessions, read this document before proposing changes.

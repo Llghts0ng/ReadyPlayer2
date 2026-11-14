@@ -1,0 +1,15 @@
+# Local tools (portable JDK, installers). Never committed.
+Tools/
+
+# Build output
+.gradle/
+build/
+out/
+run/
+
+# Editors and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
