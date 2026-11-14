@@ -116,6 +116,7 @@ Death follows the rules of the world you are in for items native to that world (
 6. **Native saves as the safety net.** No live syncing. After a crash, the hub settles the ledger from the world's last save, so a crash costs what the game's own save interval would cost.
 7. **Minecraft death.** Minecraft-native items drop and can be recovered until they despawn. Items from other worlds stay with the character (principle 7).
 8. **Origin tag.** Every item records the world it is native to, so the dying world's adapter knows which items its death rules cover. Example: stone mined in Minecraft, carried to Skyrim and back, still drops when its carrier dies in Minecraft.
+9. **Message design adapted from Archipelago (PROPOSED, for prototype 4):** item IDs are namespaced text IDs unique everywhere (`minecraft:stone`, `skyrim:Skyrim.esm:0005ACE4`), which also serve as the origin tag. Each player's importer builds a per-world data package from their own installs, with a checksum all players in a session must match. The ledger is an append-only event list per avatar with a running index; adapters store the last applied index in the world's save, and a mismatch triggers a full resync (index 0 replaces the visitor inventory). Every ledger change carries an event ID, so resending after a crash never applies it twice. Study: `docs/research/archipelago-protocol.md`.
 
 **Accepted consequences:** Skyrim death can undo items gained since the last save; dropped Minecraft items can be picked up by others.
 
@@ -229,6 +230,7 @@ Neither layer can keep vanilla quests private per player inside one shared Skyri
 
 - Skyrim Special Edition 1.6 on Steam only; no Skyrim VR; older versions deprecated or unsupported.
 - The owner's install (checked November 13, 2026) is version **1.7.104** with the Anniversary Edition Creation Club content and one extra plugin (`eoa_echoesofancients.esp`). Whether SKSE, Skyrim Together Reborn, and SkyMP support 1.7.104 is UNVERIFIED and must be checked before prototype 2. Anniversary Edition content may also have to match across all players in a session.
+- Found November 13, 2026: Address Library version 13 (August 27, 2026) supports 1.7.104. Mainline CommonLibSSE-NG has no 1.7 support; the MIT fork CommonLibSSE-GG has native 1.7.99 support (1.7.104 UNVERIFIED). A community guide reports SKSE 2.3.1 working on 1.7.104 (UNVERIFIED). Skyrim Together Reborn and SkyMP support for 1.7.104 is still unchecked.
 - All players in a session must run the same mods in the same load order; both layers recommend few other mods.
 - A new Reborn character must leave the opening Helgen sequence before connecting.
 
@@ -243,6 +245,7 @@ Neither layer can keep vanilla quests private per player inside one shared Skyri
 | Choice | Reason |
 | --- | --- |
 | Minecraft Java 26.3, Fabric Loader 0.20.1, Fabric API 0.166.2+26.3 | Newest stable release with Fabric support on November 13, 2026. Minecraft 26.x uses Mojang's own code names and needs Java 25. |
+| Stay on Minecraft 26.3 rather than 1.20.1 or 1.21.x | Checked November 13, 2026: 26.3 has native server transfers and cookies (1.20.5+), which portals need. Going back would mean rebuilding on older code. CustomMCglTF (1.20.1 only) would need porting, but it is only needed for avatar route (b). |
 | Developer Java: a portable Eclipse Temurin JDK 25.0.5 in `Tools/`, not committed | No system-wide install; the launcher's bundled Java cannot compile code. |
 | Abilities use the effect vocabulary (`damage` and `knockback` so far), with one or more words per ability | First concrete use of 4.3. The format lives in the Minecraft adapter until `protocol/` exists. |
 | Shout input: hold the Z key (rebindable) to charge words, plus `/rp2 shout [words]` and `/rp2 cooldown` test commands; the server times the charge and decides what is hit | Every player sees the same result in multiplayer. |
@@ -306,7 +309,24 @@ Use existing tools when they genuinely help, as long as they keep to our rules. 
 - **Recommendation:** install it as a Claude Code plugin once the owner approves (O18). Use its in-game testing tools (screenshots, recording, and input sent only to the game window), so Claude can run part of each step's test; its Bethesda playbook for Phase 2 (SKSE with CommonLibSSE-NG, Address Library); and its showcase-video tooling for the Phase 1 milestone.
 - **Not now:** its paid fal art generation, and its commands that publish field notes or PRs to its repository.
 - **Compositing:** its working GTA V + Minecraft example composites one game's picture and depth into the other, relighting it from the host's light. It is worth testing for avatars and shout visuals in prototype 5.
+- **Testing:** the owner keeps doing most testing personally (November 13, 2026). The testing tools are used only when the owner asks.
 - **Rules that still apply when using it:** generated art only as a last resort for things no supported game has, with the owner's approval each time, and never with sampled game files as inputs. Nothing decompiled goes into the repository. Ask before Claude drives the mouse and keyboard. Read the plugin's hooks before trusting them. This project's CLAUDE.md wins where its instructions differ.
+
+### 11.3 Planned dependencies (PROPOSED; from `docs/research/tools-survey.md`, verified November 13, 2026)
+
+| Dependency | License | Role | Status |
+| --- | --- | --- | --- |
+| Fabric Loader, Fabric API, Loom | Apache-2.0 (UNVERIFIED for each) | Minecraft adapter | In use |
+| Minecraft server transfers and cookies | Built into the game | Portals between Minecraft worlds; carrying an avatar ID across | Planned (prototype 4 onward); confirmed present in 26.3 |
+| Mutagen | GPL-3.0-only | Reading Skyrim records for the importer | In use (0.54.4) |
+| FFmpeg | LGPL-2.1+ or GPL, by build | Converting game audio | In use; players install it |
+| Address Library for SKSE Plugins | Nexus Mods permissions, not open source (UNVERIFIED) | Skyrim plugins that survive game updates | Planned (Phase 2); players install it, never bundled |
+| CommonLibSSE-NG or the CommonLibSSE-GG fork | MIT | C++ foundation for the Skyrim adapter | Planned (Phase 2); choose by 1.7.104 support |
+| PyNifly (with Blender) | GPL-3.0 (UNVERIFIED) | Converting Skyrim meshes, skeletons, and animations to glTF | Planned for avatar route (b) |
+| Universal Moder | MIT | Agent toolkit: playbooks, optional testing tools, showcase video | Approved by the owner; install pending |
+| CustomMCglTF | MIT | glTF renderer for Minecraft | WATCH: 1.20.1 only, needs porting to 26.3 if route (b) is chosen |
+
+**Studied, not depended on:** Archipelago (MIT; its protocol shapes our item messages, 4.9.9), Wabbajack (model for one-click setup), Mod Organizer 2 and USVFS (MO2 is GPL-3.0; a model for installing without touching game folders). **Watch:** existing shout mods, blender-hkx, SkyMeshGLTF, VRM (for fallback avatars).
 
 ## 12. Roadmap (DECIDED action plan, November 13, 2026)
 
@@ -380,7 +400,8 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 | O15 | Home-world authority as an optional upgrade, by background client or by server (4.11) | OPEN; decide after prototype 5 |
 | O16 | Damage translation and defense cap, default 50% (4.12) | PROPOSED |
 | O17 | Visitor death in Skyrim: respawn at the arrival portal, lose carried Skyrim items (4.12) | PROPOSED |
-| O18 | Install Universal Moder as a Claude Code plugin and use its testing tools (11.2) | PROPOSED; waiting on the owner |
+| O18 | Install Universal Moder as a Claude Code plugin (11.2) | DECIDED by the owner; install pending. Testing tools only when the owner asks |
+| O19 | Message encoding: JSON over WebSocket for prototype 4, Protobuf later (4.1, 4.6) | PROPOSED |
 | S1-S5 | v1 scope (section 6) | PROPOSED |
 | O3 details | Item profile format, how items appear, balance caps | OPEN |
 
@@ -403,7 +424,7 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 - Prototype 1: the shout's key setting shows under "Ready Player-2" in Options > Controls (translation key format assumed).
 - Sampled shout (8.2): in spell effect conditions, "Subject" is the affected actor and "Target" is the caster; a projectile's cone spread is a half-angle in degrees; a spell is delivered by its first effect's projectile; Skyrim plays only the delivering effect's release sound and the projectile's sound.
 - Minecraft 26.3 positions only mono sounds in 3D (the importer converts to mono either way).
-- SKSE, Skyrim Together Reborn, and SkyMP support Skyrim SE 1.7.104, the owner's installed version (7.4).
+- SKSE 2.3.1 runs on Skyrim SE 1.7.104 (community report), CommonLibSSE-GG supports 1.7.104, and Skyrim Together Reborn and SkyMP support it (7.4). Address Library support is confirmed.
 - Prototype 1: setting `needsSync` after `push()` sends the knockback to other players' screens (assumed to be the 26.x name for the older `hurtMarked`).
 
 ## 15. Known Risks
@@ -454,6 +475,10 @@ A challenge to 4.7 ("one game client at a time") and 4.9 ("one world at a time")
 | 2026-11-13 | Sampling: the hub's asset importer loads sounds, textures, simple models, and game data from the player's own installs into a private local cache | 4.10. Never redistributed or committed; behavior is not sampled. Priority: sounds, then textures and data, then simple models; no animations |
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
+| 2026-11-13 | Stay on Minecraft 26.3 | 8.1. Native transfers and cookies are present; the survey's 1.21.x recommendation predates knowing we were on 26.3 |
+| 2026-11-13 | Planned dependencies recorded from the tools survey | 11.3; survey verified and corrected in `docs/research/tools-survey.md` |
+| 2026-11-13 | Item messages and ledger to follow Archipelago's patterns (namespaced IDs, per-world data packages, indexed resync) | 4.9.9. PROPOSED, for prototype 4 |
+| 2026-11-13 | Owner keeps testing personally; Universal Moder approved, testing tools only on request | 11.2, O18 |
 | 2026-11-13 | Quality bar: Ready Player One-level polish; avatars appear as themselves at home-game fidelity | Principle 15. Owner's requirement: the actual Dragonborn in Minecraft |
 | 2026-11-13 | Avatar appearance comes from the home game, by compositing or sampling; project-made or generated models are fallback only | 4.4. Supersedes the earlier appearance wording |
 | 2026-11-13 | Use existing tools when they help; Universal Moder evaluated and recommended as a plugin | 11.2 and `docs/research/universal-modder.md`. Install waits on the owner (O18); avatar compositing added to prototype 5 |

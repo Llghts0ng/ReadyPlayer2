@@ -10,7 +10,7 @@ of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go
 
 **Next step: Phase 1, step 3.** Evaluate existing Minecraft shout mods, now mainly to see whether
 any of their visual effects could help the effect player (step 6). Research only; report first.
-Waiting on the owner in parallel: whether to install Universal Moder (O18).
+Waiting on the owner in parallel: running the two Universal Moder install commands (O18).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -34,9 +34,10 @@ Phase 1 (see master design section 12 for detail):
 
 Before Phase 2:
 - [ ] Check SKSE, Skyrim Together Reborn, and SkyMP support for Skyrim 1.7.104 (master design 7.4).
+  Partly answered: Address Library v13 supports it; CommonLibSSE-GG fork supports 1.7.99.
 
 Waiting on the owner:
-- [ ] Approve installing Universal Moder as a Claude Code plugin (master design 11.2, O18).
+- [ ] Run the Universal Moder install commands, each as its own message in Claude Code (approved; O18).
 - [ ] Confirm master design 8.1 setup choices (PROPOSED).
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
@@ -88,6 +89,13 @@ Waiting on the owner:
   recommend installing it for in-game testing, the Bethesda playbook, and showcase videos; its
   compositing technique added to prototype 5. Recorded the quality bar (principle 15) and the
   avatar appearance rule (4.4).
+
+- Verified and saved the tools survey (`docs/research/tools-survey.md`), with corrections: we are
+  on Minecraft 26.3, which has native transfers; CustomMCglTF is 1.20.1 only (moved to WATCH);
+  Address Library supports 1.7.104; CommonLibSSE-NG lacks 1.7 (the GG fork has it). Recorded
+  planned dependencies (master design 11.3) and the decision to stay on 26.3. Studied
+  Archipelago's protocol and proposed our item ID, data package, and ledger design
+  (`docs/research/archipelago-protocol.md`, master design 4.9.9).
 
 **Broken or unconfirmed**
 - Owner playtested the sampled shout: it works as expected (task 2a).
