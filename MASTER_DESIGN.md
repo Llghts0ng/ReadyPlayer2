@@ -67,7 +67,7 @@ Abilities are built from a fixed vocabulary of effects (`damage`, `knockback`, `
 
 ### 4.4 Avatar model (PROPOSED)
 
-1. **Appearance:** an original project-made model per world, with skins loaded from the player's own accounts.
+1. **Appearance:** avatars may use models sampled from the player's own installs (DECIDED, 4.10), for example the Dragonborn's Skyrim model shown in Minecraft. An original project-made model per world remains as the fallback (PROPOSED), for two cases: a viewer who does not own the source game has no cached copy of the sampled model, and sampling skips animations, so a sampled character model needs the host world's own animations or it cannot move naturally. Skins load from the player's own accounts.
 2. **Archetype stats:** how the avatar maps onto the host world's stat model (health, stamina, carry weight).
 3. **Ability kit:** abilities run through the translation layer.
 
@@ -222,7 +222,7 @@ Still to define: the profile format, how each item appears in the destination wo
 ## 10. Legal Guardrails
 
 - Never distribute or commit game files. Game assets are only sampled at runtime from the player's own installs into a private local cache (4.10).
-- Original meshes for cross-game avatars; use the player's own Minecraft skin rather than Mojang's default Steve art.
+- Cross-game avatars may use sampled models from the player's own installs (4.4, 4.10); any model the project ships is original. Use the player's own Minecraft skin.
 - Keep "Minecraft", "Skyrim", "Mojang", and "Bethesda" out of the project name.
 - Non-commercial (principle 13): no sales, paid features, paid early access, or ads.
 - A free mod is still bound by Mojang's EULA and usage guidelines and by Bethesda's modding terms. Review them once, including whether they allow sampling (4.10); see O14.
@@ -284,6 +284,7 @@ The project owner does not program yet and will learn along the way. Claude writ
 - Either layer can sync Steve's blocks, model, and abilities to other players.
 - The visitor-item snapshot (SKSE co-save) works alongside the chosen layer.
 - Hardware needs for a host running a game and a server together.
+- A sampled Skyrim character model can be driven by Minecraft's player animations, and a sampled Minecraft model by Skyrim's, once converted (4.4).
 - Mojang's and Bethesda's terms allow sampling: loading one game's assets from the player's own install into a different game at runtime (4.10; reviewed under O14).
 - Prototype 1: the shout's key setting shows under "Ready Player-2" in Options > Controls (translation key format assumed).
 - Prototype 1: setting `needsSync` after `push()` sends the knockback to other players' screens (assumed to be the 26.x name for the older `hurtMarked`).
@@ -334,6 +335,7 @@ The project owner does not program yet and will learn along the way. Claude writ
 | 2026-11-13 | Prototype 1 built: Fabric mod with a data-driven Force Shout | Setup choices in 8.1 are PROPOSED until confirmed |
 | 2026-11-13 | Non-commercial: no sales, paid features, paid early access, or ads | Principle 13; replaces "review terms before any monetization". A one-time terms review stays open (O14) |
 | 2026-11-13 | Sampling: the hub's asset importer loads sounds, textures, simple models, and game data from the player's own installs into a private local cache | 4.10. Never redistributed or committed; behavior is not sampled. Priority: sounds, then textures and data, then simple models; no animations |
+| 2026-11-13 | Avatars may use sampled models, not only original ones | 4.4. Original models stay as the PROPOSED fallback for viewers without the source game and for animation |
 
 ## 17. How We Use This Document
 
