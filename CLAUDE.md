@@ -25,6 +25,9 @@ it briefly the first time.
 
 ## Working rules
 - Point out when an idea is weak or incorrect. Do not agree just to agree.
+- Always use the best method or tool available for a job (owner's standing rule). Prefer
+  established tools and libraries, such as Mutagen for Skyrim data, over hand-written code; write
+  your own only when no suitable tool exists or it is a throwaway check, and say why.
 - Keep game installs where Steam and the launchers put them. Never move or modify original game
   files; install mods the normal way, into a separate test profile for Minecraft.
 - Never commit or redistribute game files or anything copied from Skyrim or Minecraft. Committed
