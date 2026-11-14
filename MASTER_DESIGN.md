@@ -161,6 +161,8 @@ Death follows the rules of the world you are in for items native to that world (
 
 The window is minimized and the frame rate capped. Measure each subsystem's savings during prototype 5, so we know which ones matter most.
 
+**Frame rate rule (owner's requirement: no choppy travel and no low-frame-rate menus; rule PROPOSED, November 14, 2026):** the background game's frame rate is capped only while nothing from it is on screen. Whenever it shows something (a home-game menu over the visited world, or a composited avatar), it runs at the visited world's full frame rate, and drops back to the cap when that ends. The world you are in always runs at full speed, including travel effects. If your own avatar is composited (4.4, route a), the home game draws every frame, so background mode then means "draw only the avatar, at full speed".
+
 **Feasibility by direction:** Minecraft in the background (Steve visiting Skyrim) is the cheap direction: Fabric mods can change the renderer, create an empty dimension, and stop the sound engine directly. Skyrim in the background (the Dragonborn visiting Minecraft) is harder. Renderer hooking, blocking sounds, and low-frame-rate safety through an SKSE plugin are all UNVERIFIED.
 
 ### 4.12 Damage and death across worlds (PROPOSED, except the item rule, which is DECIDED in principle 7)
@@ -392,7 +394,16 @@ Minecraft Java Edition (Fabric) and Skyrim Special Edition (SKSE) are expected t
 
 The design now rests on running the home game in the background (principle 17), so its core feasibility tests come right after prototype 1, before Phases 2 to 4.
 
-1. **Minecraft in the background behind Skyrim.** A Fabric background mode: no 3D world rendering, no audio, the character parked in an empty dimension, a capped frame rate. Measure RAM, CPU, and GPU with and without it; check that Minecraft keeps running unfocused and stays stable at a low frame rate. *Built November 13, 2026: `/rp2 background on|off` (a client mixin skips `GameRenderer.renderLevel`, another blocks every `SoundManager.play` request, frame rate capped at 10 with pause-on-focus-loss off, player parked in the `readyplayer2:limbo` void dimension and returned afterwards) and `scripts/measure.cmd`. Awaiting the owner's measurements.*
+1. **Minecraft in the background behind Skyrim.** A Fabric background mode: no 3D world rendering, no audio, the character parked in an empty dimension, a capped frame rate. Measure RAM, CPU, and GPU with and without it; check that Minecraft keeps running unfocused and stays stable at a low frame rate. *Built November 13, 2026: `/rp2 background on|off` (a client mixin skips `GameRenderer.renderLevel`, another blocks every `SoundManager.play` request, frame rate capped at 10 with pause-on-focus-loss off, player parked in the `readyplayer2:limbo` void dimension and returned afterwards) and `scripts/measure.cmd`.*
+
+   **Results (November 13 and 14, 2026, owner's PC; `docs/measurements/phase1b.csv`), Minecraft behind Skyrim (Skyrim in an interior, standing still):**
+
+   | Minecraft behind Skyrim | CPU (of 16 threads) | GPU | RAM | Graphics memory |
+   | --- | --- | --- | --- | --- |
+   | Normal, unfocused (pause on focus loss off) | 1.4% | 1.6% | 2.3 GB | 0.5 GB |
+   | Background mode | 0.4% | 0.2% | 2.3 GB | 0.5 GB |
+
+   Skyrim alone used about 8% CPU, 14% GPU, and 2.1 GB RAM, and was unchanged with Minecraft behind it. Background mode cut Minecraft's CPU by about 70% and GPU by about 90%; RAM is the remaining cost and is not reduced yet. Entering and leaving worked (the owner saw the world disappear, menus still worked, and `off` returned them instantly). **Known issue:** entering background mode shows Minecraft's "Loading terrain" screen for 30 seconds, because Minecraft waits to draw the new area and background mode stops drawing; fix later by switching the client to background mode only after the dimension change finishes, or skipping that wait. **Conclusion:** Minecraft as a background home game is affordable on the owner's PC. Typical-PC numbers are still unmeasured.
 2. **Skyrim behind Minecraft, without a plugin.** Skyrim minimized in an empty interior with `bAlwaysActive` set: measure the same, and check that it keeps running unfocused and behaves at a capped frame rate.
 3. **Skyrim behind Minecraft, with an SKSE plugin.** Skip its 3D rendering and block its sound requests. This needs the Skyrim modding setup, so Phase 2's steps 1 and 2 (version check, toolchain) move here.
 4. **Record the results and decide:** confirm principle 17 or take the fallback decision (translate the avatar's own state), and set the hardware requirement.
@@ -524,6 +535,8 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | 2026-11-13 | Sampling: the hub's asset importer loads sounds, textures, simple models, and game data from the player's own installs into a private local cache | 4.10. Never redistributed or committed; behavior is not sampled. Priority: sounds, then textures and data, then simple models; no animations |
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
+| 2026-11-14 | Phase 1b, step 1 passed: Minecraft in background mode costs about 0.4% CPU, 0.2% GPU, and 2.3 GB RAM behind Skyrim on the owner's PC | Section 12. Known issue: 30-second loading screen when entering |
+| 2026-11-14 | Background frame cap applies only while nothing from that game is on screen; menus and composited avatars run at full frame rate | 4.11. Owner's requirement; rule PROPOSED |
 | 2026-11-13 | Two-game cap: each player runs only the visited world plus their own home game; other avatars sampled from the viewer's install | Principle 18. Resolves O20. Makes sampling models and animations required (4.4, 4.10) |
 | 2026-11-13 | Only easily moddable games, each with full support for being visited and being a home; criteria checklist added | Principle 19, 11.4. Two-role idea not adopted |
 | 2026-11-13 | Scaling rules: one adapter per game, common formats as hubs (glTF, Ogg, the common language), items described by traits with per-item rules as overrides | 4.13, section 9. Known limits recorded |

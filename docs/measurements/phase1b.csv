@@ -1,3 +1,7 @@
 ﻿"Date","Scenario","Game","Samples","CpuAvgPct","CpuMaxPct","RamAvgMB","GpuAvgPct","GpuMaxPct","VramAvgMB"
 "2026-11-13 23:54","Skyrim alone","Skyrim","15","3.8","16.8","2091","4.8","15.3","3610"
 "2026-11-13 23:58","Skyrim alone","Skyrim","15","8.1","15.4","2083","14","14.4","3657"
+"2026-11-14 12:35","Skyrim + Minecraft normal","Skyrim","15","7.3","14.9","1798","9.9","12.1","1795"
+"2026-11-14 12:35","Skyrim + Minecraft normal","Minecraft","15","1.4","5","2347","1.6","3.3","518"
+"2026-11-14 12:40","Skyrim + Minecraft background","Skyrim","15","8.1","16.7","1802","13.7","13.8","1834"
+"2026-11-14 12:40","Skyrim + Minecraft background","Minecraft","15","0.4","1.1","2346","0.2","0.2","518"

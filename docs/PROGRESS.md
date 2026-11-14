@@ -9,15 +9,10 @@ of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go
 **Phase 1b: home-game feasibility (prototype 5's core tests, moved up).** Plan: master design section 12.
 Phase 1 (prototype 1) is finished and tagged `prototype-1`.
 
-**Next step: owner continues the Phase 1b, step 1 measurements at step 2** ("Skyrim + Minecraft
-normal"), then step 3 ("Skyrim + Minecraft background", after `/rp2 background on`) and step 4
-(`/rp2 background off` returns the player). Step 1, "Skyrim alone", is done.
-
-How to run each measurement: Skyrim open with Lightsong standing still in Dragonsreach. Start the
-script from File Explorer (`scripts\measure.cmd`) or ask Claude to open it; clicking the link in
-the VS Code chat only opens the file as text. Type the scenario name, click into Skyrim within 10
-seconds, stand still, and stay in Skyrim until the second beep. Before step 2, press F3+P in
-Minecraft so it does not pause when unfocused.
+**Next step: Phase 1b, step 2.** Skyrim behind Minecraft without a plugin: Skyrim minimized in an
+empty interior with `bAlwaysActive` set in its settings file, Minecraft in front; measure the same
+way, and check that Skyrim keeps running unfocused and behaves at a low frame rate. Changing
+`SkyrimPrefs.ini` needs the owner's OK (back it up first; it is a settings file, not a game file).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -41,8 +36,8 @@ Phase 1 (see master design section 12 for detail):
 - [~] Demo video: moved to after prototype 5, once real visuals exist. No recruiting milestone.
 
 Phase 1b (home-game feasibility, master design section 12):
-- [~] 1. Minecraft in background mode behind Skyrim: built (`/rp2 background on|off`,
-  `scripts/measure.cmd`); owner to measure.
+- [x] 1. Minecraft in background mode behind Skyrim: passed (about 0.4% CPU, 0.2% GPU, 2.3 GB RAM).
+  Known issue: 30-second loading screen when entering background mode.
 - [ ] 2. Skyrim behind Minecraft without a plugin (`bAlwaysActive`): measure.
 - [ ] 3. Skyrim modding setup and an SKSE plugin that skips rendering and sound. Includes checking SKSE
   and CommonLibSSE support for Skyrim 1.7.104 (master design 7.4).
@@ -53,6 +48,25 @@ Waiting on the owner:
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
 ## Sessions
+
+### 2026-11-14
+
+**Done**
+- Phase 1b, step 1 measurements: Minecraft behind Skyrim uses 1.4% CPU and 1.6% GPU when unfocused,
+  and 0.4% CPU and 0.2% GPU in background mode; 2.3 GB RAM either way. Skyrim unchanged. Entering and
+  leaving background mode worked; leaving was instant.
+- The test client's `pauseOnLostFocus` set to false in `adapters/minecraft/run/options.txt` (F3+P did
+  not work on the owner's keyboard).
+- Recorded the owner's frame-rate requirement and the PROPOSED rule: cap only while nothing from the
+  background game is on screen (master design 4.11).
+
+**Broken or unconfirmed**
+- Entering background mode shows "Loading terrain" for 30 seconds (Minecraft waits to draw the new
+  area). To fix later.
+- Background mode does not reduce Minecraft's RAM (2.3 GB).
+
+**Next**
+- Phase 1b, step 2: Skyrim behind Minecraft without a plugin.
 
 ### 2026-11-14 (session continued from 2026-11-13, ended near midnight)
 
