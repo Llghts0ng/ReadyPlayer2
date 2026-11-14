@@ -2,9 +2,8 @@
 
 ## Read first
 Before proposing changes, read `MASTER_DESIGN.md` in this folder. It records every decision,
-open question, and unverified assumption for the project. The live version is the
-"Ready Player-2: Master Design Document" in the project owner's claude.ai account; if they
-paste in a newer export, it replaces this copy.
+open question, and unverified assumption for the project. This file is the source of truth;
+the older copy in the project owner's claude.ai account is no longer kept in sync.
 
 ## The project in one paragraph
 Ready Player-2 is an open-source (GPLv3) mod platform that links real games into one
@@ -26,8 +25,9 @@ it briefly the first time.
   files; install mods the normal way, into a separate test profile for Minecraft.
 - Never commit game assets or anything copied from Skyrim or Minecraft. Original assets only.
 - Commit work with Git in small, clearly described steps so anything can be undone.
-- When a decision is made or changed, add it to the "Decision log" section of `NOTES.md`
-  so it can be copied back into the master design document.
+- When a decision is made or changed, update the relevant section of `MASTER_DESIGN.md` and add
+  a line to its Decision Log (section 16). Only the owner's confirmed choices are DECIDED; your own
+  recommendations go in as PROPOSED until the owner confirms them.
 - Mark facts you rely on but have not confirmed as UNVERIFIED.
 
 ## Current phase: prototypes (master doc section 12)

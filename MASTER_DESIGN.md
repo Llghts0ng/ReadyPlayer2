@@ -2,7 +2,7 @@
 
 *Project name: Ready Player-2 (provisional; trademark and search-confusion check pending, because it closely matches Ernest Cline's novel Ready Player Two). "Nexus" is the name of the coordinating component. Living document: every decision, open question, and assumption is recorded here so we can both refer back to it.*
 
-**Last updated:** November 13, 2026 (full revision after the feasibility review)
+**Last updated:** November 13, 2026 (prototype 1 setup recorded; this repository copy became the source of truth)
 
 **Status legend:** DECIDED = confirmed by you. PROPOSED = Claude's recommendation, awaiting your confirmation. OPEN = needs a decision. UNVERIFIED = a fact the design relies on that has not been confirmed by an official source or a test.
 
@@ -183,6 +183,19 @@ Neither layer can keep vanilla quests private per player inside one shared Skyri
 - **Dragonborn in Minecraft:** shouts as abilities built from the effect vocabulary. The best first prototype.
 - **Player data:** Minecraft keeps player data inside each world. v1 uses one Minecraft world; later the avatar's player data and inventory follow them to any Minecraft world (DECIDED, later enhancement).
 
+### 8.1 Prototype 1 setup (PROPOSED: chosen by Claude while building, awaiting confirmation)
+
+| Choice | Reason |
+| --- | --- |
+| Minecraft Java 26.3, Fabric Loader 0.20.1, Fabric API 0.166.2+26.3 | Newest stable release with Fabric support on November 13, 2026. Minecraft 26.x uses Mojang's own code names and needs Java 25. |
+| Developer Java: a portable Eclipse Temurin JDK 25.0.5 in `Tools/`, not committed | No system-wide install; the launcher's bundled Java cannot compile code. |
+| The shout is named "Force Shout", not Skyrim's shout name or dragon words | Keeps Bethesda content out of the project (section 10). Uses only Minecraft's built-in sounds and particles. |
+| Abilities are JSON files using the effect vocabulary (`damage` and `knockback` so far); the adapter picks the sounds and particles | First concrete use of 4.3. The format lives in the Minecraft adapter until `protocol/` exists. |
+| Shout input: the Z key (rebindable) plus a `/rp2 shout` command; the server decides what is hit | Every player sees the same result in multiplayer. |
+| Testing uses Fabric's development client (`adapters/minecraft/run-test-client.cmd`) | Nothing is installed into the owner's `.minecraft` folder; it plays under an offline test name. A real launcher profile comes with the multiplayer test. |
+
+Starting tuning (expect changes after playtesting): 70 degree cone, 10 block range, 2 damage (one heart), knockback strength 2.5, 5 second cooldown.
+
 ## 9. Items and Inventory
 
 | Rule | Status |
@@ -222,7 +235,7 @@ The project owner does not program yet and will learn along the way. Claude writ
 
 **Phase 0: prove it with four prototypes.** Each answers a question that could change a decision.
 
-1. **Dragonborn shout in Minecraft** (Fabric mod). An easy, visible first demo.
+1. **Dragonborn shout in Minecraft** (Fabric mod). An easy, visible first demo. Status, November 13, 2026: the mod builds and loads in the test client. Still to confirm: the shout knocks back and damages mobs, the cooldown message appears, and a second player on a LAN world sees it.
 2. **Steve block in single-player Skyrim.** Place, remove, and persist a block; observe NPC pathing and save size.
 3. **The same block in multiplayer, on Reborn and on SkyMP.** Do other players see it? This decides 7.1. Benchmark hardware here.
 4. **Portal loop, single player.** The hub closes one game, settles the ledger, and launches the other with the stone in your inventory.
@@ -259,6 +272,8 @@ The project owner does not program yet and will learn along the way. Claude writ
 - Either layer can sync Steve's blocks, model, and abilities to other players.
 - The visitor-item snapshot (SKSE co-save) works alongside the chosen layer.
 - Hardware needs for a host running a game and a server together.
+- Prototype 1: the shout's key setting shows under "Ready Player-2" in Options > Controls (translation key format assumed).
+- Prototype 1: setting `needsSync` after `push()` sends the knockback to other players' screens (assumed to be the 26.x name for the older `hurtMarked`).
 
 ## 15. Known Risks
 
@@ -302,6 +317,8 @@ The project owner does not program yet and will learn along the way. Claude writ
 | 2026-11-13 | Online only: no offline single-player version | Private worlds are online instances; single-player runs are for development testing only |
 | 2026-11-13 | Claude writes most of the code; the owner tests and learns along the way | See 11.1 |
 | 2026-11-13 | Keizaal Online reviewed: evidence that SkyMP scales, not a base to build on | Strengthens the SkyMP lean for O1; a portal into Keizaal is a possible later partnership |
+| 2026-11-13 | `MASTER_DESIGN.md` in the repository is the source of truth | Replaces the claude.ai copy; decisions are logged here directly, and NOTES.md was retired |
+| 2026-11-13 | Prototype 1 built: Fabric mod with a data-driven Force Shout | Setup choices in 8.1 are PROPOSED until confirmed |
 
 ## 17. How We Use This Document
 
