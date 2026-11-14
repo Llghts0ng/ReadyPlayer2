@@ -28,8 +28,10 @@ it briefly the first time.
 - Always use the best method or tool available for a job (owner's standing rule). Prefer
   established tools and libraries, such as Mutagen for Skyrim data, over hand-written code; write
   your own only when no suitable tool exists or it is a throwaway check, and say why.
-- Keep game installs where Steam and the launchers put them. Never move or modify original game
-  files; install mods the normal way, into a separate test profile for Minecraft.
+- Keep game installs where Steam and the launchers put them. Prefer leaving the owner's original
+  installs unchanged (separate test copies or profiles are usually more reliable); changing them is
+  allowed when it is clearly the better way, with a backup first and a record of every change
+  (owner's clarification, November 14, 2026). Install mods the normal way.
 - Never commit or redistribute game files or anything copied from Skyrim or Minecraft. Committed
   assets are original. Game assets may only be sampled at runtime from the player's own installs
   (master doc 4.10).
