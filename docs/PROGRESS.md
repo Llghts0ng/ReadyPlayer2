@@ -9,9 +9,15 @@ of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go
 **Phase 1b: home-game feasibility (prototype 5's core tests, moved up).** Plan: master design section 12.
 Phase 1 (prototype 1) is finished and tagged `prototype-1`.
 
-**Next step: owner runs the Phase 1b, step 1 measurements** (three 60-second runs: Skyrim alone,
-Skyrim with Minecraft normal, Skyrim with Minecraft in background mode). Background mode and the
-measurement script are built; results land in `docs/measurements/phase1b.csv`.
+**Next step: owner continues the Phase 1b, step 1 measurements at step 2** ("Skyrim + Minecraft
+normal"), then step 3 ("Skyrim + Minecraft background", after `/rp2 background on`) and step 4
+(`/rp2 background off` returns the player). Step 1, "Skyrim alone", is done.
+
+How to run each measurement: Skyrim open with Lightsong standing still in Dragonsreach. Start the
+script from File Explorer (`scripts\measure.cmd`) or ask Claude to open it; clicking the link in
+the VS Code chat only opens the file as text. Type the scenario name, click into Skyrim within 10
+seconds, stand still, and stay in Skyrim until the second beep. Before step 2, press F3+P in
+Minecraft so it does not pause when unfocused.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -47,6 +53,26 @@ Waiting on the owner:
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
 ## Sessions
+
+### 2026-11-14 (session continued from 2026-11-13, ended near midnight)
+
+**Done**
+- Phase 1 finished and tagged `prototype-1` (owner confirmed the spoken voice and line of sight).
+- Phase 1b, step 1 built: Minecraft background mode (`/rp2 background on|off`) and
+  `scripts/measure.cmd`.
+- First measurement, "Skyrim alone", standing still in Dragonsreach: CPU 8.1% average (of 16 logical
+  cores), RAM 2.1 GB, GPU 14% average, graphics memory 3.7 GB. The first attempt (23:54) is not valid:
+  the owner moved and tabbed out, and Skyrim pauses when unfocused. Use the 23:58 row.
+
+**Broken or unconfirmed**
+- Background mode has not been tried in a world yet (the limbo dimension, hidden world, blocked sound,
+  and the return trip).
+- The script gets about 15 samples a minute instead of 30, because Windows' GPU counters are slow to
+  read. Enough for averages.
+
+**Next**
+- Measurement steps 2 to 4 (see "Current phase and next step"), then record the results in master
+  design section 12 and move to Phase 1b, step 2 (Skyrim behind Minecraft without a plugin).
 
 ### 2026-11-13
 

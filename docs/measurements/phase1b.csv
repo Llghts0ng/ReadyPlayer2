@@ -1,0 +1,3 @@
+﻿"Date","Scenario","Game","Samples","CpuAvgPct","CpuMaxPct","RamAvgMB","GpuAvgPct","GpuMaxPct","VramAvgMB"
+"2026-11-13 23:54","Skyrim alone","Skyrim","15","3.8","16.8","2091","4.8","15.3","3610"
+"2026-11-13 23:58","Skyrim alone","Skyrim","15","8.1","15.4","2083","14","14.4","3657"
