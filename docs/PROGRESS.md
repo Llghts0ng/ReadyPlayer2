@@ -29,7 +29,7 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 (Minecraft's HUD and keys) is built and waits for the owner's test (see the newest session entry). Then lighting, then 5d.
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **Next: 5e-4, Minecraft movement** (see the newest session entry). Then lighting, then 5d.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -86,6 +86,7 @@ Steps after Phase 1b (master design section 12):
       to Skyrim NPCs; hits taken go to Minecraft health, armour and shield (SkyCraft: ActorProxy, HitActor, PlayerHurt).
     - [ ] 5e-3. Sounds: the Dragonborn's own sounds muted; Steve's own sounds from Minecraft (footsteps, hurt, eat, swing);
       Minecraft's world sounds stay off, Skyrim's world sounds stay on.
+    - [ ] Bug (owner, November 15): an object grabbed with right click floats in place instead of following Steve (third person).
     - [ ] 5e-4. Minecraft movement (principle 5 changed): Skyrim's collision fed into Minecraft's, the Skyrim character
       moved where Minecraft puts him (SkyCraft: CollisionField, PlayerPuppet, Collision.cpp, SkyCollision.java).
     - [ ] 5e-5. The rest of Steve: hunger and eating, bows, shields, item use; then Skyrim lighting on Steve.
@@ -157,6 +158,13 @@ block margin), keeping Skyrim's look direction.
   when Minecraft's movement moves Steve, so no workaround now. (2) Holding right click should grab and carry objects
   like holding E in Skyrim. Fix (built, untested): right click now reaches Skyrim labelled as its own Activate control
   (press, hold to grab, release), replacing the one-shot activation.
+- Owner test 6: holding right click grabs an object, but it **stays floating where it was** instead of following
+  Steve's turning and staying in front of him (seen in third person; first person untested). Owner: fix later, move
+  on. Suspects (UNVERIFIED): Skyrim's grab spring aims from the camera, which SteveCamera moves after Skyrim's camera
+  update; or the held right-button events (labelled Activate) do not keep the grab updated. Check first person first.
+
+**Next (owner: "we will move on"):** step 5e-4, Minecraft movement (Claude's recommendation; it also brings
+  sprint-jumping). Read SkyCraft's CollisionField, PlayerPuppet, Collision.cpp and SkyCollision.java first.
 
 **Next**
 - Owner test of 5e-1 (both games through the RP2 shortcuts, Y in Skyrim): Minecraft's hotbar, hearts and hunger on
