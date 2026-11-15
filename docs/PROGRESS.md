@@ -109,9 +109,12 @@ Waiting on the owner:
   also lists the bone names and how far he moved.
 
 **Next**
-- Research note written (owner also asked for AI video overlays: rejected as the avatar method, kept as WATCH).
+- Research note written, then revised at the owner's request (AI video re-styling set aside; AI-built game mashups
+  researched instead). Key find: **SkyCraft** (github.com/chasmlol/SkyCraft, MIT, Skyrim 1.7.104 + Minecraft 26.3,
+  like ours) already draws Minecraft's posed Steve and blocks inside Skyrim's render pass with Skyrim's lighting.
+  New proposal: Steve in Skyrim by reusing its geometry streaming; its shared-memory link for per-frame data.
   `docs/research/avatar-rendering.md`; recommendations PROPOSED, waiting for the owner. Next: 5b, Steve in Skyrim:
-  first check mc-gltf (Steve's parts on 26.3) and how hdtSMP64 writes node transforms. Hard engineering.
+  study SkyCraft's link, AvatarExporter and WorldRender, then adapt them. Hard engineering.
 - Optional: pin him in place while walking.
 
 ### 2026-11-14 (late night, continued): step 5 plan
