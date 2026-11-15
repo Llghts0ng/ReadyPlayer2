@@ -52,18 +52,26 @@ static class HoldingCell
         marker.Base.SetTo(XMarkerHeading);
         cell.Persistent.Add(marker);
 
-        // Floor: block centers at z = -35, so the top of the floor is at z = 0.
+        // Floor (5 by 5, top at z = 0) and walls three blocks high around it, so the character cannot
+        // walk or fall off (owner's test: walking off the floor meant falling for seconds, and Skyrim does
+        // not let you save while falling).
         uint id = FirstFloorId;
-        for (int x = -2; x <= 2; x++)
-        for (int y = -2; y <= 2; y++)
+        void Put(int x, int y, int k)
         {
             var block = new PlacedObject(new FormKey(mod.ModKey, id++), release)
             {
-                Placement = new Placement { Position = new P3Float(x * 70f, y * 70f, -35f), Rotation = new P3Float(0f, 0f, 0f) },
+                Placement = new Placement { Position = new P3Float(x * 70f, y * 70f, k * 70f + 35f), Rotation = new P3Float(0f, 0f, 0f) },
             };
             block.Base.SetTo(floorBlock);
             cell.Temporary.Add(block);
         }
+        for (int x = -2; x <= 2; x++)
+        for (int y = -2; y <= 2; y++)
+            Put(x, y, -1);
+        for (int k = 0; k < 3; k++)
+        for (int x = -3; x <= 3; x++)
+        for (int y = -3; y <= 3; y++)
+            if (Math.Abs(x) == 3 || Math.Abs(y) == 3) Put(x, y, k);
 
         // Interior cells are filed in blocks and sub-blocks by the last digits of their form ID.
         mod.Cells.Records.Add(new CellBlock

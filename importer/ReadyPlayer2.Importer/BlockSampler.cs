@@ -66,6 +66,9 @@ static class BlockSampler
 
             var stat = mod.Statics.AddNew($"RP2_MC_{char.ToUpper(block[0])}{block[1..]}");
             stat.Model = new Model { File = meshRel };
+            // Object bounds: outdoors Skyrim hides (culls) anything whose bounds are zero.
+            const short half = (short)(BlockUnits / 2);
+            stat.ObjectBounds = new ObjectBounds { First = new Noggog.P3Int16(-half, -half, -half), Second = new Noggog.P3Int16(half, half, half) };
             Console.WriteLine($"Block {block}: {stat.FormKey} -> {meshRel}");
             if (block == "stone") stone = stat;
         }

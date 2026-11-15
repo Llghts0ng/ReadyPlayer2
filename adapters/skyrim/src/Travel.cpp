@@ -1,4 +1,4 @@
-// Safe home (master design section 12, step 2; 4.11): sending the player's character away while they
+﻿// Safe home (master design section 12, step 2; 4.11): sending the player's character away while they
 // are in another world, and bringing them back to the exact spot.
 //
 // World time keeps running (the owner's rule: the game is online, so nothing is frozen). The character
@@ -7,7 +7,7 @@
 // XMarker from Skyrim.esm, placed by us) is left where they stood. The marker and the "away" state are
 // kept in the save (SKSE co-save), so the trip survives saving, loading, and crashes.
 //
-// TEMPORARY SCAFFOLDING: the J key stands in for the portal (step 4). It sends the character away, or
+// TEMPORARY SCAFFOLDING: the H key stands in for the portal (step 4). It sends the character away, or
 // brings them back when away.
 
 #include "Travel.h"
@@ -16,7 +16,7 @@ namespace Travel
 {
 	namespace
 	{
-		constexpr std::uint32_t    kTravelKey = 0x24;  // J (DirectInput scan code)
+		constexpr std::uint32_t    kTravelKey = 0x23;  // H (DirectInput scan code)
 		constexpr std::string_view kPlugin = "ReadyPlayer2.esl";
 		constexpr RE::FormID       kArrivalMarkerLocalId = 0x901;  // importer: HoldingCell.ArrivalMarkerId
 		constexpr RE::FormID       kXMarker = 0x3B;                // Skyrim.esm XMarker
@@ -118,7 +118,7 @@ namespace Travel
 				save->ReadRecordData(gAway);
 				if (!save->ResolveFormID(saved, gReturnMarker)) gReturnMarker = 0;
 			}
-			SKSE::log::info("Travel: save loaded ({}{})", gAway ? "character is away; press J to return" : "character is home",
+			SKSE::log::info("Travel: save loaded ({}{})", gAway ? "character is away; press H to return" : "character is home",
 				gAway && !gReturnMarker ? ", but the return marker is MISSING" : "");
 		}
 
@@ -143,7 +143,7 @@ namespace Travel
 		static KeySink sink;
 		if (auto* input = RE::BSInputDeviceManager::GetSingleton()) {
 			input->AddEventSink(&sink);
-			SKSE::log::info("Travel test ready: J sends the character to the holding cell and back ({})",
+			SKSE::log::info("Travel test ready: H sends the character to the holding cell and back ({})",
 				ArrivalMarker() ? "holding cell found" : "HOLDING CELL NOT FOUND");
 		}
 	}
