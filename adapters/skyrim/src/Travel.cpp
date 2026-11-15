@@ -8,10 +8,11 @@
 // kept in the save (SKSE co-save), so the trip survives saving, loading, and crashes.
 //
 // TEMPORARY SCAFFOLDING: the H key stands in for the portal (step 4). It sends the character away, or
-// brings them back when away.
+// brings them back when away. The bridge (Bridge.cpp) can ask for the same trips.
 
 #include <future>
 
+#include "Bridge.h"
 #include "Travel.h"
 
 namespace Travel
@@ -87,49 +88,6 @@ namespace Travel
 
 		RE::TESObjectREFR* ReturnMarker() { return gReturnMarker ? RE::TESForm::LookupByID<RE::TESObjectREFR>(gReturnMarker) : nullptr; }
 
-		void Depart()
-		{
-			auto* player = RE::PlayerCharacter::GetSingleton();
-			if (!player || !HoldingCell()) {
-				SKSE::log::error("Travel: holding cell not found in {} (run the importer)", kPlugin);
-				return;
-			}
-			// One return marker, reused for every trip: move it to where the player stands.
-			auto* marker = ReturnMarker();
-			if (!marker) {
-				auto* base = RE::TESForm::LookupByID<RE::TESBoundObject>(kXMarker);
-				auto ref = base ? player->PlaceObjectAtMe(base, true) : nullptr;  // persistent, so it is saved
-				if (!ref) {
-					SKSE::log::error("Travel: could not place the return marker; staying here");
-					return;
-				}
-				marker = ref.get();
-				gReturnMarker = marker->GetFormID();
-			} else {
-				marker->MoveTo(player);
-			}
-			marker->SetAngle(player->GetAngle());
-			const auto pos = player->GetPosition();
-			auto* cell = player->GetParentCell();
-			SKSE::log::info("Travel: away. Return marker {:08X} at ({:.0f}, {:.0f}, {:.0f}) in {}", gReturnMarker, pos.x, pos.y, pos.z,
-				cell && cell->GetFullName() && *cell->GetFullName() ? cell->GetFullName() : "an unnamed cell");
-			gAway = GoToHoldingCell(player);
-			if (!gAway) SKSE::log::error("Travel: could not enter the holding cell; staying here");
-		}
-
-		void Return()
-		{
-			auto* player = RE::PlayerCharacter::GetSingleton();
-			auto* marker = ReturnMarker();
-			if (!player || !marker) {
-				SKSE::log::error("Travel: return marker missing; the character stays in the holding cell");
-				return;
-			}
-			gAway = false;
-			player->MoveTo(marker);
-			SKSE::log::info("Travel: back at the return marker {:08X}", gReturnMarker);
-		}
-
 		class KeySink : public RE::BSTEventSink<RE::InputEvent*>
 		{
 		public:
@@ -171,6 +129,7 @@ namespace Travel
 			}
 			SKSE::log::info("Travel: save loaded ({}{})", gAway ? "character is away; press H to return" : "character is home",
 				gAway && !gReturnMarker ? ", but the return marker is MISSING" : "");
+			Bridge::ReportTravelState(gAway);
 		}
 
 		void OnRevert(SKSE::SerializationInterface*)
@@ -178,6 +137,53 @@ namespace Travel
 			gReturnMarker = 0;
 			gAway = false;
 		}
+	}
+
+	bool IsAway() { return gAway; }
+
+	void Depart()
+	{
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (!player || !HoldingCell()) {
+			SKSE::log::error("Travel: holding cell not found in {} (run the importer)", kPlugin);
+			return;
+		}
+		// One return marker, reused for every trip: move it to where the player stands.
+		auto* marker = ReturnMarker();
+		if (!marker) {
+			auto* base = RE::TESForm::LookupByID<RE::TESBoundObject>(kXMarker);
+			auto ref = base ? player->PlaceObjectAtMe(base, true) : nullptr;  // persistent, so it is saved
+			if (!ref) {
+				SKSE::log::error("Travel: could not place the return marker; staying here");
+				return;
+			}
+			marker = ref.get();
+			gReturnMarker = marker->GetFormID();
+		} else {
+			marker->MoveTo(player);
+		}
+		marker->SetAngle(player->GetAngle());
+		const auto pos = player->GetPosition();
+		auto* cell = player->GetParentCell();
+		SKSE::log::info("Travel: away. Return marker {:08X} at ({:.0f}, {:.0f}, {:.0f}) in {}", gReturnMarker, pos.x, pos.y, pos.z,
+			cell && cell->GetFullName() && *cell->GetFullName() ? cell->GetFullName() : "an unnamed cell");
+		gAway = GoToHoldingCell(player);
+		if (!gAway) SKSE::log::error("Travel: could not enter the holding cell; staying here");
+		Bridge::ReportTravelState(gAway);
+	}
+
+	void Return()
+	{
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		auto* marker = ReturnMarker();
+		if (!player || !marker) {
+			SKSE::log::error("Travel: return marker missing; the character stays in the holding cell");
+			return;
+		}
+		gAway = false;
+		player->MoveTo(marker);
+		SKSE::log::info("Travel: back at the return marker {:08X}", gReturnMarker);
+		Bridge::ReportTravelState(false);
 	}
 
 	void RegisterSaveData()

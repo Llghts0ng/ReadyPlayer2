@@ -91,6 +91,8 @@ Abilities are built from a fixed vocabulary of effects (`damage`, `knockback`, `
 
 Adapter to local hub: local socket (WebSocket or gRPC). Hub to Nexus: QUIC or WebSocket with Protobuf.
 
+**Bridge version 0.1 (PROPOSED, built November 14, 2026):** adapters connect to the hub at `ws://127.0.0.1:47682/bridge` and send JSON messages ([protocol/bridge.md](protocol/bridge.md)). JSON rather than Protobuf on this local link: few, small messages, no generated code in C#, Java, and C++, and a readable hub log. Protobuf stays planned for hub to Nexus. The hub is a .NET console program for now (C#, like the importer it will run); whether the later launcher UI uses Tauri on top of it is still open (4.1).
+
 ### 4.7 Hosting and performance (PROPOSED)
 
 1. ~~One game client at a time (v1).~~ *Replaced (principle 17, confirmed by Phase 1b on November 14, 2026): every player runs the world they are in plus their avatar's home game in background mode (4.11). If prototype 5 fails, this rule returns.*
@@ -355,6 +357,8 @@ Use existing tools when they genuinely help, as long as they keep to our rules. 
 | PyNifly (with Blender) | GPL-3.0 (UNVERIFIED) | Converting Skyrim meshes, skeletons, and animations to glTF | Planned for avatar route (b) |
 | Universal Moder | MIT | Reference: playbooks, field notes, compositing example | Not installed; read on GitHub when needed |
 | CustomMCglTF | MIT | glTF renderer for Minecraft | WATCH: 1.20.1 only, needs porting to 26.3 if route (b) is chosen |
+| IXWebSocket 12.1.0 | BSD-3-Clause | WebSocket client in the Skyrim plugin, for the bridge to the hub | In use from step 3 (November 14, 2026); from vcpkg, built without TLS; compiled into the plugin, so its license notice must ship with it |
+| ASP.NET Core (with .NET 10) | MIT | WebSocket server in the hub | In use from step 3; comes with the .NET SDK |
 
 **Studied, not depended on:** NucleDoom (LGPL-3.0 code; Minecraft 26.3; reference for taking over the player's input while a home-game menu is open, and for routing sound) and Plasmid (LGPL-3.0; temporary worlds and moving players into them; to study for instances and portals), see `docs/research/mashup-references.md`; Archipelago (MIT; its protocol shapes our item messages, 4.9.9), Wabbajack (model for one-click setup), Mod Organizer 2 and USVFS (MO2 is GPL-3.0; a model for installing without touching game folders). **Watch:** blender-hkx, SkyMeshGLTF. *VRM was listed for fallback avatars; dropped with principle 16.*
 
@@ -388,6 +392,8 @@ Minecraft Java Edition (Fabric) and Skyrim Special Edition (SKSE) are expected t
 **Step 1 result (November 14, 2026): passed.** Generated stone blocks (sampled texture, box collision, BSX flag 2) appear in Skyrim, stack on every face, have collision, and persist through save and load (owner tested). NPC reactions not yet tested. Owner's note: it does not yet feel like Minecraft building; that feel needs Steve's input, hotbar, block outline, sampled place/break sounds, break progress, and the avatar (steps 3 to 5).
 
 **Step 2 result (November 14, 2026): core passed.** The H test key (standing in for the portal) sends the character to the generated holding cell (dark room, 5 by 5 stone floor, walls three high) and back to the exact spot; the trip survives saving and loading (SKSE co-save). World time keeps running. Lessons: after a load the cell's persistent arrival marker is not in memory, so the plugin centers on the cell and then places the character on the arrival spot; blocks need object bounds and a BSFadeNode root to be drawn outdoors. Still to do: followers and horses (untested), the character's own timers while away (PROPOSED in 4.11), and tying travel to background mode once the portal exists (step 4).
+
+**Step 3 (November 14, 2026): built, awaiting the owner's test.** A .NET hub (`hub/ReadyPlayer2.Hub`, started with `scripts/start-hub.cmd`) passes JSON messages between the adapters over a local WebSocket (bridge protocol 0.1). Test commands: in Minecraft `/bridge`, `/bridge say <text>`, `/bridge travel away|back`; in the hub window `list`, `say`, `travel`, `bg`. Skyrim reports every trip (also from the H key) to the other games.
 
 The phase descriptions below are kept for their detail; where their order differs, this table wins.
 
@@ -589,6 +595,7 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | 2026-11-14 | Skyrim adapter built on CommonLibSSE-NG 16.5.0 (GPL-3.0-or-later), Visual Studio 2022 Build Tools, vcpkg; SKSE 2.3.1 and Address Library 13 for Skyrim 1.7.104 | 11.3; Phase 1b, step 3. *SKSE 2.3.1 for 1.7.104 superseded the same day by the 1.6.1170 pin: SKSE 2.2.6.* |
 | 2026-11-14 | Phase 1b, step 2 passed: Skyrim keeps running behind Minecraft with `bAlwaysActive=1` in Skyrim.ini; minimized it costs about 8% CPU, 1.4% GPU, 1.8 GB RAM | Section 12. CPU and audio left for the step 3 plugin |
 | 2026-11-14 | Background frame cap applies only while nothing from that game is on screen; menus and composited avatars run at full frame rate | 4.11. Owner's requirement; rule PROPOSED |
+| 2026-11-14 | Bridge 0.1: local WebSocket hub (.NET), JSON messages, IXWebSocket in the Skyrim plugin, Java's built-in WebSocket in the Minecraft mod | 4.6, 11.3, `protocol/bridge.md`. PROPOSED by Claude; awaiting the owner's test and confirmation |
 | 2026-11-13 | Two-game cap: each player runs only the visited world plus their own home game; other avatars sampled from the viewer's install | Principle 18. Resolves O20. Makes sampling models and animations required (4.4, 4.10) |
 | 2026-11-13 | Only easily moddable games, each with full support for being visited and being a home; criteria checklist added | Principle 19, 11.4. Two-role idea not adopted |
 | 2026-11-13 | Scaling rules: one adapter per game, common formats as hubs (glTF, Ogg, the common language), items described by traits with per-item rules as overrides | 4.13, section 9. Known limits recorded |

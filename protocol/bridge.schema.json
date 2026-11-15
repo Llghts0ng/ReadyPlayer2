@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://readyplayer2.invalid/protocol/bridge.schema.json",
+  "title": "Ready Player-2 bridge message, version 0.1 (PROPOSED)",
+  "description": "One message between a game adapter and the local hub. See bridge.md.",
+  "type": "object",
+  "required": ["type"],
+  "properties": {
+    "type": { "enum": ["hello", "welcome", "peer", "notice", "travel", "travel_state", "background", "error"] },
+    "to": { "$ref": "#/$defs/target" },
+    "from": { "$ref": "#/$defs/game" }
+  },
+  "allOf": [
+    { "if": { "properties": { "type": { "const": "hello" } } },
+      "then": { "required": ["game", "adapter_version", "protocol"],
+        "properties": { "game": { "$ref": "#/$defs/game" }, "adapter_version": { "type": "string" }, "protocol": { "const": "0.1" } } } },
+    { "if": { "properties": { "type": { "const": "welcome" } } },
+      "then": { "required": ["hub_version", "peers"],
+        "properties": { "hub_version": { "type": "string" }, "peers": { "type": "array", "items": { "$ref": "#/$defs/game" } } } } },
+    { "if": { "properties": { "type": { "const": "peer" } } },
+      "then": { "required": ["game", "connected"],
+        "properties": { "game": { "$ref": "#/$defs/game" }, "connected": { "type": "boolean" } } } },
+    { "if": { "properties": { "type": { "enum": ["notice", "error"] } } },
+      "then": { "required": ["text"], "properties": { "text": { "type": "string", "maxLength": 500 } } } },
+    { "if": { "properties": { "type": { "const": "travel" } } },
+      "then": { "required": ["to", "direction"], "properties": { "direction": { "enum": ["away", "back"] } } } },
+    { "if": { "properties": { "type": { "const": "travel_state" } } },
+      "then": { "required": ["state"], "properties": { "state": { "enum": ["away", "home"] } } } },
+    { "if": { "properties": { "type": { "const": "background" } } },
+      "then": { "required": ["to", "on"], "properties": { "on": { "type": "boolean" } } } }
+  ],
+  "$defs": {
+    "game": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "target": { "type": "string", "pattern": "^([a-z][a-z0-9_]*|all)$" }
+  }
+}

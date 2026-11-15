@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg/master/scripts/vcpkg.schema.json",
   "name": "readyplayer2-skyrim",
   "version": "0.1.0",
-  "description": "Ready Player-2 Skyrim adapter (SKSE plugin). Dependencies match CommonLibSSE-NG 16.5.0, plus Microsoft Detours.",
+  "description": "Ready Player-2 Skyrim adapter (SKSE plugin). Dependencies match CommonLibSSE-NG 16.5.0, plus Microsoft Detours and IXWebSocket (no TLS; the bridge stays on this PC).",
   "builtin-baseline": "ee12231b20c95013c6638d845d04c91559a1d1ff",
   "dependencies": [
     {
@@ -47,6 +47,10 @@
     },
     {
       "name": "detours"
+    },
+    {
+      "name": "ixwebsocket",
+      "default-features": false
     }
   ]
 }

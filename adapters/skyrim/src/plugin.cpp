@@ -1,5 +1,6 @@
-// Ready Player-2 Skyrim adapter, version 0.6: background mode (Phase 1b), the Steve-block
-// feasibility test (BlockTest.cpp), and safe home (Travel.cpp); both use temporary test keys.
+// Ready Player-2 Skyrim adapter, version 0.7: background mode (Phase 1b), the Steve-block
+// feasibility test (BlockTest.cpp), safe home (Travel.cpp; both use temporary test keys), and the
+// bridge to the local hub (Bridge.cpp).
 //
 // Background mode: while Skyrim is not the front window (unfocused or minimized), the plugin
 //  - stops Skyrim's XAudio2 audio engine, so no sound is decoded or mixed at all, and starts it again
@@ -15,6 +16,7 @@
 #include <detours/detours.h>
 
 #include "BlockTest.h"
+#include "Bridge.h"
 #include "Travel.h"
 
 namespace
@@ -137,6 +139,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 			InstallFrameCap();
 			BlockTest::Install();
 			Travel::Install();
+			Bridge::Start();
 			SKSE::log::info("Game data loaded; background mode switches on whenever Skyrim is not the front window");
 			WatchFocus();
 		}

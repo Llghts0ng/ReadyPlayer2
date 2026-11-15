@@ -17,9 +17,12 @@ Skyrim test copy: K places a stone block against the face in view, L removes the
 **Safe home: core passed** (step 2). Test key H sends the character to the holding cell and back to
 the exact spot, also after saving and loading. No time freeze (owner: the game is online).
 
-**Next step: the bridge** (step 3, master design section 12): a minimal hub and a local connection
-between the Minecraft mod and the Skyrim plugin, in the common language. Left from step 2: followers
-and horses untested; the character's own timers while away (PROPOSED).
+**Bridge: built, waiting for the owner's test** (step 3, master design section 12; `protocol/bridge.md`).
+Test: start `scripts/start-hub.cmd`, the Minecraft test client, and `scripts/start-skyrim-test.cmd`; in
+Minecraft type `/bridge`, `/bridge say hello`, `/bridge travel away`, `/bridge travel back`; press H in
+Skyrim. Left from step 2: followers and horses untested; the character's own timers while away (PROPOSED).
+
+**After that: step 4, the portal loop.**
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -52,11 +55,37 @@ Phase 1b (home-game feasibility, master design section 12):
 - [x] 4. Results recorded: principle 17 stands; hardware requirement PROPOSED.
   Partly answered: Address Library v13 supports it; CommonLibSSE-GG fork supports 1.7.99.
 
+Steps after Phase 1b (master design section 12):
+- [x] 1. Steve-block feasibility test (NPC reactions not yet tested).
+- [x] 2. Safe home (followers and horses not yet tested).
+- [~] 3. The bridge: built; waiting for the owner's test.
+- [ ] 4. The portal loop.
+
 Waiting on the owner:
 - [ ] Confirm master design 8.1 setup choices (PROPOSED).
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
 ## Sessions
+
+### 2026-11-14 (night): the bridge
+
+**Done**
+- Bridge protocol 0.1 (PROPOSED): `protocol/bridge.md` and `bridge.schema.json`. JSON over a local WebSocket
+  at `ws://127.0.0.1:47682/bridge`; messages hello, welcome, peer, notice, travel, travel_state, background, error.
+- Hub 0.1 (`hub/ReadyPlayer2.Hub`, .NET 10, ASP.NET Core): passes messages between games; typed test commands
+  (`help`); log in `%LOCALAPPDATA%\ReadyPlayer2\hub.log`. Claude checked it with two fake games: hello, routing,
+  broadcast, disconnect notices, and the "not connected" error all work.
+- Minecraft mod 0.2: `BridgeClient` (Java's built-in WebSocket) and the `/bridge` client commands; `background`
+  messages run `/rp2 background on|off`. Builds.
+- Skyrim plugin 0.7: `Bridge.cpp` (IXWebSocket 12.1.0 from vcpkg, no TLS); notices in the top-left corner;
+  `travel` runs the safe-home trip; every trip, also by H, is reported. Builds; copied into the test copy.
+
+**Broken or unconfirmed**
+- Not yet tested in the games by the owner. IXWebSocket's license notice must ship with the plugin once it is
+  distributed. Whether another program uses port 47682 is not checked (UNVERIFIED).
+
+**Next**
+- Owner tests the bridge; then step 4, the portal loop.
 
 ### 2026-11-14 (evening): Steve-block test
 

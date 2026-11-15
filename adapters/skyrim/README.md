@@ -7,3 +7,4 @@ The SKSE plugin that runs inside Skyrim Special Edition (tested target: 1.7.104)
 - **Log:** `Documents\My Games\Skyrim Special Edition\SKSE\ReadyPlayer2.log`.
 - **Version 0.1 (Phase 1b, step 3a):** proves the plugin loads and logs when Skyrim goes into or out of the background. Background mode itself (sound blocking, frame cap) is step 3b.
 - After cloning the repository, run `git submodule update --init adapters/skyrim/extern/CommonLibSSE-NG` once.
+- **Version 0.7 (step 3, the bridge):** connects to the local hub (`src/Bridge.cpp`, IXWebSocket); shows bridge messages in the top-left corner, travels when another game asks, and reports every trip.

@@ -5,7 +5,7 @@
 project(
 	ReadyPlayer2
 	LANGUAGES CXX
-	VERSION 0.6.0
+	VERSION 0.7.0
 )
 
 set(CMAKE_CXX_STANDARD 23)
@@ -24,7 +24,7 @@ include(${COMMONLIB_SRC_DIR}/cmake/CommonLibSSE.cmake)
 # Uses Address Library, so the plugin keeps working across Skyrim updates.
 add_commonlibsse_plugin(${PROJECT_NAME}
 	AUTHOR "Ready Player-2 contributors"
-	SOURCES src/plugin.cpp src/BlockTest.cpp src/Travel.cpp
+	SOURCES src/plugin.cpp src/BlockTest.cpp src/Travel.cpp src/Bridge.cpp
 )
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
 target_compile_definitions(${PROJECT_NAME} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
@@ -36,3 +36,7 @@ find_path(DETOURS_INCLUDE_DIRS "detours/detours.h" REQUIRED)
 find_library(DETOURS_LIBRARY detours REQUIRED)
 target_include_directories(${PROJECT_NAME} PRIVATE ${DETOURS_INCLUDE_DIRS})
 target_link_libraries(${PROJECT_NAME} PRIVATE ${DETOURS_LIBRARY})
+
+# IXWebSocket (BSD-3-Clause), from vcpkg, without TLS: the bridge to the local hub (src/Bridge.cpp).
+find_package(ixwebsocket CONFIG REQUIRED)
+target_link_libraries(${PROJECT_NAME} PRIVATE ixwebsocket::ixwebsocket)

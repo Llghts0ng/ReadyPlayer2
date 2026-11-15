@@ -1,0 +1,9 @@
+#pragma once
+
+// Skyrim's end of the bridge to the local hub (master design section 12, step 3; protocol/bridge.md).
+// See Bridge.cpp.
+namespace Bridge
+{
+	void Start();  // after game data loads
+	void ReportTravelState(bool away);  // tells the other games; safe to call from any thread
+}
