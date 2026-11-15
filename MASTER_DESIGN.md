@@ -385,6 +385,8 @@ Minecraft Java Edition (Fabric) and Skyrim Special Edition (SKSE) are expected t
 | 5 | **Avatar rendering:** the player's real character in the other world (sampling with animations; compositing for your own avatar if it wins O21) | Needs travel first |
 | 6 | **Choose the Skyrim multiplayer layer (prototype 3), then multiplayer** | Kept in mind throughout; Skyrim is pinned to 1.6.1170 so both layers stay possible |
 
+**Step 1 result (November 14, 2026): passed.** Generated stone blocks (sampled texture, box collision, BSX flag 2) appear in Skyrim, stack on every face, have collision, and persist through save and load (owner tested). NPC reactions not yet tested. Owner's note: it does not yet feel like Minecraft building; that feel needs Steve's input, hotbar, block outline, sampled place/break sounds, break progress, and the avatar (steps 3 to 5).
+
 The phase descriptions below are kept for their detail; where their order differs, this table wins.
 
 *These phases are the build plan. They are separate from the central server phases in section 5.*

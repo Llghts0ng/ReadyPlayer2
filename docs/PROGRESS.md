@@ -11,11 +11,12 @@ Phase 1 (prototype 1) is finished and tagged `prototype-1`.
 
 **Phase 1b is finished** (both directions work; master design section 12).
 
-**Next step: the Steve-block feasibility test** (step 1 of the revised order, master design section 12).
-In the Skyrim 1.6.1170 test copy, a temporary test key places one stone block (Minecraft's real stone
-texture, sampled from the owner's install) and another removes it; then check save/load and how NPCs
-react. Known follow-ups: Skyrim's background mode still renders the world at 10 fps, and parks the
-character nowhere safe; both are step 2 (safe home).
+**Steve-block feasibility test: passed** (step 1; NPC reactions not yet tested). Test keys in the
+Skyrim test copy: K places a stone block against the face in view, L removes the block in view.
+
+**Next step: safe home** (step 2, master design section 12): holding cell, frozen time, protection,
+no world rendering while Skyrim is in the background, exact return. Fixes the known follow-ups:
+Skyrim's background mode still renders the world at 10 fps and parks the character nowhere safe.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -53,6 +54,23 @@ Waiting on the owner:
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
 ## Sessions
+
+### 2026-11-14 (evening): Steve-block test
+
+**Done**
+- Importer generates `ReadyPlayer2.esl` with Static RP2_MC_Stone and a cube mesh (sampled Minecraft
+  stone texture, box collision, BSX flag 2) into the test copy. Plugin 0.5: K places against the face
+  in view (grid raycast), L removes. Owner confirmed: looks right, collision works, stacks on every
+  face, survives save and load. Start the test copy with `scripts/start-skyrim-test.cmd`; screenshots
+  land in `C:\Games\Skyrim RP2\ScreenShot#.png`.
+
+**Broken or unconfirmed**
+- NPC reactions to blocks not tested. Building does not feel like Minecraft yet (expected: no Steve
+  input, hotbar, outline, sounds, or avatar).
+- Git author is still the placeholder "Ready Player-2" (commits use `git -c user.name=... -c user.email=...`).
+
+**Next**
+- Step 2: safe home.
 
 ### 2026-11-14
 
