@@ -213,6 +213,11 @@ static class BlockSampler
         collision.Target = new NiBlockPtr<NiAVObject>(rootIndex);
         root.CollisionObject = new NiBlockRef<NiCollisionObject>(collisionIndex);
 
+        // Skyrim only switches a mesh's collision on when the root carries BSX flags with the Havok bit (2).
+        // Without it the box above is ignored and the player walks through the block.
+        var bsx = new BSXFlags { Name = new NiStringRef("BSX"), IntegerData = 2 };
+        root.ExtraDataList.AddBlockRef(nif.AddBlock(bsx));
+
         // Record how much vertex and triangle data the shape holds; without this the file saves an empty shape.
         shape.CalcDataSizes(version);
         nif.Save(path, new NifFileSaveOptions());

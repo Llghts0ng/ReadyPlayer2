@@ -5,9 +5,17 @@ At the start of every session, read `docs/PROGRESS.md` to see what was done, wha
 what is next. At the end of every session, add an entry there with what was done, what is broken,
 and what is next, and update its task list.
 
-Before proposing changes, read `MASTER_DESIGN.md` in this folder. It records every decision,
-open question, and unverified assumption for the project. This file is the source of truth;
-the older copy in the project owner's claude.ai account is no longer kept in sync.
+Before proposing changes, read the relevant sections of `MASTER_DESIGN.md` in this folder. It
+records every decision, open question, and unverified assumption for the project. This file is the
+source of truth; the older copy in the project owner's claude.ai account is no longer kept in sync.
+
+## Saving usage (owner's request)
+- After each finished step, update `docs/PROGRESS.md` and tell the owner it is a good moment to
+  start fresh with `/clear`. Never rely on a long conversation as memory; PROGRESS.md is the memory.
+- Read `MASTER_DESIGN.md` by section (find headings first), only what the step needs, not whole.
+- Say when a task is routine (doc edits, measurements, small fixes) so the owner can switch to a
+  lighter model with `/model`, and when to switch back for hard engineering.
+- Prefer small scripts in `scripts/` for repeated actions (launching test games, collecting logs).
 
 ## The project in one paragraph
 Ready Player-2 is an open-source (GPLv3) mod platform that links real games into one
