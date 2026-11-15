@@ -60,6 +60,18 @@ public final class AvatarLink {
 		return s != null && tickCount() - (long) LONG.getAcquire(s, H_SKYRIM_HEARTBEAT) < HEARTBEAT_TIMEOUT_MS;
 	}
 
+	/** How fast Skyrim moves Steve, horizontally (Skyrim units per second). */
+	public static float skyrimSpeed() {
+		MemorySegment s = shm;
+		return s == null ? 0 : s.get(JAVA_FLOAT, H_SPEED);
+	}
+
+	/** True while Steve sneaks in Skyrim. */
+	public static boolean skyrimSneaking() {
+		MemorySegment s = shm;
+		return s != null && (s.get(JAVA_INT, H_MOTION_FLAGS) & 1) != 0;
+	}
+
 	/** True while Skyrim shows Steve and so wants him captured. */
 	public static boolean wanted() {
 		MemorySegment s = shm;

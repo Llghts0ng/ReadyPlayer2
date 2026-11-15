@@ -143,7 +143,18 @@ final class AvatarExporter implements SubmitNodeCollector {
 			// Ready Player-2: facing Minecraft +Z (body turn 0, head turn kept) and no name tag; Skyrim turns him to
 			// its own heading, because in Skyrim the visited world decides where he faces (master design 4.4 item 1a).
 			state.nameTag = null;
-			if (state instanceof LivingEntityRenderState living) living.bodyRot = 0.0F;
+			if (state instanceof LivingEntityRenderState living) {
+				living.bodyRot = 0.0F;
+				if (AvatarStream.drivenBySkyrim()) {
+					// Step 5c: Skyrim moves him, so his walk follows Skyrim's movement (Minecraft's own limb swing),
+					// looking straight ahead.
+					living.walkAnimationPos = AvatarStream.walkPosition(partialTick);
+					living.walkAnimationSpeed = AvatarStream.walkSpeed();
+					living.yRot = 0.0F;
+					living.pose = AvatarLink.skyrimSneaking() ? Pose.CROUCHING : Pose.STANDING;
+					if (state instanceof HumanoidRenderState humanoid) humanoid.isCrouching = AvatarLink.skyrimSneaking();
+				}
+			}
 			CameraRenderState cameraState = minecraft.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
 			// At the origin: positions come out relative to the player's feet.
 			dispatcher.submit(state, cameraState, 0.0, 0.0, 0.0, new PoseStack(), this);

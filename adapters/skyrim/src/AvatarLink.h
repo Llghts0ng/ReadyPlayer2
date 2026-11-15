@@ -31,6 +31,7 @@ namespace AvatarLink
 	void Start();  // after game data loads: creates the shared memory Minecraft opens
 	void Frame();  // once per frame: heartbeat, then read everything Minecraft sent
 	void SetWanted(bool a_want);  // tells Minecraft whether to capture Steve (only while Skyrim shows him)
+	void SetMotion(float a_speed, bool a_sneaking);  // how Skyrim moves him: Minecraft animates his walk from it (5c)
 
 	// Steve's latest frame, under the link's lock. Textures only ever grow (ids are not reused).
 	void WithAvatar(const std::function<void(const std::vector<Batch>&, const std::vector<Vertex>&,

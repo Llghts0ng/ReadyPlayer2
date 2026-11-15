@@ -362,11 +362,34 @@ float4 PSMain(VSOut i) : SV_Target0
 			};
 			const bool reversed = ndcZ(100.0f) > ndcZ(10000.0f);
 
-			// Steve at the player's feet, turned to the player's heading. Minecraft +Z faces Skyrim -Y, so turn
-			// him half way round first: Skyrim local = (-x, z, y), then by the heading h (clockwise from +Y).
-			const auto  feet = player->GetPosition();
-			const float h = player->GetAngleZ();
-			const float ch = std::cos(h), sh = std::sin(h);
+			// Steve exactly where Skyrim puts the (hidden) third-person body: its root node's position and facing.
+			// (Owner's test 3: the actor's heading value did not follow what the player saw, so Steve did not
+			// turn; the body's own node always does, also with camera and movement mods.)
+			// Minecraft +Z faces Skyrim -Y, so turn him half way round first: Skyrim local = (-x, z, y), then by
+			// the body's heading h (clockwise from +Y).
+			auto*              body = player->Get3D(false);
+			const RE::NiPoint3 feet = body ? body->world.translate : player->GetPosition();
+			const float        h = body ? std::atan2(body->world.rotate.entry[0][1], body->world.rotate.entry[1][1]) : player->GetAngleZ();
+			const float        ch = std::cos(h), sh = std::sin(h);
+
+			// Step 5c: tell Minecraft how Skyrim moves him (horizontal speed, sneaking), so Minecraft animates
+			// his walk and crouch itself.
+			{
+				static RE::NiPoint3 lastFeet = feet;
+				static auto         lastTime = std::chrono::steady_clock::now();
+				static float        speed = 0.0f;
+				const auto          now = std::chrono::steady_clock::now();
+				const float         dt = std::chrono::duration<float>(now - lastTime).count();
+				if (dt > 0.0f) {
+					const float dx = feet.x - lastFeet.x, dy = feet.y - lastFeet.y;
+					const float step = std::sqrt(dx * dx + dy * dy);
+					const float raw = step < 200.0f ? step / dt : 0.0f;  // ignore jumps (loading, teleport)
+					speed += (raw - speed) * std::min(1.0f, dt * 10.0f);  // smooth over about 0.1 s
+				}
+				lastFeet = feet;
+				lastTime = now;
+				AvatarLink::SetMotion(speed, player->IsSneaking());
+			}
 			k.offset[0] = feet.x - cam.x, k.offset[1] = feet.y - cam.y, k.offset[2] = feet.z - cam.z;
 			k.rot0[0] = -ch, k.rot0[2] = sh;
 			k.rot1[0] = sh, k.rot1[2] = ch;

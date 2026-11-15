@@ -76,8 +76,8 @@ Steps after Phase 1b (master design section 12):
   - [x] 5a. Go/no-go test PASSED (owner, November 14, 2026), cost measured, research note `docs/research/avatar-rendering.md`. Was: research and the Skyrim go/no-go test (parked Dragonborn keeps animating, driven from outside, pose read).
   - [~] 5b. Steve in Skyrim, first look (geometry streaming adapted from SkyCraft).
     - [~] 5b-1. Avatar link: Minecraft captures Steve every frame and sends him; Skyrim logs what arrives (built).
-    - [~] 5b-2. Skyrim draws Steve in place of the player's body (built; Y key; simple lighting first, then SkyCraft's).
-  - [ ] 5c. Steve moves like Steve.
+    - [x] 5b-2. Skyrim draws Steve in place of the player's body (owner confirmed; Y key; simple lighting for now).
+  - [~] 5c. Steve moves like Steve: walk and crouch from Skyrim's movement (built, untested).
   - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim).
 
 Waiting on the owner:
@@ -122,7 +122,12 @@ Waiting on the owner:
   `readyplayer2:limbo` by an earlier trip (the known "return spot only in memory" issue); not the Steve code. Fix
   (built): on joining, a player in limbo with no return spot goes to the world spawn. (2) Skyrim was not started by the
   RP2 3 shortcut: SKSE's log and the installed plugin are still from 23:22 last night, so the new plugin never loaded.
-- Owner test 3: start Skyrim with the RP2 3 Desktop shortcut, then Minecraft with RP2 2; Y in Skyrim (third person).
+- Owner test 3 (November 15): **Steve appears in Skyrim** in place of the Dragonborn (5b-2 first look works), and
+  walking in Minecraft animates him in Skyrim. Not yet: he glides without animation when Skyrim moves him, and does not
+  turn. Fixes (built, untested; step 5c): Steve is placed and turned by the hidden body's own root node; Skyrim sends
+  its horizontal speed and sneaking (link version 3), and while Skyrim is in front Minecraft runs its own walk rules
+  from that speed (limb swing) and crouches when sneaking.
+- Owner test 4: same steps; walk, run, sneak and turn in Skyrim (third person).
   Claude reads both logs (Skyrim: ReadyPlayer2.log; Minecraft: adapters/minecraft/run/logs/latest.log).
 - Then: fix what the test shows; Skyrim lighting from SkyCraft's shader; send the atlas (held items); lift Minecraft's
   10 fps background cap while Steve is shown.
