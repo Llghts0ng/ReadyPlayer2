@@ -1,8 +1,12 @@
 package readyplayer2.minecraft.client.avatar;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import readyplayer2.minecraft.ReadyPlayer2;
+import readyplayer2.minecraft.client.mixin.KeyMappingAccessor;
 import readyplayer2.minecraft.client.mixin.MouseHandlerAccessor;
 
 /**
@@ -18,6 +22,7 @@ public final class SkyrimControls {
 	private static int savedWidth, savedHeight;
 	private static boolean resized;
 	private static int lastViewportW, lastViewportH;
+	private static CameraType savedCamera;
 
 	private SkyrimControls() {}
 
@@ -40,7 +45,35 @@ public final class SkyrimControls {
 			return;
 		}
 		fitWindow(minecraft);
+		publishBindings(minecraft);
+		// Minecraft's camera mode follows Skyrim's view, so Minecraft's HUD behaves as in Minecraft (no crosshair in
+		// third person). Skyrim's F toggles only first and third person; Minecraft's front view is not supported yet.
+		CameraType wantCamera = AvatarLink.skyrimFirstPerson() ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK;
+		if (minecraft.options.getCameraType() != wantCamera) minecraft.options.setCameraType(wantCamera);
 		SkyrimInput.drain(minecraft);
+	}
+
+	/**
+	 * Controls follow the character (owner, November 15, 2026): while Steve is in Skyrim his keys are Minecraft's keys,
+	 * read from Minecraft's own settings, so rebinding a key in Minecraft carries over. Skyrim gets the movement keys
+	 * (it still moves him until step 5e-4) and the map of every key Minecraft uses.
+	 */
+	private static void publishBindings(Minecraft minecraft) {
+		var o = minecraft.options;
+		KeyMapping[] actions = { o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keyShift, o.keySprint, o.keyTogglePerspective };
+		int[] codes = new int[actions.length];
+		for (int i = 0; i < actions.length; i++) codes[i] = keyboardCode(actions[i]);
+		long[] bound = new long[8];
+		for (KeyMapping mapping : o.keyMappings) {
+			int code = keyboardCode(mapping);
+			if (code > 0 && code < 512) bound[code >>> 6] |= 1L << (code & 63);
+		}
+		AvatarLink.setBindings(codes, bound);
+	}
+
+	private static int keyboardCode(KeyMapping mapping) {
+		InputConstants.Key key = ((KeyMappingAccessor) mapping).readyplayer2$key();
+		return key.getType() == InputConstants.Type.KEYBOARD ? key.getValue() : 0;
 	}
 
 	/** After GameRenderer.render(): tell Skyrim what is on screen and send it the HUD picture. */
@@ -55,6 +88,7 @@ public final class SkyrimControls {
 
 	private static void start(Minecraft minecraft) {
 		active = true;
+		savedCamera = minecraft.options.getCameraType();
 		AvatarLink.skipInput();  // nothing typed before now is meant for Minecraft
 		ReadyPlayer2.LOGGER.info("Steve in Skyrim: Skyrim now drives Minecraft's input; Minecraft's HUD goes to Skyrim");
 	}
@@ -66,6 +100,7 @@ public final class SkyrimControls {
 		// Forget that quietly, without moving the real pointer; a click grabs it for real once Minecraft is in front.
 		((MouseHandlerAccessor) minecraft.mouseHandler).readyplayer2$setMouseGrabbed(false);
 		restoreWindow(minecraft);
+		if (savedCamera != null) minecraft.options.setCameraType(savedCamera);
 		AvatarLink.setMcState(0, 0);
 		ReadyPlayer2.LOGGER.info("Steve in Skyrim: Minecraft has its own input again");
 	}

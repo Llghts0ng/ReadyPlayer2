@@ -80,7 +80,7 @@ Steps after Phase 1b (master design section 12):
   - [x] 5c. Steve moves like Steve: walk, crouch, swim, head and body turning, attack swings, hotbar keys, first-person
     arm and item (owner confirmed November 15, 2026). Still to do in 5b: Skyrim lighting on Steve.
   - [ ] 5e. Being Steve in Skyrim, exactly like Minecraft (owner, November 15, 2026; before 5d). Adapt SkyCraft (MIT).
-    - [~] 5e-1 (built November 15, untested). Input to Minecraft while Steve (keys, mouse, inventory key) and Minecraft's HUD and menus overlaid on
+    - [x] 5e-1 (owner confirmed November 15: HUD, inventory, first- and third-person camera). Input to Minecraft while Steve (keys, mouse, inventory key) and Minecraft's HUD and menus overlaid on
       Skyrim, replacing Skyrim's HUD (SkyCraft: FrameExporter.java, Overlay.cpp, InputBridge.java, Input.cpp).
     - [ ] 5e-2. Combat at Minecraft's pace: attacks decided in Minecraft (cooldown, crits, sweeps, item damage), applied
       to Skyrim NPCs; hits taken go to Minecraft health, armour and shield (SkyCraft: ActorProxy, HitActor, PlayerHurt).
@@ -136,6 +136,17 @@ block margin), keeping Skyrim's look direction.
   the look direction was read from the camera root's X axis, which is not its facing (SkyCraft saw the same). Fix
   (built, untested): the direction comes from the render camera after pushing this frame's rotation down; a one-time
   log line checks the camera layout.
+- Owner test 3: **5e-1 confirmed** (HUD, inventory, both camera views). Owner's new rule: controls follow the
+  character, not the game (while Steve, Minecraft's keys). P as Minecraft's menu clashes with the owner's habits.
+- Built (untested): controls follow the character (master design principle 20, DECIDED). Link version 8: Minecraft
+  sends its key for each movement control and a map of every key it binds. Skyrim: every key Minecraft binds is
+  Minecraft's (Esc is now Minecraft's pause menu, L advancements, F2, ...); Skyrim's keyboard controls are all off
+  except the console, with Forward, Back, Strafe, Jump, Sneak, Sprint and Toggle POV moved onto Minecraft's keys
+  (restored when Steve is hidden or a Skyrim menu opens); left click attacks, right click activates (Minecraft's
+  "use"); the old G and P keys are gone. Minecraft's camera mode follows Skyrim's view (no crosshair in third
+  person, as in Minecraft). Temporary "Skyrim menu (testing)" button top left of Minecraft's pause menu opens
+  Skyrim's journal (save, load, quit in its System tab). Known gaps: Shift toggles sneak (Skyrim's rule) instead of
+  holding; Minecraft's front view (third F5 press) is not supported; both until 5e-4. Screenshots: Win + Shift + S.
 
 **Next**
 - Owner test of 5e-1 (both games through the RP2 shortcuts, Y in Skyrim): Minecraft's hotbar, hearts and hunger on

@@ -17,7 +17,8 @@
 		"WindowFocusMixin",
 		"InputConstantsMixin",
 		"FramerateLimitMixin",
-		"HudVignetteMixin"
+		"HudVignetteMixin",
+		"KeyMappingAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

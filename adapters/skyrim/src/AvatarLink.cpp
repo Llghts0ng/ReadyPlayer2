@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 7;
+		constexpr std::uint32_t kVersion = 8;
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -38,8 +38,13 @@ namespace AvatarLink
 			std::uint32_t viewportW, viewportH;  // Skyrim's picture size
 			std::uint32_t mcFlags;      // Minecraft -> Skyrim: McFlags
 			std::uint32_t mcGuiScale;   // Minecraft -> Skyrim: its GUI scale
+			// Controls follow the character (owner, November 15, 2026); Minecraft -> Skyrim
+			std::uint32_t bindActions[8];  // Minecraft's key (SDL scancode, 0: not a key) per McBind
+			std::uint32_t bindMap[16];     // bit per SDL scancode 0-511: Minecraft has this key bound
+			std::uint32_t skyrimMenuSeq;   // +1: open Skyrim's menu (the temporary pause-menu button)
+			std::uint32_t pad2[3];
 		};
-		static_assert(sizeof(Header) == 0x60);
+		static_assert(sizeof(Header) == 0xD0);
 
 		constexpr std::uint64_t kOffRing = 0x100;
 		constexpr std::uint64_t kRingHead = 0x00, kRingTail = 0x40, kRingData = 0x80;
@@ -374,5 +379,27 @@ namespace AvatarLink
 		a_header = reinterpret_cast<const OverlaySlotHeader*>(gView + kOffOverlayCtl + 0x40 + 0x40 * gOverlayFront);
 		a_pixels = gView + kOffOverlayPixels + kOverlaySlotBytes * gOverlayFront;
 		return true;
+	}
+}
+
+// --- Controls follow the character (owner, November 15, 2026) ----------------------------------------------------
+namespace AvatarLink
+{
+	std::uint32_t McBinding(McBind a_action)
+	{
+		if (!gView || a_action < 0 || a_action >= 8) return 0;
+		return std::atomic_ref<std::uint32_t>(Head()->bindActions[a_action]).load(std::memory_order_relaxed);
+	}
+
+	bool McBinds(std::uint32_t a_sdl)
+	{
+		if (!gView || a_sdl == 0 || a_sdl >= 512) return false;
+		const auto word = std::atomic_ref<std::uint32_t>(Head()->bindMap[a_sdl >> 5]).load(std::memory_order_relaxed);
+		return (word >> (a_sdl & 31)) & 1;
+	}
+
+	std::uint32_t SkyrimMenuSeq()
+	{
+		return gView ? std::atomic_ref<std::uint32_t>(Head()->skyrimMenuSeq).load(std::memory_order_acquire) : 0;
 	}
 }

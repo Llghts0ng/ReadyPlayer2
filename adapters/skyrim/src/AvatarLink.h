@@ -60,6 +60,11 @@ namespace AvatarLink
 		std::uint32_t pad;
 		std::uint64_t frameId;
 	};
+	// Controls follow the character: Minecraft's keys (SDL scancodes) for its movement controls, and every key it binds.
+	enum McBind : int { kBindForward, kBindBack, kBindLeft, kBindRight, kBindJump, kBindSneak, kBindSprint, kBindPerspective };
+	std::uint32_t McBinding(McBind a_action);  // 0 when not on the keyboard
+	bool          McBinds(std::uint32_t a_sdl);  // Minecraft uses this key for something
+	std::uint32_t SkyrimMenuSeq();               // changes when Minecraft's "Skyrim menu" button is pressed
 	// A newer picture than last time: points at it (valid until the next call). False: keep the last one.
 	bool AcquireOverlay(const OverlaySlotHeader*& a_header, const std::uint8_t*& a_pixels);
 

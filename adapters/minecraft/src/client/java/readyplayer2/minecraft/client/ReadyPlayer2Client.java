@@ -5,7 +5,14 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.network.chat.Component;
+import readyplayer2.minecraft.client.avatar.AvatarLink;
+import readyplayer2.minecraft.client.avatar.SkyrimControls;
 import readyplayer2.minecraft.ReadyPlayer2;
 import readyplayer2.minecraft.background.BackgroundPayload;
 import readyplayer2.minecraft.client.background.ClientBackgroundMode;
@@ -33,6 +40,17 @@ public class ReadyPlayer2Client implements ClientModInitializer {
 
 		ClientPlayNetworking.registerGlobalReceiver(BackgroundPayload.TYPE,
 				(payload, context) -> ClientBackgroundMode.set(context.client(), payload.on()));
+
+		// TEMPORARY, for testing (owner, November 15, 2026): while Steve is in Skyrim, Esc opens Minecraft's pause menu and
+		// this button opens Skyrim's own menu (save, load, map, journal). Final rule: each character has only its own
+		// menus, in any world (master design principle 20); saving the visited world will then be Ready Player-2's job.
+		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+			if (!(screen instanceof PauseScreen) || !SkyrimControls.active()) return;
+			Screens.getWidgets(screen).add(Button.builder(Component.literal("Skyrim menu (testing)"), button -> {
+				AvatarLink.requestSkyrimMenu();
+				client.gui.setScreen(null);
+			}).bounds(4, 4, 120, 20).build());
+		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (shoutKey.consumeClick()) {

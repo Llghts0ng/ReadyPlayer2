@@ -3,12 +3,16 @@
 // (https://github.com/chasmlol/SkyCraft), Copyright (c) 2026 chasmlol, MIT License; see third_party/skycraft.md.
 // Changes for Ready Player-2 are GPL-3.0-or-later.
 //
-// Who gets a key (PROPOSED, step 5e-1): until Minecraft's movement and combat arrive (5e-2, 5e-4), Skyrim keeps
-// moving, looking, attacking, its menus and our test keys; every other key is Minecraft's (E inventory, Q drop,
-// T chat, 1-9 and the mouse wheel for the hotbar, F1, F3, ...). Skyrim's Activate moves from E to G, and P opens
-// Minecraft's pause menu (Esc stays Skyrim's, for saving). While a Minecraft screen is open (inventory, chat, pause
-// menu), every key and the mouse are Minecraft's. A key belongs to whoever got it when it went down, so its
-// release always reaches the same game (nothing stays stuck held).
+// Controls follow the character (DECIDED by the owner, November 15, 2026; master design principle 20): while Steve is
+// shown, every key does what it does in Minecraft, read from Minecraft's own key settings. Every key Minecraft binds
+// is Minecraft's (Esc pause menu, E inventory, Q drop, T chat, 1-9, F1, F3, ...). Until Minecraft's movement and
+// combat arrive (5e-4, 5e-2), Skyrim still moves him: Skyrim's Forward, Back, Strafe, Jump, Sneak, Sprint and Toggle
+// POV controls are moved onto Minecraft's keys for those controls, the left mouse button attacks, and the right
+// button activates (doors, people, containers), as Minecraft's "use" does. Every other Skyrim control is switched off
+// meanwhile (its menus, favourites, shouts), and all are put back when Steve is not shown or a Skyrim menu is open.
+// The console (~) and our test keys stay unless Minecraft binds them. While a Minecraft screen is open (inventory,
+// chat, pause menu), every key and the mouse are Minecraft's. A key belongs to whoever got it when it went down, so
+// its release always reaches the same game (nothing stays stuck held).
 
 #include "SteveControls.h"
 
@@ -48,29 +52,27 @@ namespace SteveControls
 			return t;
 		}();
 
-		constexpr std::uint32_t kDikG = 0x22;  // Skyrim's Activate while Steve is shown (E is Minecraft's inventory)
-		constexpr std::uint32_t kDikP = 0x19;  // Minecraft's pause menu (Esc stays Skyrim's)
-
-		// Keys Skyrim keeps while no Minecraft screen is open (DirectInput scan codes).
-		bool IsSkyrimKey(std::uint32_t a_code)
-		{
-			switch (a_code) {
-			case 0x11: case 0x1E: case 0x1F: case 0x20:  // W A S D: moving (Minecraft's movement is step 5e-4)
-			case 0x39:                                   // Space: jump
-			case 0x1D: case 0x2A: case 0x38: case 0x3A:  // LCtrl sneak, LShift run, LAlt sprint, Caps Lock always run
-			case 0x21:                                   // F: first or third person
-			case kDikG:                                  // G: activate (doors, people, containers, items)
-			case 0x01: case 0x29: case 0x24: case 0x32:  // Esc (system menu, saving), ~ console, J journal, M map
-			case 0x3F: case 0x43:                        // F5 quicksave, F9 quickload
-			case 0x15: case 0x16: case 0x18:             // our test keys: Y Steve, U pose test, O trip,
-			case 0x23: case 0x25: case 0x26:             //                H safe home, K and L block test
-				return true;
-			default:
-				return false;
+		// SDL scancode -> DirectInput scan code: Minecraft's keys as Skyrim's control map names them.
+		constexpr auto kSdlToDik = [] {
+			std::array<std::uint16_t, 512> t{};
+			for (std::uint16_t dik = 0; dik < 256; ++dik) {
+				if (kDikToSdl[dik] && !t[kDikToSdl[dik]]) t[kDikToSdl[dik]] = dik;
 			}
+			return t;
+		}();
+
+		// Minecraft's movement keys (and its view key): Skyrim still moves Steve with them until step 5e-4.
+		bool IsMovementKey(std::uint32_t a_sdl)
+		{
+			if (!a_sdl) return false;
+			for (int i = AvatarLink::kBindForward; i <= AvatarLink::kBindPerspective; ++i) {
+				if (AvatarLink::McBinding(static_cast<AvatarLink::McBind>(i)) == a_sdl) return true;
+			}
+			return false;
 		}
 
-		enum class Owner : std::uint8_t { kSkyrim, kMinecraft };
+		// kPlugin: handled here, by neither game's own controls (right click activates Skyrim's target).
+		enum class Owner : std::uint8_t { kSkyrim, kMinecraft, kPlugin };
 		std::array<Owner, 256> gKeyOwner{};
 		std::array<Owner, 16>  gMouseOwner{};
 
@@ -112,16 +114,39 @@ namespace SteveControls
 			const auto code = button->GetIDCode();
 			if (button->GetDevice() == RE::INPUT_DEVICE::kKeyboard) {
 				auto& slot = gKeyOwner[code & 0xFF];
-				if (button->IsDown()) slot = (gScreenOpen || !IsSkyrimKey(code)) ? Owner::kMinecraft : Owner::kSkyrim;
+				if (button->IsDown()) {
+					const std::uint32_t sdl = kDikToSdl[code & 0xFF];
+					if (gScreenOpen) slot = Owner::kMinecraft;
+					else if (IsMovementKey(sdl)) slot = Owner::kSkyrim;  // through Skyrim's controls, moved onto these keys
+					else slot = AvatarLink::McBinds(sdl) ? Owner::kMinecraft : Owner::kSkyrim;  // Skyrim's own are off
+				}
 				return slot;
 			}
 			if (button->GetDevice() == RE::INPUT_DEVICE::kMouse) {
 				if (IsWheel(code)) return Owner::kMinecraft;  // the hotbar, as in Minecraft
 				auto& slot = gMouseOwner[code & 0x0F];
-				if (button->IsDown()) slot = gScreenOpen ? Owner::kMinecraft : Owner::kSkyrim;  // attacking stays Skyrim's (5e-2)
+				if (button->IsDown()) {
+					if (gScreenOpen) slot = Owner::kMinecraft;
+					else if (code == 0) slot = Owner::kSkyrim;  // left: attack (Minecraft's combat is step 5e-2)
+					else if (code == 1) slot = Owner::kPlugin;  // right: Minecraft's "use" activates Skyrim's target
+					else slot = Owner::kMinecraft;              // middle (pick block) and the side buttons
+				}
 				return slot;
 			}
 			return Owner::kSkyrim;
+		}
+
+		// Right click on something Skyrim can activate (door, person, container, item, furniture) activates it, as
+		// Minecraft's "use" opens doors and talks to villagers (SkyCraft's ActivateSkyrimTarget).
+		void ActivateSkyrimTarget()
+		{
+			auto* pick = RE::CrosshairPickData::GetSingleton();
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			if (!pick || !player) return;
+			auto target = pick->GetActiveTarget().get();
+			if (!target || target.get() == player) return;
+			target->ActivateRef(player, 0, nullptr, 0, false);
+			SKSE::log::info("Steve controls: right click activated {:08X} ({})", target->GetFormID(), target->GetDisplayFullName());
 		}
 
 		// Sends Minecraft its share of an input batch.
@@ -133,7 +158,12 @@ namespace SteveControls
 				if (!a_event || !gActive) return RE::BSEventNotifyControl::kContinue;
 				using AvatarLink::InputType;
 				for (auto* e = *a_event; e; e = e->next) {
-					if (OwnerOf(e) != Owner::kMinecraft) continue;
+					const Owner owner = OwnerOf(e);
+					if (owner == Owner::kPlugin) {
+						if (auto* button = e->AsButtonEvent(); button && button->IsDown()) ActivateSkyrimTarget();
+						continue;
+					}
+					if (owner != Owner::kMinecraft) continue;
 					switch (e->GetEventType()) {
 					case RE::INPUT_EVENT_TYPE::kMouseMove:
 						{
@@ -150,13 +180,6 @@ namespace SteveControls
 							if (!down && !up) break;  // held: Minecraft keeps its own key state
 							const auto code = button->GetIDCode();
 							if (button->GetDevice() == RE::INPUT_DEVICE::kKeyboard) {
-								if (code == kDikP && !gScreenOpen) {
-									if (down) {
-										AvatarLink::PushInput(InputType::kReleaseAll);
-										AvatarLink::PushInput(InputType::kOpenMenu);
-									}
-									break;
-								}
 								if (const auto sdl = kDikToSdl[code & 0xFF]) AvatarLink::PushInput(InputType::kKey, sdl, down ? 1 : 0);
 							} else if (button->GetDevice() == RE::INPUT_DEVICE::kMouse) {
 								if (IsWheel(code)) {
@@ -221,23 +244,48 @@ namespace SteveControls
 			static inline REL::Relocation<decltype(thunk)> func;
 		};
 
-		// Skyrim's Activate on G while Steve is shown (E opens Minecraft's inventory); its HUD prompt then says G too.
-		void SetActivateKey(bool a_steve)
+		// Skyrim's keyboard controls while Steve is shown: all off except the console, with Skyrim's movement controls on
+		// Minecraft's keys for them. Put back exactly when Steve is not shown or a Skyrim menu opens (so Skyrim's own
+		// control settings screen never sees, or saves, these). SkyCraft moved only Activate the same way.
+		std::vector<std::uint16_t> gSavedKeys;
+		bool                       gRemapped = false;
+
+		void SetSteveControlMap(bool a_steve)
 		{
-			static std::uint16_t savedKey = 0xFFFF;
-			auto*                controls = RE::ControlMap::GetSingleton();
-			auto*                context = controls ? controls->controlMap[RE::UserEvents::INPUT_CONTEXT_ID::kGameplay] : nullptr;
-			if (!context) return;
-			for (auto& mapping : context->deviceMappings[RE::INPUT_DEVICE::kKeyboard]) {
-				if (mapping.eventID != "Activate") continue;
-				if (a_steve && savedKey == 0xFFFF) {
-					savedKey = mapping.inputKey;
-					mapping.inputKey = static_cast<std::uint16_t>(kDikG);
-				} else if (!a_steve && savedKey != 0xFFFF) {
-					mapping.inputKey = savedKey;
-					savedKey = 0xFFFF;
+			auto* controls = RE::ControlMap::GetSingleton();
+			auto* context = controls ? controls->controlMap[RE::UserEvents::INPUT_CONTEXT_ID::kGameplay] : nullptr;
+			if (!context || a_steve == gRemapped) return;
+			auto& mappings = context->deviceMappings[RE::INPUT_DEVICE::kKeyboard];
+			if (!a_steve) {
+				if (gSavedKeys.size() == mappings.size()) {
+					for (std::uint32_t i = 0; i < mappings.size(); ++i) mappings[i].inputKey = gSavedKeys[i];
+				}
+				gRemapped = false;
+				SKSE::log::info("Steve controls: Skyrim's own key settings are back");
+				return;
+			}
+			gSavedKeys.clear();
+			for (auto& mapping : mappings) gSavedKeys.push_back(mapping.inputKey);
+			auto dikFor = [](AvatarLink::McBind a_bind) -> std::uint16_t {
+				const auto dik = kSdlToDik[AvatarLink::McBinding(a_bind) & 0x1FF];
+				return dik ? dik : std::uint16_t(0xFF);
+			};
+			const std::pair<const char*, AvatarLink::McBind> kMoved[] = {
+				{ "Forward", AvatarLink::kBindForward }, { "Back", AvatarLink::kBindBack }, { "Strafe Left", AvatarLink::kBindLeft },
+				{ "Strafe Right", AvatarLink::kBindRight }, { "Jump", AvatarLink::kBindJump }, { "Sneak", AvatarLink::kBindSneak },
+				{ "Sprint", AvatarLink::kBindSprint }, { "Toggle POV", AvatarLink::kBindPerspective },
+			};
+			for (auto& mapping : mappings) {
+				if (mapping.eventID == "Console") continue;
+				mapping.inputKey = 0xFF;  // not bound
+				for (const auto& [event, bind] : kMoved) {
+					if (mapping.eventID == event) mapping.inputKey = dikFor(bind);
 				}
 			}
+			gRemapped = true;
+			SKSE::log::info("Steve controls: Skyrim's keys now follow Minecraft's (forward {:#x}, jump {:#x}, sneak {:#x}, sprint {:#x}, view {:#x})",
+				dikFor(AvatarLink::kBindForward), dikFor(AvatarLink::kBindJump), dikFor(AvatarLink::kBindSneak), dikFor(AvatarLink::kBindSprint),
+				dikFor(AvatarLink::kBindPerspective));
 		}
 
 		// Skyrim's health, magicka and stamina bars, charge meters and arrow count give way to Minecraft's HUD; the
@@ -309,12 +357,21 @@ namespace SteveControls
 
 		if (steve != gSteveMode) {
 			gSteveMode = steve;
-			SetActivateKey(steve);
 			HideHud(steve);
-			SKSE::log::info("Steve controls {}", steve ? "on: Minecraft's HUD and keys (G activates, P is Minecraft's menu)" : "off: Skyrim's own HUD and keys");
+			SKSE::log::info("Steve controls {}", steve ? "on: Minecraft's HUD and keys" : "off: Skyrim's own HUD and keys");
+		}
+		// Minecraft's temporary "Skyrim menu" button (until each character has only its own menus).
+		static std::uint32_t lastMenuSeq = AvatarLink::SkyrimMenuSeq();
+		if (const auto seq = AvatarLink::SkyrimMenuSeq(); seq != lastMenuSeq) {
+			lastMenuSeq = seq;
+			if (auto* queue = RE::UIMessageQueue::GetSingleton(); queue && steve) {
+				queue->AddMessage(RE::JournalMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kShow, nullptr);
+				SKSE::log::info("Steve controls: Skyrim's menu opened from Minecraft's pause menu");
+			}
 		}
 		if (active != gActive) {
 			gActive = active;
+			SetSteveControlMap(active);
 			gKeyOwner.fill(Owner::kSkyrim);
 			gMouseOwner.fill(Owner::kSkyrim);
 			AvatarLink::PushInput(AvatarLink::InputType::kReleaseAll);  // Minecraft lets go of whatever it held
