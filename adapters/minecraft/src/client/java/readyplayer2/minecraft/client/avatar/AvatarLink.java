@@ -60,6 +60,12 @@ public final class AvatarLink {
 		return s != null && tickCount() - (long) LONG.getAcquire(s, H_SKYRIM_HEARTBEAT) < HEARTBEAT_TIMEOUT_MS;
 	}
 
+	/** True while Skyrim shows Steve and so wants him captured. */
+	public static boolean wanted() {
+		MemorySegment s = shm;
+		return s != null && active() && s.get(JAVA_INT, H_WANT_AVATAR) != 0;
+	}
+
 	/** Opens the mapping when Skyrim has made it (at most once a second) and beats our heartbeat. Render thread. */
 	public static void poll() {
 		MemorySegment s = shm;

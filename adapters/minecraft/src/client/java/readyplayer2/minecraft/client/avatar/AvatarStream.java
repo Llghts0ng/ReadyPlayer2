@@ -21,7 +21,9 @@ public final class AvatarStream {
 
 	public static void frame(Minecraft minecraft) {
 		AvatarLink.poll();
-		if (minecraft.player == null || minecraft.level == null || !AvatarLink.active()) return;
+		// Only while Skyrim shows Steve (owner's test 1: capturing during normal Minecraft play was suspected of
+		// leaving Minecraft's own world grey; Steve only needs sending while he is in Skyrim anyway).
+		if (minecraft.player == null || minecraft.level == null || !AvatarLink.wanted()) return;
 		if (atlas == null || atlas.stale(minecraft)) {
 			atlas = SkyAtlas.build(minecraft);  // held items and blocks; sending it to Skyrim comes with 5b-2
 		}

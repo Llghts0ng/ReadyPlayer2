@@ -456,6 +456,7 @@ float4 PSMain(VSOut i) : SV_Target0
 					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || button->GetIDCode() != kToggleKey) continue;
 					gShowSteve = !gShowSteve;
 					HideBody(gShowSteve);
+					AvatarLink::SetWanted(gShowSteve);  // Minecraft only captures Steve while Skyrim shows him
 					SKSE::log::info("Avatar drawing: {} (Y key)", gShowSteve ? "Steve's body shown in place of the player's" : "the player's own body is back");
 				}
 				return RE::BSEventNotifyControl::kContinue;
@@ -469,16 +470,27 @@ float4 PSMain(VSOut i) : SV_Target0
 			SKSE::log::warn("Avatar drawing: only set up for Skyrim AE (1.6 and later); Steve is not drawn");
 			return;
 		}
-		// Check the call is where SkyCraft found it before changing anything (Address Library ids, AE).
-		const auto site = REL::ID(36559).address() + 0x85E;
+		// Find the frame function's call to Main::RenderWorld (Address Library ids, AE). SkyCraft found it at
+		// +0x85E on Skyrim 1.7.104; on other AE versions (the owner's 1.6.1170) it sits elsewhere, so search the
+		// function for a direct call (E8 + 32-bit offset) that lands on RenderWorld. Only reads code; changes
+		// nothing unless exactly one such call is found.
+		const auto func = REL::ID(36559).address();
 		const auto target = REL::ID(107142).address();
-		const auto* code = reinterpret_cast<const std::uint8_t*>(site);
-		std::int32_t rel = 0;
-		std::memcpy(&rel, code + 1, 4);
-		if (code[0] != 0xE8 || site + 5 + static_cast<std::intptr_t>(rel) != target) {
-			SKSE::log::warn("Avatar drawing: Main::RenderWorld's call is not where expected; Steve is not drawn");
+		constexpr std::size_t kSearchBytes = 0x2000;
+		std::vector<std::uintptr_t> calls;
+		for (std::size_t i = 0; i + 5 <= kSearchBytes; ++i) {
+			const auto* code = reinterpret_cast<const std::uint8_t*>(func + i);
+			if (code[0] != 0xE8) continue;
+			std::int32_t rel = 0;
+			std::memcpy(&rel, code + 1, 4);
+			if (func + i + 5 + static_cast<std::intptr_t>(rel) == target) calls.push_back(func + i);
+		}
+		if (calls.size() != 1) {
+			SKSE::log::warn("Avatar drawing: found {} calls to Main::RenderWorld in the frame function (expected 1); Steve is not drawn", calls.size());
 			return;
 		}
+		const auto site = calls[0];
+		SKSE::log::info("Avatar drawing: Main::RenderWorld's call found at frame function +0x{:X}", site - func);
 		SKSE::AllocTrampoline(64);
 		RenderWorldHook::func = SKSE::GetTrampoline().write_call<5>(site, RenderWorldHook::thunk);
 		static KeySink sink;

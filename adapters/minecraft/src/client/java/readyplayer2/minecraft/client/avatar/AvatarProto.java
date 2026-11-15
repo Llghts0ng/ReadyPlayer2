@@ -11,10 +11,11 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 1;
+	public static final int VERSION = 2;
 
-	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64).
-	public static final long H_MAGIC = 0, H_VERSION = 4, H_SKYRIM_PID = 8, H_MC_PID = 12, H_SKYRIM_HEARTBEAT = 16, H_MC_HEARTBEAT = 24;
+	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
+	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then).
+	public static final long H_MAGIC = 0, H_VERSION = 4, H_SKYRIM_PID = 8, H_MC_PID = 12, H_SKYRIM_HEARTBEAT = 16, H_MC_HEARTBEAT = 24, H_WANT_AVATAR = 32;
 
 	// Render ring (Minecraft produces, Skyrim consumes): head (u64, bytes written) at +0, tail (u64,
 	// bytes consumed) at +0x40, data from +0x80. Each message starts 8-byte aligned with

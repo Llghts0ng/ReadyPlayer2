@@ -16,14 +16,16 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 1;
+		constexpr std::uint32_t kVersion = 2;
 
 		struct Header
 		{
 			std::uint32_t magic, version, skyrimPid, mcPid;
 			std::uint64_t skyrimHeartbeatMs, mcHeartbeatMs;
+			std::uint32_t wantAvatar;  // 1 while Skyrim shows Steve: only then does Minecraft capture him
+			std::uint32_t pad;
 		};
-		static_assert(sizeof(Header) == 0x20);
+		static_assert(sizeof(Header) == 0x28);
 
 		constexpr std::uint64_t kOffRing = 0x100;
 		constexpr std::uint64_t kRingHead = 0x00, kRingTail = 0x40, kRingData = 0x80;
@@ -159,6 +161,11 @@ namespace AvatarLink
 	{
 		std::scoped_lock lock(gLock);
 		a_use(gBatches, gVertices, gTextures);
+	}
+
+	void SetWanted(bool a_want)
+	{
+		if (gView) std::atomic_ref<std::uint32_t>(reinterpret_cast<Header*>(gView)->wantAvatar).store(a_want ? 1 : 0, std::memory_order_release);
 	}
 
 	void Frame()

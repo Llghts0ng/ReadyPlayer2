@@ -109,7 +109,14 @@ Waiting on the owner:
   target with Skyrim's depth buffer, at the player's feet, turned to the player's heading (Minecraft now captures him
   facing +Z with his head turn kept). The Y test key switches between the Dragonborn's body (its meshes hidden, the
   skeleton keeps running) and Steve; third person only. Simple fixed lighting for now. Held items (block atlas) not drawn.
-- Owner test (5b-1 and 5b-2 together): Skyrim and Minecraft running, back in Skyrim, third person, press Y; screenshot.
+- Owner test 1 (November 14, late): **5b-1 passed** (logs read by Claude): Minecraft sent Steve about 120 times a
+  second (30 when not in front), Skyrim received every frame intact, 432 vertices, 1.94 blocks tall, skin texture 64x64
+  (the offline test account wears the default skin "Kai"). **Steve not drawn**: on the owner's Skyrim 1.6.1170 the
+  RenderWorld call is not at SkyCraft's +0x85E (1.7.104). **Minecraft looked like a grey void** while streaming (cause
+  unknown; the player was in the overworld; suspected: capturing during normal play).
+  Fixes (built): the plugin now searches the frame function for the call; Minecraft captures only while Skyrim asks
+  (link version 2, "wantAvatar" flag set by the Y key).
+- Owner test 2: same steps; also say whether Minecraft still looks grey before and after pressing Y in Skyrim.
   Claude reads both logs (Skyrim: ReadyPlayer2.log; Minecraft: adapters/minecraft/run/logs/latest.log).
 - Then: fix what the test shows; Skyrim lighting from SkyCraft's shader; send the atlas (held items); lift Minecraft's
   10 fps background cap while Steve is shown.
