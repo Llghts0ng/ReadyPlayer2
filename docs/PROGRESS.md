@@ -103,7 +103,7 @@ The hub now leaves the other game behind instead of minimizing it (same as an Al
 
 **Broken or unconfirmed**
 - Pointer bug: retest with the hub that no longer minimizes. Close the hub and Skyrim first, then run
-  `scriptsinstall-skyrim-plugin.cmd` (the test copy still had the patched plugin; Skyrim had it locked).
+  `scripts/install-skyrim-plugin.cmd` (the test copy still had the patched plugin; Skyrim had it locked).
   If the pointer still shows, the cause is elsewhere (next suspect: the hub's Alt-key workaround; check hub.log).
 - Whether a game left behind costs the same as a minimized one is UNVERIFIED (measure with `scripts/measure.cmd`).
 - Minecraft's background return spot is kept only in memory: quitting Minecraft while in background mode loses it.
