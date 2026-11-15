@@ -63,7 +63,7 @@ Steps after Phase 1b (master design section 12):
 - [x] 2. Safe home (followers and horses not yet tested).
 - [x] 3. The bridge: owner confirmed every test.
 - [ ] 4. The portal loop.
-  - [~] 4a. Trips and window swapping: built, owner to test.
+  - [~] 4a. Trips and window swapping: owner confirmed trips work; Skyrim pointer fix to retest.
   - [ ] 4b. Portals you walk into (both worlds).
   - [ ] 4c. Stone from Minecraft arrives in Skyrim through the ledger.
 
@@ -95,8 +95,13 @@ Waiting on the owner:
 4. Repeat 2 and 3 a few times. Report what happened, and send `%LOCALAPPDATA%\ReadyPlayer2\hub.log` if a window
    did not come to the front.
 
+**Owner tested 4a: every trip worked** (both directions, repeated). One bug: back in Skyrim, the Windows
+mouse pointer showed over the game and drifted while turning (Minecraft was fine). Fix in the plugin: on
+returning to the front, hide the pointer, keep it inside the window, and center it; release it when leaving.
+Built and copied; owner to retest.
+
 **Broken or unconfirmed**
-- Window swapping untested (UNVERIFIED that Windows allows it; an Alt-key workaround is the fallback).
+- Pointer fix not yet retested by the owner.
 - Minecraft's background return spot is kept only in memory: quitting Minecraft while in background mode loses it.
 - Skyrim's character starts at home: the first trip should begin in Skyrim (O), or Minecraft's arrival does nothing.
 
