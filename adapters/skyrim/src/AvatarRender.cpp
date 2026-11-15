@@ -19,6 +19,7 @@
 
 #include "AvatarLink.h"
 #include "AvatarRender.h"
+#include "SteveControls.h"
 
 namespace AvatarRender
 {
@@ -545,15 +546,9 @@ float4 PSMain(VSOut i) : SV_Target0
 				if (ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME))) return RE::BSEventNotifyControl::kContinue;
 				for (auto* e = *a_events; e; e = e->next) {
 					auto* button = e->AsButtonEvent();
-					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown()) continue;
-					const auto code = button->GetIDCode();
-					// Keys 1-9 (scan codes 2-10) choose Steve's Minecraft hotbar slot while he is shown (owner's test 6).
-					// Skyrim's own favourites on these keys still fire: the event cannot be taken from Skyrim here.
-					if (gShowSteve && code >= 0x02 && code <= 0x0A) {
-						AvatarLink::ChooseHotbarSlot(code - 0x02);
-						continue;
-					}
-					if (code != kToggleKey) continue;
+					// While a Minecraft screen is open the Y key is Minecraft's (typing in chat), not ours.
+					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || !SteveControls::ForSkyrim(button)) continue;
+					if (button->GetIDCode() != kToggleKey) continue;
 					gShowSteve = !gShowSteve;
 					HideBody(gShowSteve);
 					AvatarLink::SetWanted(gShowSteve);  // Minecraft only captures Steve while Skyrim shows him
@@ -563,6 +558,8 @@ float4 PSMain(VSOut i) : SV_Target0
 			}
 		};
 	}
+
+	bool SteveShown() { return gShowSteve; }
 
 	void Install()
 	{

@@ -25,6 +25,7 @@ public final class AvatarLink {
 	private static final int FILE_MAP_ALL_ACCESS = 0xF001F;
 	private static final long HEARTBEAT_TIMEOUT_MS = 8000;  // Skyrim's loading screens stall it for seconds
 	private static final VarHandle LONG = JAVA_LONG.varHandle();
+	private static final VarHandle INT = JAVA_INT.varHandle();
 
 	private static final MethodHandle OPEN_FILE_MAPPING;
 	private static final MethodHandle MAP_VIEW_OF_FILE;
@@ -109,17 +110,6 @@ public final class AvatarLink {
 		return s == null ? 0 : s.get(JAVA_INT, H_ATTACK_COUNT);
 	}
 
-	/** Counts hotbar key presses in Skyrim; hotbarSlot() is the slot last chosen (0-8). */
-	public static int hotbarSeq() {
-		MemorySegment s = shm;
-		return s == null ? 0 : s.get(JAVA_INT, H_HOTBAR_SEQ);
-	}
-
-	public static int hotbarSlot() {
-		MemorySegment s = shm;
-		return s == null ? 0 : s.get(JAVA_INT, H_HOTBAR_SLOT);
-	}
-
 	/** True while Steve attacks in Skyrim. */
 	public static boolean skyrimAttacking() {
 		MemorySegment s = shm;
@@ -153,6 +143,7 @@ public final class AvatarLink {
 				// Skyrim restarted with a fresh ring: everything it caches (textures) must go again.
 				skyrimPid = pid;
 				AvatarExporter.reset();
+				overlayBack = 1;  // Skyrim reset its overlay slots too
 				ReadyPlayer2.LOGGER.info("Avatar link: Skyrim instance changed (pid {})", pid);
 			}
 			return;
@@ -176,12 +167,94 @@ public final class AvatarLink {
 			seg.set(JAVA_INT, H_MC_PID, (int) GET_CURRENT_PROCESS_ID.invokeExact());
 			LONG.setRelease(seg, H_MC_HEARTBEAT, tickCount());
 			skyrimPid = seg.get(JAVA_INT, H_SKYRIM_PID);
+			overlayBack = 1;
 			AvatarExporter.reset();
 			shm = seg;
 			ReadyPlayer2.LOGGER.info("Avatar link: connected to Skyrim (pid {})", skyrimPid);
 		} catch (Throwable t) {
 			ReadyPlayer2.LOGGER.error("Avatar link: could not open Skyrim's shared memory", t);
 		}
+	}
+
+	// --- Step 5e-1: being Steve in Skyrim (input to Minecraft, Minecraft's HUD over Skyrim) ---------------------
+
+	/** True while Skyrim is the front window (the player is looking at Skyrim). */
+	public static boolean skyrimFront() {
+		MemorySegment s = shm;
+		return s != null && active() && (int) INT.getAcquire(s, H_SKYRIM_FRONT) != 0;
+	}
+
+	/** Skyrim's picture size in pixels (0 before Skyrim has drawn a frame). */
+	public static int viewportWidth() {
+		MemorySegment s = shm;
+		return s == null ? 0 : s.get(JAVA_INT, H_VIEWPORT_W);
+	}
+
+	public static int viewportHeight() {
+		MemorySegment s = shm;
+		return s == null ? 0 : s.get(JAVA_INT, H_VIEWPORT_H);
+	}
+
+	/** What Skyrim needs to know to draw our HUD: MC_* flags and the GUI scale. */
+	public static void setMcState(int flags, int guiScale) {
+		MemorySegment s = shm;
+		if (s == null) return;
+		s.set(JAVA_INT, H_MC_GUI_SCALE, guiScale);
+		INT.setRelease(s, H_MC_FLAGS, flags);
+	}
+
+	public interface InputSink {
+		void accept(int type, int code, int a, int b, int c);
+	}
+
+	/** Hands every input event Skyrim queued to the sink, oldest first (SkyCraft's SkyLink.drainInput). Render thread. */
+	public static void drainInput(InputSink sink) {
+		MemorySegment s = shm;
+		if (s == null) return;
+		long base = OFF_INPUT_RING;
+		long head = (long) LONG.getAcquire(s, base + IR_HEAD);
+		long tail = s.get(JAVA_LONG, base + IR_TAIL);
+		if (head - tail > INPUT_ENTRIES) tail = head - INPUT_ENTRIES;  // Skyrim lapped us; the oldest are gone
+		while (tail < head) {
+			long e = base + IR_DATA + (tail & (INPUT_ENTRIES - 1)) * 16L;
+			int type = Short.toUnsignedInt(s.get(JAVA_SHORT, e));
+			int code = Short.toUnsignedInt(s.get(JAVA_SHORT, e + 2));
+			int a = s.get(JAVA_INT, e + 4), b = s.get(JAVA_INT, e + 8), c = s.get(JAVA_INT, e + 12);
+			tail++;
+			sink.accept(type, code, a, b, c);
+		}
+		LONG.setRelease(s, base + IR_TAIL, tail);
+	}
+
+	/** Throws away input queued while nobody was reading it (Skyrim was not showing Steve, or we were not linked). */
+	public static void skipInput() {
+		MemorySegment s = shm;
+		if (s != null) LONG.setRelease(s, OFF_INPUT_RING + IR_TAIL, (long) LONG.getAcquire(s, OFF_INPUT_RING + IR_HEAD));
+	}
+
+	private static int overlayBack = 1;  // our private slot; Skyrim's front starts at 2, the middle at 0
+
+	/** Where the next HUD picture goes. */
+	public static long overlayBackSlotOffset() {
+		return OFF_OVERLAY_PIXELS + overlayBack * OVERLAY_SLOT_BYTES;
+	}
+
+	/** Publishes the picture just written into the back slot (SkyCraft's triple-buffer swap). */
+	public static void publishOverlay(int width, int height, boolean bottomUp, long frameId) {
+		MemorySegment s = shm;
+		if (s == null) return;
+		long hdr = OFF_OVERLAY_CTL + OC_SLOT_HEADERS + overlayBack * SLOT_HEADER_BYTES;
+		s.set(JAVA_INT, hdr, width);
+		s.set(JAVA_INT, hdr + 4, height);
+		s.set(JAVA_INT, hdr + 8, bottomUp ? 1 : 0);
+		s.set(JAVA_LONG, hdr + 16, frameId);
+		int old = (int) INT.getAndSet(s, OFF_OVERLAY_CTL + OC_STATE, overlayBack | OVERLAY_DIRTY);
+		overlayBack = old & 3;
+		LONG.getAndAdd(s, OFF_OVERLAY_CTL + OC_FRAMES, 1L);
+	}
+
+	public static MemorySegment segment() {
+		return shm;
 	}
 
 	/** One message (header bytes, then body bytes), waiting briefly for space. False if it never fit. */

@@ -1,6 +1,6 @@
-// Ready Player-2 Skyrim adapter, version 0.10: background mode (Phase 1b), the Steve-block
+// Ready Player-2 Skyrim adapter, version 0.11: background mode (Phase 1b), the Steve-block
 // feasibility test (BlockTest.cpp), safe home (Travel.cpp; both use temporary test keys), the
-// bridge to the local hub (Bridge.cpp), the pose-streaming go/no-go test (PoseTest.cpp, U key), and the avatar link (AvatarLink.cpp, step 5b).
+// bridge to the local hub (Bridge.cpp), the pose-streaming go/no-go test (PoseTest.cpp, U key), the avatar link (AvatarLink.cpp, step 5b), and being Steve in Skyrim (SteveControls.cpp, Overlay.cpp, step 5e-1).
 //
 // Background mode: while Skyrim is not the front window (unfocused or minimized), the plugin
 //  - stops Skyrim's XAudio2 audio engine, so no sound is decoded or mixed at all, and starts it again
@@ -18,8 +18,10 @@
 #include "AvatarLink.h"
 #include "AvatarRender.h"
 #include "BlockTest.h"
+#include "Overlay.h"
 #include "Bridge.h"
 #include "PoseTest.h"
+#include "SteveControls.h"
 #include "Travel.h"
 
 namespace
@@ -63,6 +65,8 @@ namespace
 	{
 		static auto lastFrame = std::chrono::steady_clock::now();
 		AvatarLink::Frame();  // step 5b: read what Minecraft sent this frame
+		SteveControls::Frame();  // step 5e-1: who gets the keys this frame; Skyrim's HUD gives way to Minecraft's
+		Overlay::Draw(swapChain);  // step 5e-1: Minecraft's HUD and menus on top of Skyrim's picture
 		if (gBackground && !PoseTest::WantsFullRate()) {
 			++gBackgroundFrames;
 			const auto period = std::chrono::duration<double>(1.0 / kBackgroundFps);
@@ -121,6 +125,8 @@ namespace
 			bool last = false;
 			while (true) {
 				bool now = InBackground();
+				AvatarLink::SetSkyrimFront(!now);  // step 5e-1: Minecraft only takes Skyrim's input while Skyrim is in front
+				SteveControls::SetFront(!now);
 				if (now != last) {
 					SetBackground(now);
 					last = now;
@@ -147,6 +153,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 			Bridge::Start();
 			AvatarLink::Start();
 			AvatarRender::Install();
+			SteveControls::Install();
 			SKSE::log::info("Game data loaded; background mode switches on whenever Skyrim is not the front window");
 			WatchFocus();
 		}

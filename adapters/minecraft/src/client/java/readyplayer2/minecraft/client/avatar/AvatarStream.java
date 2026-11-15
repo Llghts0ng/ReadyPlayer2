@@ -33,7 +33,7 @@ public final class AvatarStream {
 	private static boolean drivenBySkyrim;
 	private static float walkPos, walkPosOld, walkSpeed;
 	private static float bodyYaw, bodyYawOld;
-	private static int lastAttackCount, lastHotbarSeq;
+	private static int lastAttackCount;
 	private static float swimAmount, swimAmountOld;
 	private static int atlasSentTo;  // the Skyrim process that has our atlas
 	private static double tickCarry;
@@ -124,7 +124,8 @@ public final class AvatarStream {
 			AvatarLink.setBodyYaw(0.0F, false);
 			return;
 		}
-		drivenBySkyrim = !minecraft.isWindowActive();
+		// Skyrim says whether it is the front window (Minecraft's own focus is faked while Skyrim drives it, step 5e-1).
+		drivenBySkyrim = AvatarLink.skyrimFront();
 		if (!drivenBySkyrim) bodyYaw = bodyYawOld = AvatarLink.lookYaw();  // start facing the camera when Skyrim takes over
 		advance();
 		AvatarLink.setBodyYaw(bodyYaw(), drivenBySkyrim);
@@ -137,12 +138,6 @@ public final class AvatarStream {
 			minecraft.player.swing(InteractionHand.MAIN_HAND, held.getOrDefault(DataComponents.ATTACK_ANIMATION, SwingAnimation.DEFAULT), false);
 		}
 		lastAttackCount = attacks;
-		// Hotbar keys 1-9 pressed in Skyrim choose his hotbar slot (owner's test 6: no tabbing to Minecraft).
-		int hotbar = AvatarLink.hotbarSeq();
-		if (hotbar != lastHotbarSeq && AvatarLink.hotbarSlot() >= 0 && AvatarLink.hotbarSlot() <= 8) {
-			minecraft.player.getInventory().setSelectedSlot(AvatarLink.hotbarSlot());
-		}
-		lastHotbarSeq = hotbar;
 		if (atlas == null || atlas.stale(minecraft)) {
 			atlas = SkyAtlas.build(minecraft);
 			atlasSentTo = 0;

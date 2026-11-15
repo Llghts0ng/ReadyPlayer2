@@ -8,6 +8,9 @@
   - `avatar/SkyAtlas.java` (from `render/SkyAtlas.java`)
   - `avatar/AvatarLink.java` (shared-memory open and render-ring writer, from `link/SkyLink.java`)
   - `mixin/RenderSetupAccessor.java`, `RenderTypeAccessor.java`, `TextureBindingAccessor.java`, `TextureManagerAccessor.java`, `SpriteContentsAccessor.java`, `TextureAtlasAccessor.java` (from `mixin/`)
+- Step 5e-1, adapted (being Steve in Skyrim: input to Minecraft, Minecraft's HUD over Skyrim):
+  - Minecraft: `avatar/OverlayExporter.java` (from `client/FrameExporter.java`), `avatar/SkyrimInput.java` (from `client/InputBridge.java`), `mixin/WindowFocusMixin.java` (from `mixin/WindowMixin.java`), `mixin/InputConstantsMixin.java` (from `mixin/InputConstantsMixin.java`); the overlay and input-ring parts of `AvatarLink.java` (from `link/SkyLink.java`)
+  - Skyrim: `src/Overlay.cpp` (from `skse/src/Overlay.cpp`), `src/SteveControls.cpp` (input routing, scan-code table and HUD hiding from `skse/src/Input.cpp` and `skse/src/Game.cpp`)
 - Followed, not copied: the render-ring and vertex layout of `protocol/skycraft_protocol.h` (our `AvatarProto.java` and `adapters/skyrim/src/AvatarLink.cpp`). Our shared memory has its own name, so both mods can be installed at once.
 - To adapt next (5b-2): drawing in Skyrim's pass from `skse/src/WorldRender.cpp`.
 

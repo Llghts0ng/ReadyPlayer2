@@ -15,6 +15,7 @@
 #include <future>
 
 #include "Bridge.h"
+#include "SteveControls.h"
 #include "Travel.h"
 
 namespace Travel
@@ -101,7 +102,7 @@ namespace Travel
 				if (ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME))) return RE::BSEventNotifyControl::kContinue;
 				for (auto* e = *events; e; e = e->next) {
 					auto* button = e->AsButtonEvent();
-					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown()) continue;
+					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || !SteveControls::ForSkyrim(button)) continue;
 					if (button->GetIDCode() == kTravelKey) {
 						gAway ? Return() : Depart();
 					} else if (button->GetIDCode() == kPortalKey && !gAway) {

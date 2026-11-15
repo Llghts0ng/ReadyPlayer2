@@ -12,7 +12,12 @@
 		"TextureBindingAccessor",
 		"TextureManagerAccessor",
 		"SpriteContentsAccessor",
-		"TextureAtlasAccessor"
+		"TextureAtlasAccessor",
+		"MouseHandlerAccessor",
+		"WindowFocusMixin",
+		"InputConstantsMixin",
+		"FramerateLimitMixin",
+		"HudVignetteMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

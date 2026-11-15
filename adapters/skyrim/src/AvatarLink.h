@@ -39,7 +39,29 @@ namespace AvatarLink
 	// His body heading as Minecraft's rules turn it; false while Minecraft is not animating him from Skyrim.
 	bool MinecraftBodyYaw(float& a_out);
 	void CountAttack();                        // a swing started in Skyrim: Minecraft swings once
-	void ChooseHotbarSlot(std::uint32_t a_slot);  // a hotbar key (0-8) pressed in Skyrim
+
+	// --- Step 5e-1: being Steve in Skyrim ---
+	void SetSkyrimFront(bool a_front);  // Skyrim is (or is no longer) the front window
+	void SetViewport(std::uint32_t a_width, std::uint32_t a_height);  // Skyrim's picture size: Minecraft draws its HUD at it
+	bool MinecraftAlive();  // Minecraft's heartbeat is fresh
+	enum McFlag : std::uint32_t { kMcScreenOpen = 1, kMcCrosshair = 2, kMcOverlayOn = 4 };
+	std::uint32_t McFlags();     // what Minecraft shows (0 while it is not driven by Skyrim)
+	std::uint32_t McGuiScale();  // Minecraft's GUI scale (pixels per GUI pixel)
+	// Input for Minecraft (SkyCraft's event types; Minecraft plays them into its own input handlers).
+	enum class InputType : std::uint16_t { kKey = 1, kMouseButton = 2, kScroll = 3, kCursor = 4, kText = 5, kReleaseAll = 6, kOpenMenu = 8 };
+	void PushInput(InputType a_type, std::uint16_t a_code = 0, std::int32_t a_a = 0, std::int32_t a_b = 0, std::int32_t a_c = 0);
+	// Minecraft's HUD picture: RGBA8, premultiplied alpha, at most kMaxOverlayW x kMaxOverlayH.
+	constexpr std::uint32_t kMaxOverlayW = 3840, kMaxOverlayH = 2160;
+	constexpr std::uint64_t kOverlaySlotBytes = std::uint64_t(kMaxOverlayW) * kMaxOverlayH * 4;
+	struct OverlaySlotHeader
+	{
+		std::uint32_t width, height;
+		std::uint32_t flags;  // bit 0: rows run bottom-up
+		std::uint32_t pad;
+		std::uint64_t frameId;
+	};
+	// A newer picture than last time: points at it (valid until the next call). False: keep the last one.
+	bool AcquireOverlay(const OverlaySlotHeader*& a_header, const std::uint8_t*& a_pixels);
 
 	// Steve's first-person hand this frame (Minecraft view space), under the link's lock.
 	void WithHand(const std::function<void(const std::vector<Batch>&, const std::vector<Vertex>&,

@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 6;
+	public static final int VERSION = 7;
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -20,8 +20,12 @@ public final class AvatarProto {
 	// mcBodyYaw (float) and mcBodyValid (u32): written by Minecraft, his body heading by Minecraft's rules.
 	public static final long H_MAGIC = 0, H_VERSION = 4, H_SKYRIM_PID = 8, H_MC_PID = 12, H_SKYRIM_HEARTBEAT = 16, H_MC_HEARTBEAT = 24, H_WANT_AVATAR = 32, H_SPEED = 36, H_MOTION_FLAGS = 40,
 		H_LOOK_YAW = 44, H_LOOK_PITCH = 48, H_MOVE_YAW = 52, H_MC_BODY_YAW = 56, H_MC_BODY_VALID = 60,
-		// attackCount (u32: +1 for each swing Skyrim starts), hotbarSeq (u32: +1 for each hotbar key), hotbarSlot (u32, 0-8)
-		H_ATTACK_COUNT = 64, H_HOTBAR_SEQ = 68, H_HOTBAR_SLOT = 72;
+		// attackCount (u32: +1 for each swing Skyrim starts); 68 and 72 unused (were the hotbar keys, now real key input)
+		H_ATTACK_COUNT = 64,
+		// Step 5e-1. skyrimFront (u32: 1 while Skyrim is the front window), viewportW/H (u32: Skyrim's picture size);
+		// written by Minecraft: mcFlags (u32, MC_*), mcGuiScale (u32)
+		H_SKYRIM_FRONT = 76, H_VIEWPORT_W = 80, H_VIEWPORT_H = 84, H_MC_FLAGS = 88, H_MC_GUI_SCALE = 92;
+	public static final int MC_SCREEN_OPEN = 1, MC_CROSSHAIR = 2, MC_OVERLAY_ON = 4;
 
 	// Render ring (Minecraft produces, Skyrim consumes): head (u64, bytes written) at +0, tail (u64,
 	// bytes consumed) at +0x40, data from +0x80. Each message starts 8-byte aligned with
@@ -30,7 +34,30 @@ public final class AvatarProto {
 	public static final long RR_HEAD = 0x00, RR_TAIL = 0x40, RR_DATA = 0x80;
 	public static final long RENDER_RING_BYTES = 64L << 20;  // like SkyCraft: one message (the atlas) may use half
 	public static final long RR_DATA_BYTES = RENDER_RING_BYTES - RR_DATA;
-	public static final long MAPPING_BYTES = OFF_RENDER_RING + RENDER_RING_BYTES;
+
+	// Input ring (step 5e-1; Skyrim produces, Minecraft consumes; SkyCraft's layout): head (u64) at +0, tail (u64)
+	// at +0x40, then INPUT_ENTRIES entries of 16 bytes {u16 type, u16 code, i32 a, b, c}.
+	public static final long OFF_INPUT_RING = OFF_RENDER_RING + RENDER_RING_BYTES;
+	public static final long IR_HEAD = 0x00, IR_TAIL = 0x40, IR_DATA = 0x80;
+	public static final int INPUT_ENTRIES = 4096;
+	public static final int IN_KEY = 1;           // code: SDL scancode; a: 1 down, 0 up
+	public static final int IN_MOUSE_BUTTON = 2;  // code: SDL button (1 left, 2 middle, 3 right, 4, 5); a: 1 down, 0 up
+	public static final int IN_SCROLL = 3;        // a: wheel notches x 120 (positive up)
+	public static final int IN_CURSOR = 4;        // a, b: cursor position in overlay pixels
+	public static final int IN_TEXT = 5;          // a: Unicode code point
+	public static final int IN_RELEASE_ALL = 6;   // let go of every key and button
+	public static final int IN_OPEN_MENU = 8;     // open Minecraft's pause menu
+
+	// HUD overlay (step 5e-1; SkyCraft's triple buffer): control word at OFF_OVERLAY_CTL (bits 0-1: the middle slot,
+	// bit 2: it holds an unread frame), frames published (u64) at +8; slot headers {u32 width, height, flags (bit 0:
+	// rows bottom-up), pad; u64 frameId} of 0x40 bytes from +0x40; then three slots of RGBA8 pixels (premultiplied).
+	public static final long OFF_OVERLAY_CTL = OFF_INPUT_RING + 0x20000;
+	public static final long OC_STATE = 0, OC_FRAMES = 8, OC_SLOT_HEADERS = 0x40, SLOT_HEADER_BYTES = 0x40;
+	public static final int OVERLAY_DIRTY = 4;
+	public static final int MAX_OVERLAY_W = 3840, MAX_OVERLAY_H = 2160;
+	public static final long OVERLAY_SLOT_BYTES = (long) MAX_OVERLAY_W * MAX_OVERLAY_H * 4;
+	public static final long OFF_OVERLAY_PIXELS = OFF_OVERLAY_CTL + 0x1000;
+	public static final long MAPPING_BYTES = OFF_OVERLAY_PIXELS + 3 * OVERLAY_SLOT_BYTES;
 
 	public static final int REN_PAD = 0;
 	public static final int REN_ATLAS = 1;    // u32 width, height + RGBA8 pixels (not sent yet)

@@ -8,6 +8,7 @@
 // ReadyPlayer2.esl, which the importer generates with Minecraft's sampled stone texture.
 
 #include "BlockTest.h"
+#include "SteveControls.h"
 
 namespace BlockTest
 {
@@ -169,7 +170,7 @@ namespace BlockTest
 				if (ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME))) return RE::BSEventNotifyControl::kContinue;
 				for (auto* e = *events; e; e = e->next) {
 					auto* button = e->AsButtonEvent();
-					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown()) continue;
+					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || !SteveControls::ForSkyrim(button)) continue;
 					if (button->GetIDCode() == kPlaceKey) Place();
 					else if (button->GetIDCode() == kRemoveKey) Remove();
 				}

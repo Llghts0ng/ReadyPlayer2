@@ -21,6 +21,7 @@
 // attacks; walking failed with the "Speed" method).
 
 #include "PoseTest.h"
+#include "SteveControls.h"
 
 namespace PoseTest
 {
@@ -265,7 +266,7 @@ namespace PoseTest
 				if (ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME))) return RE::BSEventNotifyControl::kContinue;
 				for (auto* e = *events; e; e = e->next) {
 					auto* button = e->AsButtonEvent();
-					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || button->GetIDCode() != kTestKey) continue;
+					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || !SteveControls::ForSkyrim(button) || button->GetIDCode() != kTestKey) continue;
 					if (gRunning) {
 						Stop(RE::PlayerCharacter::GetSingleton(), "U pressed");
 					} else {

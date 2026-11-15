@@ -4,4 +4,5 @@
 namespace AvatarRender
 {
 	void Install();  // after game data loads
+	bool SteveShown();  // the Y key has Steve shown in place of the player's body
 }

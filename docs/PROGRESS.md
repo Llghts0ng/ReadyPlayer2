@@ -29,7 +29,7 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Next: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks; start with 5e-1, read SkyCraft's overlay and input code in the scratchpad copy or from GitHub). Then lighting, then 5d.
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 (Minecraft's HUD and keys) is built and waits for the owner's test (see the newest session entry). Then lighting, then 5d.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -80,7 +80,7 @@ Steps after Phase 1b (master design section 12):
   - [x] 5c. Steve moves like Steve: walk, crouch, swim, head and body turning, attack swings, hotbar keys, first-person
     arm and item (owner confirmed November 15, 2026). Still to do in 5b: Skyrim lighting on Steve.
   - [ ] 5e. Being Steve in Skyrim, exactly like Minecraft (owner, November 15, 2026; before 5d). Adapt SkyCraft (MIT).
-    - [ ] 5e-1. Input to Minecraft while Steve (keys, mouse, inventory key) and Minecraft's HUD and menus overlaid on
+    - [~] 5e-1 (built November 15, untested). Input to Minecraft while Steve (keys, mouse, inventory key) and Minecraft's HUD and menus overlaid on
       Skyrim, replacing Skyrim's HUD (SkyCraft: FrameExporter.java, Overlay.cpp, InputBridge.java, Input.cpp).
     - [ ] 5e-2. Combat at Minecraft's pace: attacks decided in Minecraft (cooldown, crits, sweeps, item damage), applied
       to Skyrim NPCs; hits taken go to Minecraft health, armour and shield (SkyCraft: ActorProxy, HitActor, PlayerHurt).
@@ -96,6 +96,41 @@ Waiting on the owner:
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
 ## Sessions
+
+### 2026-11-15 (afternoon): step 5e-1, Minecraft's HUD and keys while Steve is in Skyrim (built, untested)
+
+**Done**
+- Read SkyCraft's overlay and input code (FrameExporter, InputBridge, Overlay.cpp, Input.cpp) and adapted it
+  (`third_party/skycraft.md`). Minecraft sources for checking: `gradlew genSources`, unpacked in the scratchpad.
+- Avatar link version 7 (both sides; shared memory now about 164 MB): Skyrim reports whether it is in front and its
+  picture size; an input ring (Skyrim to Minecraft); a triple buffer for Minecraft's HUD picture (Minecraft to Skyrim).
+- Minecraft mod: `SkyrimControls` switches on while Skyrim shows Steve and is in front. Then Minecraft acts focused
+  (`WindowFocusMixin`), never moves the real pointer (`InputConstantsMixin`), draws no world, no vignette, runs at
+  120 fps or more (`FramerateLimitMixin`), sizes its window to Skyrim's picture (put back afterwards), plays Skyrim's
+  keys and mouse into its own handlers (`SkyrimInput`) and sends its HUD every frame (`OverlayExporter`).
+  `AvatarStream` now uses Skyrim's front flag (Minecraft's focus is faked); the old hotbar-number link is gone, since
+  1-9 now arrive as real keys.
+- Skyrim plugin 0.11: `SteveControls.cpp` routes input (PROPOSED key split): Skyrim keeps W A S D, Space, Ctrl,
+  Shift, Alt, Caps Lock, F, mouse look and mouse buttons, Esc, ~, J, M, F5, F9 and our test keys (Y U O H K L);
+  Activate moves from E to G; P opens Minecraft's pause menu; every other key and the mouse wheel are Minecraft's; with
+  a Minecraft screen open, everything is Minecraft's (pointer drawn by Skyrim). A key belongs to whoever got it when
+  it went down. Skyrim's health, magicka, stamina, charge meters, arrow count and crosshair are hidden; compass,
+  activation prompt and enemy health stay. `Overlay.cpp` draws Minecraft's HUD over Skyrim in Present, with the
+  crosshair in Minecraft's invert blend. Test keys ignore keys that are Minecraft's (typing in chat is safe).
+- Owner's claude.ai review recorded in master design 4.4 items 1b to 1d (PROPOSED): "body once, pose per frame" for
+  every avatar, overlays only for 2D personal screens, two efficiency items; Claude's caveat recorded with it.
+- Both build (Minecraft `gradlew build`, Skyrim `build.cmd`). Mixins are only checked when Minecraft starts.
+
+**Broken or unknown**
+- Untested. Risks: a mixin target name could be wrong (Minecraft would refuse to start; the log says which);
+  resizing Minecraft's window might bring it forward or fail if it is maximized; Skyrim's HUD paths are vanilla ones
+  (SkyUI may differ); with Minecraft full screen the HUD is stretched and the pointer is off.
+- Movement keys still move Skyrim's character (5e-4), attacks are still Skyrim's (5e-2).
+
+**Next**
+- Owner test of 5e-1 (both games through the RP2 shortcuts, Y in Skyrim): Minecraft's hotbar, hearts and hunger on
+  Skyrim's screen; 1-9 and the wheel change the slot; E opens Minecraft's inventory with a working pointer; T chat
+  types; P opens Minecraft's menu; G opens doors; Esc still opens Skyrim's menu. Then 5e-2 (combat).
 
 ### 2026-11-14 (night 4): steps 5b-1 and 5b-2, Steve in Skyrim (built, untested)
 

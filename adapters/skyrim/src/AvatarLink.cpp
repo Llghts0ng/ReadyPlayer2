@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 6;
+		constexpr std::uint32_t kVersion = 7;
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -32,17 +32,33 @@ namespace AvatarLink
 			float         mcBodyYaw;    // Minecraft -> Skyrim: his body heading by Minecraft's rules
 			std::uint32_t mcBodyValid;  // Minecraft -> Skyrim: 1 while mcBodyYaw is in use
 			std::uint32_t attackCount;  // +1 for each swing Skyrim starts (Minecraft swings once per new count)
-			std::uint32_t hotbarSeq;    // +1 for each hotbar key pressed in Skyrim
-			std::uint32_t hotbarSlot;   // the hotbar slot last chosen, 0-8
-			std::uint32_t pad;
+			std::uint32_t unused[2];    // were the hotbar keys (now real key input, step 5e-1)
+			// Step 5e-1, being Steve in Skyrim
+			std::uint32_t skyrimFront;  // 1 while Skyrim is the front window
+			std::uint32_t viewportW, viewportH;  // Skyrim's picture size
+			std::uint32_t mcFlags;      // Minecraft -> Skyrim: McFlags
+			std::uint32_t mcGuiScale;   // Minecraft -> Skyrim: its GUI scale
 		};
-		static_assert(sizeof(Header) == 0x50);
+		static_assert(sizeof(Header) == 0x60);
 
 		constexpr std::uint64_t kOffRing = 0x100;
 		constexpr std::uint64_t kRingHead = 0x00, kRingTail = 0x40, kRingData = 0x80;
 		constexpr std::uint64_t kRingBytes = 64ull << 20;  // like SkyCraft: one message (the atlas) may use half
 		constexpr std::uint64_t kRingDataBytes = kRingBytes - kRingData;
-		constexpr std::uint64_t kMappingBytes = kOffRing + kRingBytes;
+		// Input ring (Skyrim -> Minecraft) and the HUD overlay's triple buffer (Minecraft -> Skyrim), SkyCraft's layouts.
+		constexpr std::uint64_t kOffInput = kOffRing + kRingBytes;
+		constexpr std::uint64_t kInputHead = 0x00, kInputTail = 0x40, kInputData = 0x80;
+		constexpr std::uint32_t kInputEntries = 4096;
+		constexpr std::uint64_t kOffOverlayCtl = kOffInput + 0x20000;
+		constexpr std::uint64_t kOverlayDirty = 4;
+		constexpr std::uint64_t kOffOverlayPixels = kOffOverlayCtl + 0x1000;
+		constexpr std::uint64_t kMappingBytes = kOffOverlayPixels + 3 * kOverlaySlotBytes;
+		struct InputEntry
+		{
+			std::uint16_t type, code;
+			std::int32_t  a, b, c;
+		};
+		static_assert(sizeof(InputEntry) == 16);
 
 		enum : std::uint32_t
 		{
@@ -193,6 +209,8 @@ namespace AvatarLink
 			return;
 		}
 		std::memset(gView, 0, kOffRing + kRingData);  // header and ring indexes; a fresh start
+		std::memset(gView + kOffInput, 0, kInputData);
+		std::memset(gView + kOffOverlayCtl, 0, 0x1000);
 		auto* h = Head();
 		h->skyrimPid = ::GetCurrentProcessId();
 		h->skyrimHeartbeatMs = ::GetTickCount64();
@@ -294,10 +312,67 @@ namespace AvatarLink
 		if (gView) std::atomic_ref<std::uint32_t>(Head()->attackCount).fetch_add(1, std::memory_order_relaxed);
 	}
 
-	void ChooseHotbarSlot(std::uint32_t a_slot)
+}
+
+// --- Step 5e-1: being Steve in Skyrim (input to Minecraft; Minecraft's HUD over Skyrim) ---------------------------
+namespace AvatarLink
+{
+	namespace
+	{
+		std::uint32_t gOverlayFront = 2;  // our slot; Minecraft's back slot starts at 1, the middle at 0
+	}
+
+	void SetSkyrimFront(bool a_front)
+	{
+		if (gView) std::atomic_ref<std::uint32_t>(Head()->skyrimFront).store(a_front ? 1 : 0, std::memory_order_release);
+	}
+
+	void SetViewport(std::uint32_t a_width, std::uint32_t a_height)
 	{
 		if (!gView) return;
-		std::atomic_ref<std::uint32_t>(Head()->hotbarSlot).store(a_slot, std::memory_order_relaxed);
-		std::atomic_ref<std::uint32_t>(Head()->hotbarSeq).fetch_add(1, std::memory_order_release);
+		std::atomic_ref<std::uint32_t>(Head()->viewportW).store(a_width, std::memory_order_relaxed);
+		std::atomic_ref<std::uint32_t>(Head()->viewportH).store(a_height, std::memory_order_relaxed);
+	}
+
+	bool MinecraftAlive()
+	{
+		if (!gView) return false;
+		const auto beat = std::atomic_ref<std::uint64_t>(Head()->mcHeartbeatMs).load(std::memory_order_acquire);
+		return beat != 0 && ::GetTickCount64() - beat < 3000;
+	}
+
+	std::uint32_t McFlags()
+	{
+		return gView && MinecraftAlive() ? std::atomic_ref<std::uint32_t>(Head()->mcFlags).load(std::memory_order_acquire) : 0;
+	}
+
+	std::uint32_t McGuiScale()
+	{
+		return gView ? std::atomic_ref<std::uint32_t>(Head()->mcGuiScale).load(std::memory_order_relaxed) : 0;
+	}
+
+	void PushInput(InputType a_type, std::uint16_t a_code, std::int32_t a_a, std::int32_t a_b, std::int32_t a_c)
+	{
+		if (!gView) return;
+		auto*      ring = gView + kOffInput;
+		auto       headRef = std::atomic_ref<std::uint64_t>(*reinterpret_cast<std::uint64_t*>(ring + kInputHead));
+		auto       tailRef = std::atomic_ref<std::uint64_t>(*reinterpret_cast<std::uint64_t*>(ring + kInputTail));
+		const auto head = headRef.load(std::memory_order_relaxed);
+		const auto tail = tailRef.load(std::memory_order_acquire);
+		if (head - tail >= kInputEntries) return;  // Minecraft is not reading; drop rather than overwrite
+		auto* entry = reinterpret_cast<InputEntry*>(ring + kInputData) + (head & (kInputEntries - 1));
+		*entry = { static_cast<std::uint16_t>(a_type), a_code, a_a, a_b, a_c };
+		headRef.store(head + 1, std::memory_order_release);
+	}
+
+	bool AcquireOverlay(const OverlaySlotHeader*& a_header, const std::uint8_t*& a_pixels)
+	{
+		if (!gView) return false;
+		auto state = std::atomic_ref<std::uint32_t>(*reinterpret_cast<std::uint32_t*>(gView + kOffOverlayCtl));
+		if (!(state.load(std::memory_order_acquire) & kOverlayDirty)) return false;
+		gOverlayFront = state.exchange(gOverlayFront, std::memory_order_acq_rel) & 3;
+		a_header = reinterpret_cast<const OverlaySlotHeader*>(gView + kOffOverlayCtl + 0x40 + 0x40 * gOverlayFront);
+		a_pixels = gView + kOffOverlayPixels + kOverlaySlotBytes * gOverlayFront;
+		return true;
 	}
 }
