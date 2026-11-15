@@ -4,7 +4,7 @@
 // drive his animations from outside, and read his whole skeleton pose every frame? If yes, the home
 // game can animate an avatar that another game draws (pose streaming). If no, the method changes.
 //
-// The U key starts (or stops) a 63-second run. During the run:
+// The U key starts (or stops) a 189-second run. During the run:
 //  - the background frame cap is lifted (plugin.cpp asks WantsFullRate());
 //  - every 3 seconds the next action is sent from outside, the way a visited world would ask for one:
 //    draw weapon, attack, power attack, walk, run, stop and sheathe, stand idle; then the cycle repeats.
@@ -29,7 +29,7 @@ namespace PoseTest
 		constexpr std::uint32_t kTestKey = 0x16;  // U (DirectInput scan code)
 		constexpr int           kActions = 7;
 		constexpr double        kActionSeconds = 3.0;
-		constexpr double        kRunSeconds = kActions * kActionSeconds * 3;  // three cycles
+		constexpr double        kRunSeconds = kActions * kActionSeconds * 9;  // nine cycles, long enough for scripts/measure.cmd
 
 		using Clock = std::chrono::steady_clock;
 
@@ -208,7 +208,7 @@ namespace PoseTest
 			if (!gRunning) return;
 			const double elapsed = std::chrono::duration<double>(Clock::now() - gStart).count();
 			if (elapsed >= kRunSeconds) {
-				Stop(player, "63 seconds");
+				Stop(player, "189 seconds");
 				return;
 			}
 			const int action = static_cast<int>(elapsed / kActionSeconds) % kActions;
@@ -275,7 +275,7 @@ namespace PoseTest
 						gNamesLogged = false;
 						gSecond = Second{};
 						gRunning = true;
-						SKSE::log::info("PoseTest: run started (63 seconds, background frame cap lifted)");
+						SKSE::log::info("PoseTest: run started (189 seconds, background frame cap lifted)");
 					}
 				}
 				return RE::BSEventNotifyControl::kContinue;
@@ -291,6 +291,6 @@ namespace PoseTest
 		PlayerUpdate::func = vtable.write_vfunc(0xAD, PlayerUpdate::thunk);  // Actor::Update
 		static KeySink sink;
 		if (auto* input = RE::BSInputDeviceManager::GetSingleton()) input->AddEventSink(&sink);
-		SKSE::log::info("Pose test ready: U runs the 63-second pose-streaming test");
+		SKSE::log::info("Pose test ready: U runs the 189-second pose-streaming test");
 	}
 }
