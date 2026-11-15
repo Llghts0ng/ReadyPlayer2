@@ -5,3 +5,4 @@ Helper scripts for testing.
 - `measure.cmd` (runs `measure-games.ps1`): Phase 1b measurement. Records Skyrim's and Minecraft's RAM, CPU, and GPU use for 60 seconds and appends a summary to `docs/measurements/phase1b.csv`. It waits 10 seconds first so you can click back into the game, and beeps at the start and end. Read-only.
 - `start-skyrim-test.cmd`: starts the Skyrim 1.6.1170 test copy (`C:\Games\Skyrim RP2`) through SKSE. Steam must be running.
 - `start-hub.cmd`: starts the hub (the bridge between the games). Leave its window open while testing; type `help` in it for test commands.
+- `make-desktop-shortcuts.ps1`: puts numbered Desktop shortcuts to the hub, the Minecraft test client, and the Skyrim test copy. Moves nothing; run it again if the repository moves.
