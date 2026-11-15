@@ -1,4 +1,5 @@
-// Ready Player-2 Skyrim adapter, version 0.3: Phase 1b, step 3b (master design 4.11).
+// Ready Player-2 Skyrim adapter, version 0.4: background mode (Phase 1b) and the Steve-block
+// feasibility test (BlockTest.cpp, temporary test keys).
 //
 // Background mode: while Skyrim is not the front window (unfocused or minimized), the plugin
 //  - stops Skyrim's XAudio2 audio engine, so no sound is decoded or mixed at all, and starts it again
@@ -12,6 +13,8 @@
 // The log is Documents\My Games\Skyrim Special Edition\SKSE\ReadyPlayer2.log.
 
 #include <detours/detours.h>
+
+#include "BlockTest.h"
 
 namespace
 {
@@ -130,6 +133,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 	SKSE::GetMessagingInterface()->RegisterListener([](SKSE::MessagingInterface::Message* message) {
 		if (message->type == SKSE::MessagingInterface::kDataLoaded) {
 			InstallFrameCap();
+			BlockTest::Install();
 			SKSE::log::info("Game data loaded; background mode switches on whenever Skyrim is not the front window");
 			WatchFocus();
 		}

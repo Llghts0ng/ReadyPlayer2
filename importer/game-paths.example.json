@@ -1,5 +1,6 @@
 {
-	"_comment": "Copy this file to game-paths.local.json (ignored by Git) and fill in your own paths. The hub's library scan will find these automatically later.",
+	"_comment": "Copy this file to game-paths.local.json (ignored by Git) and fill in your own paths. skyrim_play_copy is the pinned Skyrim 1.6.1170 test copy (master design 7.4); the importer writes the generated Steve blocks there. The hub's library scan will find these automatically later.",
 	"skyrim_special_edition": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Skyrim Special Edition",
-	"minecraft_java": "C:\\Users\\<your Windows user>\\AppData\\Roaming\\.minecraft"
+	"minecraft_java": "C:\\Users\\<your Windows user>\\AppData\\Roaming\\.minecraft",
+	"skyrim_play_copy": "C:\\Games\\Skyrim RP2"
 }

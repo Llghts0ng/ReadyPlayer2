@@ -77,6 +77,20 @@ public static class Program
         }
 
         sounds.WriteResourcePack(ResourcePackFormat);
+
+        // Steve-block test: Minecraft blocks as Skyrim objects, written into the Skyrim test copy.
+        if (options.MinecraftFolder != null && options.SkyrimPlayCopy != null)
+        {
+            var jar = Directory.GetFiles(Path.Combine(options.MinecraftFolder, "versions"), "*.jar", SearchOption.AllDirectories)
+                .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+            if (jar == null) Console.WriteLine("No Minecraft game file found; blocks skipped.");
+            else
+            {
+                Console.WriteLine($"Blocks from {Path.GetFileName(jar)} into {options.SkyrimPlayCopy}");
+                foreach (var f in BlockSampler.Build(jar, options.SkyrimPlayCopy)) Console.WriteLine($"  wrote {f}");
+                LoadOrder.EnsureListed(BlockSampler.PluginName);
+            }
+        }
         Console.WriteLine($"Sampled {count} shouts and {sounds.EventCount} sound events ({sounds.FileCount} files).");
         return 0;
     }
@@ -443,6 +457,23 @@ static class PlayerCharacter
     }
 }
 
+/// Adds our plugin to Skyrim's load order list (shared by both Skyrim installs), after a backup.
+/// Skyrim ignores listed plugins that a given install does not have.
+static class LoadOrder
+{
+    public static void EnsureListed(string plugin)
+    {
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Skyrim Special Edition", "Plugins.txt");
+        var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new List<string>();
+        if (lines.Any(l => l.TrimStart('*').Equals(plugin, StringComparison.OrdinalIgnoreCase))) return;
+        var backup = path + ".rp2-backup";
+        if (File.Exists(path) && !File.Exists(backup)) File.Copy(path, backup);
+        lines.Add("*" + plugin);
+        File.WriteAllLines(path, lines);
+        Console.WriteLine($"Added {plugin} to {path} (backup: {Path.GetFileName(backup)})");
+    }
+}
+
 /// A .fuz voice file is a small header, lip-sync data, then xWMA audio.
 static class Fuz
 {
@@ -454,7 +485,7 @@ static class Fuz
     }
 }
 
-sealed record Options(string SkyrimFolder, string CacheFolder, string FfmpegPath, string? SavePath)
+sealed record Options(string SkyrimFolder, string CacheFolder, string FfmpegPath, string? SavePath, string? MinecraftFolder, string? SkyrimPlayCopy)
 {
     public static Options Parse(string[] args)
     {
@@ -472,10 +503,12 @@ sealed record Options(string SkyrimFolder, string CacheFolder, string FfmpegPath
             }
         }
         var local = Path.Combine(repoRoot, "importer", "game-paths.local.json");
-        if (skyrim == null && File.Exists(local))
-            skyrim = JsonNode.Parse(File.ReadAllText(local))?["skyrim_special_edition"]?.GetValue<string>();
+        var paths = File.Exists(local) ? JsonNode.Parse(File.ReadAllText(local)) : null;
+        skyrim ??= paths?["skyrim_special_edition"]?.GetValue<string>();
+        string? minecraft = paths?["minecraft_java"]?.GetValue<string>();
+        string? playCopy = paths?["skyrim_play_copy"]?.GetValue<string>();
         if (skyrim == null) throw new ArgumentException("Pass --skyrim or create importer/game-paths.local.json");
-        return new Options(skyrim, cache ?? Path.Combine(repoRoot, "cache"), ffmpeg ?? "ffmpeg", save);
+        return new Options(skyrim, cache ?? Path.Combine(repoRoot, "cache"), ffmpeg ?? "ffmpeg", save, minecraft, playCopy);
     }
 
     static string FindRepoRoot()
