@@ -1,0 +1,38 @@
+# SkyCraft (reused code, MIT)
+
+- Source: https://github.com/chasmlol/SkyCraft, branch main as of November 14, 2026 (last push October 1, 2026; release v0.1.2).
+- License: MIT (full text below). Compatible with our GPL-3.0: the notice must stay with the copied code.
+- Used for: step 5b, Steve in Skyrim by geometry streaming (master design 4.4 item 1a; `docs/research/avatar-rendering.md`).
+- Files adapted into `adapters/minecraft/src/client/java/readyplayer2/minecraft/client/`:
+  - `avatar/AvatarExporter.java` (from `render/AvatarExporter.java`; scene, ragdoll and block-entity capture removed; captures in first person too)
+  - `avatar/SkyAtlas.java` (from `render/SkyAtlas.java`)
+  - `avatar/AvatarLink.java` (shared-memory open and render-ring writer, from `link/SkyLink.java`)
+  - `mixin/RenderSetupAccessor.java`, `RenderTypeAccessor.java`, `TextureBindingAccessor.java`, `TextureManagerAccessor.java`, `SpriteContentsAccessor.java`, `TextureAtlasAccessor.java` (from `mixin/`)
+- Followed, not copied: the render-ring and vertex layout of `protocol/skycraft_protocol.h` (our `AvatarProto.java` and `adapters/skyrim/src/AvatarLink.cpp`). Our shared memory has its own name, so both mods can be installed at once.
+- To adapt next (5b-2): drawing in Skyrim's pass from `skse/src/WorldRender.cpp`.
+
+## License text
+
+```
+MIT License
+
+Copyright (c) 2026 chasmlol
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

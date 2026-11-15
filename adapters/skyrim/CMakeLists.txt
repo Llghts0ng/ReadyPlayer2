@@ -5,7 +5,7 @@
 project(
 	ReadyPlayer2
 	LANGUAGES CXX
-	VERSION 0.9.0
+	VERSION 0.10.0
 )
 
 set(CMAKE_CXX_STANDARD 23)
@@ -24,7 +24,7 @@ include(${COMMONLIB_SRC_DIR}/cmake/CommonLibSSE.cmake)
 # Uses Address Library, so the plugin keeps working across Skyrim updates.
 add_commonlibsse_plugin(${PROJECT_NAME}
 	AUTHOR "Ready Player-2 contributors"
-	SOURCES src/plugin.cpp src/BlockTest.cpp src/Travel.cpp src/Bridge.cpp src/PoseTest.cpp
+	SOURCES src/plugin.cpp src/BlockTest.cpp src/Travel.cpp src/Bridge.cpp src/PoseTest.cpp src/AvatarLink.cpp
 )
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
 target_compile_definitions(${PROJECT_NAME} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)

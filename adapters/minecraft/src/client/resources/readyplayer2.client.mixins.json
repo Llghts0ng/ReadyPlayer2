@@ -5,7 +5,14 @@
 	"client": [
 		"PackRepositoryMixin",
 		"GameRendererMixin",
-		"SoundManagerMixin"
+		"SoundManagerMixin",
+		"MinecraftAvatarMixin",
+		"RenderSetupAccessor",
+		"RenderTypeAccessor",
+		"TextureBindingAccessor",
+		"TextureManagerAccessor",
+		"SpriteContentsAccessor",
+		"TextureAtlasAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

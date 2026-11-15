@@ -1,0 +1,212 @@
+// Skyrim's end of the avatar link (step 5b; master design 4.4 item 1a; docs/research/avatar-rendering.md).
+//
+// Minecraft sends Steve's body every frame exactly as Minecraft poses and animates it (skin, armor, held
+// items), as triangles with their textures: geometry streaming, adapted from SkyCraft (MIT,
+// third_party/skycraft.md), whose message layout this follows. Step 5b-1 only receives and checks the
+// data and logs what arrived; drawing it in place of the player's body is step 5b-2.
+//
+// Shared memory "Local\ReadyPlayer2_Avatar_v1", created here, opened by the Minecraft mod. The layout is
+// mirrored in adapters/minecraft/.../avatar/AvatarProto.java; change both together.
+
+#include "AvatarLink.h"
+
+namespace AvatarLink
+{
+	namespace
+	{
+		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
+		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
+		constexpr std::uint32_t kVersion = 1;
+
+		struct Header
+		{
+			std::uint32_t magic, version, skyrimPid, mcPid;
+			std::uint64_t skyrimHeartbeatMs, mcHeartbeatMs;
+		};
+		static_assert(sizeof(Header) == 0x20);
+
+		constexpr std::uint64_t kOffRing = 0x100;
+		constexpr std::uint64_t kRingHead = 0x00, kRingTail = 0x40, kRingData = 0x80;
+		constexpr std::uint64_t kRingBytes = 32ull << 20;
+		constexpr std::uint64_t kRingDataBytes = kRingBytes - kRingData;
+		constexpr std::uint64_t kMappingBytes = kOffRing + kRingBytes;
+
+		enum : std::uint32_t
+		{
+			kPad = 0,
+			kAtlas = 1,
+			kTexture = 4,
+			kAvatar = 5
+		};
+
+		struct Batch
+		{
+			std::uint32_t texture, first, count, flags;
+		};
+		struct Vertex
+		{
+			float         x, y, z, u, v;
+			std::uint32_t color, light, flags;
+		};
+		static_assert(sizeof(Vertex) == 32);
+
+		std::uint8_t* gView = nullptr;
+
+		// What arrived, for the log (once every 10 seconds) and for drawing later.
+		struct Texture
+		{
+			std::uint32_t              width = 0, height = 0;
+			std::vector<std::uint8_t>  rgba;
+		};
+		std::unordered_map<std::uint32_t, Texture> gTextures;
+		std::vector<Batch>  gBatches;   // Steve this frame
+		std::vector<Vertex> gVertices;
+		std::uint64_t       gAvatarMessages = 0, gEmptyAvatars = 0, gOtherMessages = 0, gBadMessages = 0;
+		bool                gMinecraftSeen = false;
+		std::uint32_t       gLastMcPid = 0;
+		auto                gNextReport = std::chrono::steady_clock::now();
+
+		Header* Head() { return reinterpret_cast<Header*>(gView); }
+
+		std::atomic_ref<std::uint64_t> RingField(std::uint64_t offset)
+		{
+			return std::atomic_ref<std::uint64_t>(*reinterpret_cast<std::uint64_t*>(gView + kOffRing + offset));
+		}
+
+		void OnAvatar(const std::uint8_t* p, std::uint32_t bytes)
+		{
+			if (bytes < 8) {
+				++gBadMessages;
+				return;
+			}
+			std::uint32_t batchCount, vertexCount;
+			std::memcpy(&batchCount, p, 4);
+			std::memcpy(&vertexCount, p + 4, 4);
+			const std::uint64_t need = 8ull + batchCount * sizeof(Batch) + std::uint64_t(vertexCount) * sizeof(Vertex);
+			if (need != bytes) {
+				++gBadMessages;
+				return;
+			}
+			++gAvatarMessages;
+			if (batchCount == 0) ++gEmptyAvatars;
+			gBatches.resize(batchCount);
+			gVertices.resize(vertexCount);
+			std::memcpy(gBatches.data(), p + 8, batchCount * sizeof(Batch));
+			std::memcpy(gVertices.data(), p + 8 + batchCount * sizeof(Batch), std::size_t(vertexCount) * sizeof(Vertex));
+		}
+
+		void OnTexture(const std::uint8_t* p, std::uint32_t bytes)
+		{
+			if (bytes < 16) {
+				++gBadMessages;
+				return;
+			}
+			std::uint32_t id, w, h;
+			std::memcpy(&id, p, 4);
+			std::memcpy(&w, p + 4, 4);
+			std::memcpy(&h, p + 8, 4);
+			if (16ull + std::uint64_t(w) * h * 4 != bytes) {
+				++gBadMessages;
+				return;
+			}
+			auto& t = gTextures[id];
+			t.width = w;
+			t.height = h;
+			t.rgba.assign(p + 16, p + bytes);
+			SKSE::log::info("Avatar link: texture {} arrived ({}x{})", id, w, h);
+		}
+
+		void Report()
+		{
+			const auto now = std::chrono::steady_clock::now();
+			if (now < gNextReport) return;
+			gNextReport = now + std::chrono::seconds(10);
+			if (!gAvatarMessages && !gOtherMessages && !gBadMessages) return;
+			// Steve's size this frame, in Minecraft blocks (should be about 0.6 wide and 1.8 tall).
+			float minY = 0, maxY = 0, minX = 0, maxX = 0;
+			for (std::size_t i = 0; i < gVertices.size(); ++i) {
+				const auto& v = gVertices[i];
+				if (i == 0 || v.y < minY) minY = v.y;
+				if (i == 0 || v.y > maxY) maxY = v.y;
+				if (i == 0 || v.x < minX) minX = v.x;
+				if (i == 0 || v.x > maxX) maxX = v.x;
+			}
+			std::size_t atlasBatches = 0, missingTextures = 0;
+			for (const auto& b : gBatches) {
+				if (b.texture == 0) ++atlasBatches;
+				else if (!gTextures.contains(b.texture)) ++missingTextures;
+			}
+			SKSE::log::info(
+				"Avatar link: in 10 s, {} frames of Steve ({} empty), {} other and {} bad messages. Last frame: {} batches, {} vertices, "
+				"{:.2f} blocks tall, {:.2f} wide; {} batches use the block atlas (not sent yet), {} use a missing texture; {} textures held",
+				gAvatarMessages, gEmptyAvatars, gOtherMessages, gBadMessages, gBatches.size(), gVertices.size(), maxY - minY, maxX - minX,
+				atlasBatches, missingTextures, gTextures.size());
+			gAvatarMessages = gEmptyAvatars = gOtherMessages = gBadMessages = 0;
+		}
+	}
+
+	void Start()
+	{
+		HANDLE mapping = ::CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, static_cast<DWORD>(kMappingBytes >> 32),
+			static_cast<DWORD>(kMappingBytes & 0xFFFFFFFF), kMappingName);
+		if (!mapping) {
+			SKSE::log::error("Avatar link: could not create shared memory (Windows error {})", ::GetLastError());
+			return;
+		}
+		gView = static_cast<std::uint8_t*>(::MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, 0));
+		if (!gView) {
+			SKSE::log::error("Avatar link: could not map shared memory (Windows error {})", ::GetLastError());
+			return;
+		}
+		std::memset(gView, 0, kOffRing + kRingData);  // header and ring indexes; a fresh start
+		auto* h = Head();
+		h->skyrimPid = ::GetCurrentProcessId();
+		h->skyrimHeartbeatMs = ::GetTickCount64();
+		h->version = kVersion;
+		std::atomic_thread_fence(std::memory_order_release);
+		h->magic = kMagic;  // last: Minecraft only accepts the mapping once this is set
+		SKSE::log::info("Avatar link: shared memory ready ({} MB); waiting for Minecraft", kMappingBytes >> 20);
+	}
+
+	void Frame()
+	{
+		if (!gView) return;
+		auto* h = Head();
+		std::atomic_ref<std::uint64_t>(h->skyrimHeartbeatMs).store(::GetTickCount64(), std::memory_order_release);
+		const std::uint32_t mcPid = std::atomic_ref<std::uint32_t>(h->mcPid).load(std::memory_order_acquire);
+		if (mcPid != gLastMcPid) {
+			gLastMcPid = mcPid;
+			gMinecraftSeen = mcPid != 0;
+			SKSE::log::info("Avatar link: Minecraft connected (pid {})", mcPid);
+		}
+
+		// Read everything in the ring.
+		const std::uint64_t head = RingField(kRingHead).load(std::memory_order_acquire);
+		std::uint64_t       tail = RingField(kRingTail).load(std::memory_order_relaxed);
+		const std::uint8_t* data = gView + kOffRing + kRingData;
+		while (tail < head) {
+			const std::uint64_t pos = tail % kRingDataBytes;
+			std::uint32_t type, bytes;
+			std::memcpy(&type, data + pos, 4);
+			std::memcpy(&bytes, data + pos + 4, 4);
+			if (type == kPad) {
+				tail += kRingDataBytes - pos;  // the writer skipped to the start of the ring
+				continue;
+			}
+			if (pos + 8 + bytes > kRingDataBytes) {  // cannot happen with a correct writer
+				++gBadMessages;
+				tail = head;
+				break;
+			}
+			const std::uint8_t* payload = data + pos + 8;
+			switch (type) {
+			case kAvatar: OnAvatar(payload, bytes); break;
+			case kTexture: OnTexture(payload, bytes); break;
+			default: ++gOtherMessages; break;
+			}
+			tail += (8ull + bytes + 7) & ~7ull;
+		}
+		RingField(kRingTail).store(tail, std::memory_order_release);
+		Report();
+	}
+}
