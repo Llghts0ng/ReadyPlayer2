@@ -6,10 +6,10 @@
 // Controls follow the character (DECIDED by the owner, November 15, 2026; master design principle 20): while Steve is
 // shown, every key does what it does in Minecraft, read from Minecraft's own key settings. Every key Minecraft binds
 // is Minecraft's (Esc pause menu, E inventory, Q drop, T chat, 1-9, F1, F3, ...). Until Minecraft's movement and
-// combat arrive (5e-4, 5e-2), Skyrim still moves him: Skyrim's Forward, Back, Strafe, Jump, Sneak, Sprint and Toggle
-// POV controls are moved onto Minecraft's keys for those controls, the left mouse button attacks, and the right
-// button activates (doors, people, containers), as Minecraft's "use" does. Every other Skyrim control is switched off
-// meanwhile (its menus, favourites, shouts), and all are put back when Steve is not shown or a Skyrim menu is open.
+// combat arrive (5e-4, 5e-2), Skyrim still moves him: Minecraft's movement keys reach Skyrim labelled as Skyrim's
+// Forward, Back, Strafe, Jump, Sneak, Sprint and Toggle POV controls (PassToSkyrim), the left mouse button attacks,
+// and the right button activates (doors, people, containers), as Minecraft's "use" does. Every other Skyrim keyboard
+// control is off meanwhile (its menus, favourites, shouts); Skyrim's own control settings are never changed.
 // The console (~) and our test keys stay unless Minecraft binds them. While a Minecraft screen is open (inventory,
 // chat, pause menu), every key and the mouse are Minecraft's. A key belongs to whoever got it when it went down, so
 // its release always reaches the same game (nothing stays stuck held).
@@ -202,6 +202,50 @@ namespace SteveControls
 			}
 		};
 
+		// The Skyrim control a Minecraft movement key stands for (nullptr: none).
+		const RE::BSFixedString* SkyrimControlFor(std::uint32_t a_sdl)
+		{
+			auto* ue = RE::UserEvents::GetSingleton();
+			if (!ue || !a_sdl) return nullptr;
+			using AvatarLink::McBinding;
+			if (McBinding(AvatarLink::kBindForward) == a_sdl) return &ue->forward;
+			if (McBinding(AvatarLink::kBindBack) == a_sdl) return &ue->back;
+			if (McBinding(AvatarLink::kBindLeft) == a_sdl) return &ue->strafeLeft;
+			if (McBinding(AvatarLink::kBindRight) == a_sdl) return &ue->strafeRight;
+			if (McBinding(AvatarLink::kBindJump) == a_sdl) return &ue->jump;
+			if (McBinding(AvatarLink::kBindSneak) == a_sdl) return &ue->sneak;
+			if (McBinding(AvatarLink::kBindSprint) == a_sdl) return &ue->sprint;
+			if (McBinding(AvatarLink::kBindPerspective) == a_sdl) return &ue->togglePOV;
+			return nullptr;
+		}
+
+		// Whether Skyrim's own controls see this event while Steve is shown, and as which Skyrim control. Skyrim's
+		// controls see only Minecraft's movement keys, each labelled directly with the Skyrim control it stands for
+		// (owner's test: changing Skyrim's control map moved only Forward, so the map is left alone), the left mouse
+		// button (attack), mouse look and the console key. Sneak follows Minecraft's own setting: Skyrim's sneak
+		// toggles on each press, so with Minecraft's "Sneak: Hold" the release is passed on as a second press.
+		bool PassToSkyrim(RE::InputEvent* a_event)
+		{
+			if (OwnerOf(a_event) != Owner::kSkyrim) return false;
+			auto* button = a_event->AsButtonEvent();
+			if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard) return true;
+			const auto code = button->GetIDCode();
+			if (code == 0x29) return true;  // ~ console (developer tool)
+			const auto* control = SkyrimControlFor(kDikToSdl[code & 0xFF]);
+			if (!control) return false;  // Skyrim's own keyboard controls are off while Steve is shown
+			button->SetUserEvent(*control);
+			auto* ue = RE::UserEvents::GetSingleton();
+			const bool holdSneak = (AvatarLink::McOptions() & AvatarLink::kOptToggleSneak) == 0;
+			if (control == &ue->sneak && holdSneak && button->IsUp()) {
+				auto* player = RE::PlayerCharacter::GetSingleton();
+				if (player && player->IsSneaking()) {
+					button->GetRuntimeData().value = 1.0f;  // released: a second press stands Steve up again
+					button->GetRuntimeData().heldDownSecs = 0.0f;
+				}
+			}
+			return true;
+		}
+
 		// Passes Skyrim's own handler only the events that are Skyrim's (SkyCraft's re-linking of the event chain).
 		template <class Fn>
 		RE::BSEventNotifyControl OnlySkyrims(RE::InputEvent* const* a_event, Fn&& a_call)
@@ -210,7 +254,7 @@ namespace SteveControls
 			std::vector<RE::InputEvent*> all, keep;
 			for (auto* e = *a_event; e; e = e->next) {
 				all.push_back(e);
-				if (OwnerOf(e) == Owner::kSkyrim) keep.push_back(e);
+				if (PassToSkyrim(e)) keep.push_back(e);
 			}
 			if (keep.size() == all.size()) return a_call(a_event);
 			if (keep.empty()) return RE::BSEventNotifyControl::kContinue;
@@ -243,50 +287,6 @@ namespace SteveControls
 			}
 			static inline REL::Relocation<decltype(thunk)> func;
 		};
-
-		// Skyrim's keyboard controls while Steve is shown: all off except the console, with Skyrim's movement controls on
-		// Minecraft's keys for them. Put back exactly when Steve is not shown or a Skyrim menu opens (so Skyrim's own
-		// control settings screen never sees, or saves, these). SkyCraft moved only Activate the same way.
-		std::vector<std::uint16_t> gSavedKeys;
-		bool                       gRemapped = false;
-
-		void SetSteveControlMap(bool a_steve)
-		{
-			auto* controls = RE::ControlMap::GetSingleton();
-			auto* context = controls ? controls->controlMap[RE::UserEvents::INPUT_CONTEXT_ID::kGameplay] : nullptr;
-			if (!context || a_steve == gRemapped) return;
-			auto& mappings = context->deviceMappings[RE::INPUT_DEVICE::kKeyboard];
-			if (!a_steve) {
-				if (gSavedKeys.size() == mappings.size()) {
-					for (std::uint32_t i = 0; i < mappings.size(); ++i) mappings[i].inputKey = gSavedKeys[i];
-				}
-				gRemapped = false;
-				SKSE::log::info("Steve controls: Skyrim's own key settings are back");
-				return;
-			}
-			gSavedKeys.clear();
-			for (auto& mapping : mappings) gSavedKeys.push_back(mapping.inputKey);
-			auto dikFor = [](AvatarLink::McBind a_bind) -> std::uint16_t {
-				const auto dik = kSdlToDik[AvatarLink::McBinding(a_bind) & 0x1FF];
-				return dik ? dik : std::uint16_t(0xFF);
-			};
-			const std::pair<const char*, AvatarLink::McBind> kMoved[] = {
-				{ "Forward", AvatarLink::kBindForward }, { "Back", AvatarLink::kBindBack }, { "Strafe Left", AvatarLink::kBindLeft },
-				{ "Strafe Right", AvatarLink::kBindRight }, { "Jump", AvatarLink::kBindJump }, { "Sneak", AvatarLink::kBindSneak },
-				{ "Sprint", AvatarLink::kBindSprint }, { "Toggle POV", AvatarLink::kBindPerspective },
-			};
-			for (auto& mapping : mappings) {
-				if (mapping.eventID == "Console") continue;
-				mapping.inputKey = 0xFF;  // not bound
-				for (const auto& [event, bind] : kMoved) {
-					if (mapping.eventID == event) mapping.inputKey = dikFor(bind);
-				}
-			}
-			gRemapped = true;
-			SKSE::log::info("Steve controls: Skyrim's keys now follow Minecraft's (forward {:#x}, jump {:#x}, sneak {:#x}, sprint {:#x}, view {:#x})",
-				dikFor(AvatarLink::kBindForward), dikFor(AvatarLink::kBindJump), dikFor(AvatarLink::kBindSneak), dikFor(AvatarLink::kBindSprint),
-				dikFor(AvatarLink::kBindPerspective));
-		}
 
 		// Skyrim's health, magicka and stamina bars, charge meters and arrow count give way to Minecraft's HUD; the
 		// compass, activation prompt, enemy health and messages stay (SkyCraft's choice; PROPOSED).
@@ -371,7 +371,6 @@ namespace SteveControls
 		}
 		if (active != gActive) {
 			gActive = active;
-			SetSteveControlMap(active);
 			gKeyOwner.fill(Owner::kSkyrim);
 			gMouseOwner.fill(Owner::kSkyrim);
 			AvatarLink::PushInput(AvatarLink::InputType::kReleaseAll);  // Minecraft lets go of whatever it held

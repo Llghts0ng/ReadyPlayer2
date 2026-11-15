@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 8;
+		constexpr std::uint32_t kVersion = 9;
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -42,7 +42,8 @@ namespace AvatarLink
 			std::uint32_t bindActions[8];  // Minecraft's key (SDL scancode, 0: not a key) per McBind
 			std::uint32_t bindMap[16];     // bit per SDL scancode 0-511: Minecraft has this key bound
 			std::uint32_t skyrimMenuSeq;   // +1: open Skyrim's menu (the temporary pause-menu button)
-			std::uint32_t pad2[3];
+			std::uint32_t mcOptions;      // bit 0: Minecraft's sneak is "Toggle"; bit 1: its sprint is "Toggle"
+			std::uint32_t pad2[2];
 		};
 		static_assert(sizeof(Header) == 0xD0);
 
@@ -401,5 +402,13 @@ namespace AvatarLink
 	std::uint32_t SkyrimMenuSeq()
 	{
 		return gView ? std::atomic_ref<std::uint32_t>(Head()->skyrimMenuSeq).load(std::memory_order_acquire) : 0;
+	}
+}
+
+namespace AvatarLink
+{
+	std::uint32_t McOptions()
+	{
+		return gView ? std::atomic_ref<std::uint32_t>(Head()->mcOptions).load(std::memory_order_relaxed) : 0;
 	}
 }

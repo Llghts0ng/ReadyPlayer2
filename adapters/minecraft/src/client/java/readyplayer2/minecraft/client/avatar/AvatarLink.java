@@ -204,11 +204,12 @@ public final class AvatarLink {
 	}
 
 	/** Controls follow the character: Minecraft's keys for the movement controls and the map of every bound key. */
-	public static void setBindings(int[] actions, long[] boundMap) {
+	public static void setBindings(int[] actions, long[] boundMap, int options) {
 		MemorySegment s = shm;
 		if (s == null) return;
 		for (int i = 0; i < actions.length && i < 8; i++) s.set(JAVA_INT, H_BIND_ACTIONS + 4L * i, actions[i]);
 		for (int i = 0; i < boundMap.length && i < 8; i++) s.set(JAVA_LONG, H_BIND_MAP + 8L * i, boundMap[i]);
+		s.set(JAVA_INT, H_MC_OPTIONS, options);
 	}
 
 	/** Asks Skyrim to open its own menu (save, load, map, journal); the temporary button in Minecraft's pause menu. */

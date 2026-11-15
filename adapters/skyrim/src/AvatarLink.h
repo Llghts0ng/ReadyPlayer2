@@ -65,6 +65,8 @@ namespace AvatarLink
 	std::uint32_t McBinding(McBind a_action);  // 0 when not on the keyboard
 	bool          McBinds(std::uint32_t a_sdl);  // Minecraft uses this key for something
 	std::uint32_t SkyrimMenuSeq();               // changes when Minecraft's "Skyrim menu" button is pressed
+	enum McOption : std::uint32_t { kOptToggleSneak = 1, kOptToggleSprint = 2 };
+	std::uint32_t McOptions();  // McOption bits: Minecraft's sneak and sprint settings
 	// A newer picture than last time: points at it (valid until the next call). False: keep the last one.
 	bool AcquireOverlay(const OverlaySlotHeader*& a_header, const std::uint8_t*& a_pixels);
 

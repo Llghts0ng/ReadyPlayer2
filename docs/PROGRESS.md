@@ -147,6 +147,11 @@ block margin), keeping Skyrim's look direction.
   person, as in Minecraft). Temporary "Skyrim menu (testing)" button top left of Minecraft's pause menu opens
   Skyrim's journal (save, load, quit in its System tab). Known gaps: Shift toggles sneak (Skyrim's rule) instead of
   holding; Minecraft's front view (third F5 press) is not supported; both until 5e-4. Screenshots: Win + Shift + S.
+- Owner test 4: right click on doors works; A, S, D and Space did not (W did). The log showed the control map edited
+  as intended, so editing Skyrim's control map is unreliable (SkyCraft never relied on it). Fix (built, untested;
+  link version 9): the control map is left alone; each Minecraft movement key reaches Skyrim's controls labelled with
+  the Skyrim control it stands for (ButtonEvent user event). Owner: sneak must follow Minecraft's own setting; with
+  Minecraft's "Sneak: Hold" the release is passed to Skyrim as a second press, with "Toggle" each press toggles.
 
 **Next**
 - Owner test of 5e-1 (both games through the RP2 shortcuts, Y in Skyrim): Minecraft's hotbar, hearts and hunger on

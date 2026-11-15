@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 8;
+	public static final int VERSION = 9;
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -27,7 +27,8 @@ public final class AvatarProto {
 		H_SKYRIM_FRONT = 76, H_VIEWPORT_W = 80, H_VIEWPORT_H = 84, H_MC_FLAGS = 88, H_MC_GUI_SCALE = 92;
 	// Controls follow the character (owner, November 15): Minecraft's key for each movement control (u32 SDL scancode, 0 when
 	// not on the keyboard), a 512-bit map of every keyboard key Minecraft has bound, and skyrimMenuSeq (+1: open Skyrim's menu).
-	public static final long H_BIND_ACTIONS = 0x60, H_BIND_MAP = 0x80, H_SKYRIM_MENU_SEQ = 0xC0;
+	public static final long H_BIND_ACTIONS = 0x60, H_BIND_MAP = 0x80, H_SKYRIM_MENU_SEQ = 0xC0, H_MC_OPTIONS = 0xC4;
+	public static final int OPT_TOGGLE_SNEAK = 1, OPT_TOGGLE_SPRINT = 2;  // Minecraft's "Sneak: Toggle" and "Sprint: Toggle" settings
 	public static final int BIND_FORWARD = 0, BIND_BACK = 1, BIND_LEFT = 2, BIND_RIGHT = 3, BIND_JUMP = 4, BIND_SNEAK = 5, BIND_SPRINT = 6, BIND_PERSPECTIVE = 7;
 	public static final int MC_SCREEN_OPEN = 1, MC_CROSSHAIR = 2, MC_OVERLAY_ON = 4;
 

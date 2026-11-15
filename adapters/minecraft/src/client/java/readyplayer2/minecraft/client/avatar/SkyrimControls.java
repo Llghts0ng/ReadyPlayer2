@@ -68,7 +68,8 @@ public final class SkyrimControls {
 			int code = keyboardCode(mapping);
 			if (code > 0 && code < 512) bound[code >>> 6] |= 1L << (code & 63);
 		}
-		AvatarLink.setBindings(codes, bound);
+		int options = (o.toggleCrouch().get() ? AvatarProto.OPT_TOGGLE_SNEAK : 0) | (o.toggleSprint().get() ? AvatarProto.OPT_TOGGLE_SPRINT : 0);
+		AvatarLink.setBindings(codes, bound, options);
 	}
 
 	private static int keyboardCode(KeyMapping mapping) {
