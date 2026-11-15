@@ -44,7 +44,7 @@ First supported games: **Skyrim Special Edition** and **Minecraft Java Edition**
 14. **Sample first.** Anything that exists in a game we support (sounds, textures, models, effect settings, stats) is sampled from the player's own install (4.10), never hand-recreated. Where an engine cannot use sampled data directly, we build one generic player or converter that works for all data of that kind, never a recreation of one effect. Placeholders are allowed only temporarily.
 15. **Quality bar: Ready Player One-level polish.** Avatars appear as themselves at their home game's full fidelity: the actual Dragonborn in Minecraft, not a Minecraft-style one. No visible seams between games, consistent lighting, and transitions that feel like travel rather than loading. Each prototype first proves something works; polish passes then hold it to this bar. Placeholders are temporary scaffolding, never the standard.
 16. **Owning the games is a requirement; no fallbacks.** Every player in a session must own every game used in that session (owner's choice, November 13, 2026: own the session's games, not every game Ready Player-2 supports). So every player can sample every avatar, sound, and effect they will meet, and the design has no fallback sounds, fallback or generated avatar models, or placeholder abilities for players without a game. The hub checks each player's library before they join a session and tells them which games they are missing. This is separate from translation, which stays the base layer for every interaction between avatars and worlds (4.11). Accepted cost: a smaller audience, and friends can only play together when their libraries cover the session's games.
-17. **The home game always runs in background mode (DECIDED, pending prototype 5).** Every player runs their avatar's home game in background mode behind the world they are in, so the avatar's own systems (inventory, perks, stats, skills, menus) are never translated. There is no path for PCs that cannot run it; the hardware requirement is set from prototype 5's measurements. Translation remains for every interaction between avatars and worlds. **Fallback decision if prototype 5 finds a dealbreaker:** translate the avatar's own state instead.
+17. **The home game always runs in background mode (DECIDED; feasibility confirmed by Phase 1b, November 14, 2026).** Every player runs their avatar's home game in background mode behind the world they are in, so the avatar's own systems (inventory, perks, stats, skills, menus) are never translated. There is no path for PCs that cannot run it; the hardware requirement is set from prototype 5's measurements. Translation remains for every interaction between avatars and worlds. **Fallback decision if prototype 5 finds a dealbreaker:** translate the avatar's own state instead.
 18. **Two-game cap.** Each player runs at most two games: the world they are in, plus their own avatar's home game in background mode. Other players' avatars are rendered from models and animations sampled from the viewer's own install, never by running more games. Players must own every game used in their session (principle 16), so this is always possible.
 19. **Only easily moddable games, with full support.** Ready Player-2 supports only games that are easy to mod and allow this kind of modding. Every supported game must fully support both being visited and being an avatar's home (background mode); there is no partial support. The checklist is in 11.4.
 
@@ -93,7 +93,7 @@ Adapter to local hub: local socket (WebSocket or gRPC). Hub to Nexus: QUIC or We
 
 ### 4.7 Hosting and performance (PROPOSED)
 
-1. ~~One game client at a time (v1).~~ *Replaced (pending prototype 5, principle 17): every player runs the world they are in plus their avatar's home game in background mode (4.11). If prototype 5 fails, this rule returns.*
+1. ~~One game client at a time (v1).~~ *Replaced (principle 17, confirmed by Phase 1b on November 14, 2026): every player runs the world they are in plus their avatar's home game in background mode (4.11). If prototype 5 fails, this rule returns.*
 2. **Servers run only when occupied.** The portal's loading screen covers startup.
 3. **Spread the hosting.** Each world server runs on whichever machine in the session suits it best. The hub advertises each machine's RAM and CPU.
 4. **Lightest server per game.** Servers draw no graphics. Cap players and simulation distance per instance.
@@ -415,8 +415,18 @@ The design now rests on running the home game in the background (principle 17), 
    | Minimized | 8.2% | 1.4% | 1.8 GB | 1.6 GB |
 
    Minimizing alone stops most of Skyrim's drawing (GPU down about 90%). CPU (about 8%) and audio are unchanged, so the step 3 plugin targets CPU (a frame cap and skipping world updates) and blocking sound. A capped low frame rate was not tested: Skyrim has no built-in cap, so that also moves to step 3.
-3. **Skyrim behind Minecraft, with an SKSE plugin.** Skip its 3D rendering and block its sound requests. This needs the Skyrim modding setup, so Phase 2's steps 1 and 2 (version check, toolchain) move here. *Step 3a passed November 14, 2026: toolchain built (Visual Studio 2022 Build Tools, vcpkg, CommonLibSSE-NG 16.5.0), the Skyrim 1.6.1170 test copy runs, and `ReadyPlayer2.dll` loads through SKSE 2.2.6 and detects when Skyrim goes to the background (owner confirmed; the save loads and plays). Next: 3b, sound blocking and a frame cap.*
+3. **Skyrim behind Minecraft, with an SKSE plugin.** Skip its 3D rendering and block its sound requests. This needs the Skyrim modding setup, so Phase 2's steps 1 and 2 (version check, toolchain) move here. *Step 3a passed November 14, 2026: toolchain built (Visual Studio 2022 Build Tools, vcpkg, CommonLibSSE-NG 16.5.0), the Skyrim 1.6.1170 test copy runs, and `ReadyPlayer2.dll` loads through SKSE 2.2.6 and detects when Skyrim goes to the background (owner confirmed; the save loads and plays). Next: 3b, sound blocking and a frame cap.* *Step 3b passed November 14, 2026 (plugin 0.3): while Skyrim is not the front window, its XAudio2 engine is stopped (nothing decoded or mixed; every sound resumes where it was) and the frame rate is capped at 10 fps in `IDXGISwapChain::Present` (Microsoft Detours). Version 0.2 refused new sounds and stopped playing ones instead, which left music and looping sounds missing after returning; the owner caught it, and pausing the engine replaced it.*
+
+   | Skyrim behind Minecraft (owner's PC) | CPU (of 16 threads) | GPU | RAM |
+   | --- | --- | --- | --- |
+   | No plugin, hidden behind the window | 8.2% | 13.5% | 1.8 GB |
+   | No plugin, minimized | 8.2% | 1.4% | 1.8 GB |
+   | Background mode (plugin 0.3) | 1.5% | 2.3% | 1.9 GB |
+
+   Low frame rate: the owner switched in and out many times and walked around afterwards with nothing odd. Only an interior with Lightsong standing still was tested; combat, physics objects, and scripted scenes in the background are UNVERIFIED.
 4. **Record the results and decide:** confirm principle 17 or take the fallback decision (translate the avatar's own state), and set the hardware requirement.
+
+   **Phase 1b result (November 14, 2026): passed.** Both directions work on the owner's PC: Minecraft behind Skyrim costs about 0.4% CPU, 0.2% GPU, and 2.3 GB RAM in background mode; Skyrim behind Minecraft about 1.5% CPU, 2.3% GPU, and 1.9 GB RAM. Principle 17 stands; the fallback decision is not needed. The background game's main cost is memory, not CPU or GPU. **Hardware requirement (PROPOSED):** what the visited game needs, plus about 3 GB of RAM for the background home game and a few percent of CPU. Measured on one high-end PC only; a typical PC is still to be measured (risk).
 
 **Phase 2: Steve in Skyrim (prototype 2)**
 
@@ -463,7 +473,7 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | O12 | Central directory as the long-term plan (section 5, phase 3) | PROPOSED |
 | O13 | Project name trademark check | OPEN |
 | O14 | One-time review of Mojang's and Bethesda's terms as they apply to a free mod, including sampling (section 10, 4.10) | OPEN |
-| O15 | Home game always in background mode for every player (principle 17, 4.11) | DECIDED, pending Phase 1b; fallback: translate the avatar's own state |
+| O15 | Home game always in background mode for every player (principle 17, 4.11) | DECIDED; Phase 1b passed on the owner's PC; typical-PC measurement still open |
 | O16 | Damage translation and defense cap, default 50% (4.12) | PROPOSED |
 | O17 | Visitor death in Skyrim: respawn at the arrival portal, lose carried Skyrim items (4.12) | PROPOSED |
 | O18 | Install Universal Moder as a Claude Code plugin (11.2) | DECIDED: not installed. Its files (playbooks, field notes, example code) are read from GitHub when a step needs them |
@@ -548,6 +558,7 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
 | 2026-11-14 | Phase 1b, step 1 passed: Minecraft in background mode costs about 0.4% CPU, 0.2% GPU, and 2.3 GB RAM behind Skyrim on the owner's PC | Section 12. Known issue: 30-second loading screen when entering |
+| 2026-11-14 | Phase 1b passed: Skyrim background mode (plugin 0.3: audio engine paused, 10 fps cap) costs about 1.5% CPU, 2.3% GPU, 1.9 GB RAM behind Minecraft | Section 12. Principle 17 stands. Hardware requirement PROPOSED: visited game plus about 3 GB RAM |
 | 2026-11-14 | Phase 1b, step 3a passed: our SKSE plugin loads in the Skyrim 1.6.1170 test copy and tracks front/background | Section 12 |
 | 2026-11-14 | Version pins: Minecraft 26.3; Skyrim 1.6.1170, in a separate downgraded test copy | 7.4, 8.1. Owner delegated ("do what is best for the project's success"). 1.6.1170 is the only version both multiplayer layers support; 1.7.104 would rule out SkyMP |
 | 2026-11-14 | Skyrim plugins are copied straight into `Data\SKSE\Plugins` with every added file listed, not installed through Mod Organizer 2 | Owner left it to Claude ("whatever is better for getting it to work"); MO2's support for Skyrim 1.7 is unconfirmed |

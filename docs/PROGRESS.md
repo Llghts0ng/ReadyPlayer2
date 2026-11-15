@@ -9,10 +9,12 @@ of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go
 **Phase 1b: home-game feasibility (prototype 5's core tests, moved up).** Plan: master design section 12.
 Phase 1 (prototype 1) is finished and tagged `prototype-1`.
 
-**Next step: Phase 1b, step 3b.** Skyrim background mode in the plugin: while Skyrim is in the
-background, block its sound requests at the source and cap its frame rate (lifted while anything
-of it is on screen, master design 4.11); then measure "Minecraft + Skyrim background" and check that
-a low frame rate is safe. Start the test copy with `C:\Games\Skyrim RP2\skse64_loader.exe`.
+**Phase 1b is finished** (both directions work; master design section 12).
+
+**Next step: Phase 2 (prototype 2), Steve in Skyrim.** Steve places and removes a block in the
+Skyrim 1.6.1170 test copy, using Minecraft's real textures and sounds sampled from the owner's
+install; then test how NPCs behave around blocks and what happens to save files. Before
+prototype 3: check Skyrim Together Reborn and SkyMP support for 1.6.1170.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -40,8 +42,9 @@ Phase 1b (home-game feasibility, master design section 12):
   Known issue: 30-second loading screen when entering background mode.
 - [x] 2. Skyrim behind Minecraft without a plugin: passed (minimized: 8.2% CPU, 1.4% GPU, 1.8 GB RAM;
   `bAlwaysActive=1` must be in Skyrim.ini).
-- [~] 3. Skyrim modding setup and an SKSE plugin that skips rendering and sound. 3a passed: toolchain,
-  1.6.1170 test copy, plugin loads and detects background/front (owner confirmed). Next: 3b.
+- [x] 3. Skyrim plugin background mode: passed (plugin 0.3: audio engine paused, 10 fps cap;
+  1.5% CPU, 2.3% GPU, 1.9 GB RAM behind Minecraft).
+- [x] 4. Results recorded: principle 17 stands; hardware requirement PROPOSED.
   Partly answered: Address Library v13 supports it; CommonLibSSE-GG fork supports 1.7.99.
 
 Waiting on the owner:
@@ -87,6 +90,11 @@ Waiting on the owner:
 
 - Owner tested the 1.6.1170 copy: Lightsong's save loads, the game plays normally, and keeps running
   when tabbed out; the plugin logged every switch between front and background. Step 3a passed.
+
+- Phase 1b, step 3b: plugin 0.2 refused sounds and lost music (owner caught it); plugin 0.3 pauses
+  Skyrim's XAudio2 engine instead, and the owner confirmed sounds and music pause and resume
+  cleanly. Measured Skyrim in background mode behind Minecraft: 1.5% CPU, 2.3% GPU, 1.9 GB RAM.
+  Phase 1b finished.
 
 **Broken or unconfirmed**
 - Entering background mode shows "Loading terrain" for 30 seconds (Minecraft waits to draw the new
