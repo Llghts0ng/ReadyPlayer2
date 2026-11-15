@@ -152,6 +152,11 @@ block margin), keeping Skyrim's look direction.
   link version 9): the control map is left alone; each Minecraft movement key reaches Skyrim's controls labelled with
   the Skyrim control it stands for (ButtonEvent user event). Owner: sneak must follow Minecraft's own setting; with
   Minecraft's "Sneak: Hold" the release is passed to Skyrim as a second press, with "Toggle" each press toggles.
+- Owner test 5: **movement, sneak and the HUD confirmed** ("looks amazing"). Two findings: (1) jumping while sprinting
+  is impossible: that is Skyrim's own rule (vanilla Skyrim blocks jumps while sprinting); it goes away with 5e-4,
+  when Minecraft's movement moves Steve, so no workaround now. (2) Holding right click should grab and carry objects
+  like holding E in Skyrim. Fix (built, untested): right click now reaches Skyrim labelled as its own Activate control
+  (press, hold to grab, release), replacing the one-shot activation.
 
 **Next**
 - Owner test of 5e-1 (both games through the RP2 shortcuts, Y in Skyrim): Minecraft's hotbar, hearts and hunger on

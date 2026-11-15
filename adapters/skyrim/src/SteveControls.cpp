@@ -8,7 +8,7 @@
 // is Minecraft's (Esc pause menu, E inventory, Q drop, T chat, 1-9, F1, F3, ...). Until Minecraft's movement and
 // combat arrive (5e-4, 5e-2), Skyrim still moves him: Minecraft's movement keys reach Skyrim labelled as Skyrim's
 // Forward, Back, Strafe, Jump, Sneak, Sprint and Toggle POV controls (PassToSkyrim), the left mouse button attacks,
-// and the right button activates (doors, people, containers), as Minecraft's "use" does. Every other Skyrim keyboard
+// and the right button reaches Skyrim as its Activate control (doors, people, containers, grabbing objects), as Minecraft's "use" does. Every other Skyrim keyboard
 // control is off meanwhile (its menus, favourites, shouts); Skyrim's own control settings are never changed.
 // The console (~) and our test keys stay unless Minecraft binds them. While a Minecraft screen is open (inventory,
 // chat, pause menu), every key and the mouse are Minecraft's. A key belongs to whoever got it when it went down, so
@@ -71,8 +71,7 @@ namespace SteveControls
 			return false;
 		}
 
-		// kPlugin: handled here, by neither game's own controls (right click activates Skyrim's target).
-		enum class Owner : std::uint8_t { kSkyrim, kMinecraft, kPlugin };
+		enum class Owner : std::uint8_t { kSkyrim, kMinecraft };
 		std::array<Owner, 256> gKeyOwner{};
 		std::array<Owner, 16>  gMouseOwner{};
 
@@ -128,25 +127,12 @@ namespace SteveControls
 				if (button->IsDown()) {
 					if (gScreenOpen) slot = Owner::kMinecraft;
 					else if (code == 0) slot = Owner::kSkyrim;  // left: attack (Minecraft's combat is step 5e-2)
-					else if (code == 1) slot = Owner::kPlugin;  // right: Minecraft's "use" activates Skyrim's target
+					else if (code == 1) slot = Owner::kSkyrim;  // right: Minecraft's "use", as Skyrim's Activate (PassToSkyrim)
 					else slot = Owner::kMinecraft;              // middle (pick block) and the side buttons
 				}
 				return slot;
 			}
 			return Owner::kSkyrim;
-		}
-
-		// Right click on something Skyrim can activate (door, person, container, item, furniture) activates it, as
-		// Minecraft's "use" opens doors and talks to villagers (SkyCraft's ActivateSkyrimTarget).
-		void ActivateSkyrimTarget()
-		{
-			auto* pick = RE::CrosshairPickData::GetSingleton();
-			auto* player = RE::PlayerCharacter::GetSingleton();
-			if (!pick || !player) return;
-			auto target = pick->GetActiveTarget().get();
-			if (!target || target.get() == player) return;
-			target->ActivateRef(player, 0, nullptr, 0, false);
-			SKSE::log::info("Steve controls: right click activated {:08X} ({})", target->GetFormID(), target->GetDisplayFullName());
 		}
 
 		// Sends Minecraft its share of an input batch.
@@ -158,12 +144,7 @@ namespace SteveControls
 				if (!a_event || !gActive) return RE::BSEventNotifyControl::kContinue;
 				using AvatarLink::InputType;
 				for (auto* e = *a_event; e; e = e->next) {
-					const Owner owner = OwnerOf(e);
-					if (owner == Owner::kPlugin) {
-						if (auto* button = e->AsButtonEvent(); button && button->IsDown()) ActivateSkyrimTarget();
-						continue;
-					}
-					if (owner != Owner::kMinecraft) continue;
+					if (OwnerOf(e) != Owner::kMinecraft) continue;
 					switch (e->GetEventType()) {
 					case RE::INPUT_EVENT_TYPE::kMouseMove:
 						{
@@ -228,6 +209,13 @@ namespace SteveControls
 		{
 			if (OwnerOf(a_event) != Owner::kSkyrim) return false;
 			auto* button = a_event->AsButtonEvent();
+			// Right click reaches Skyrim as its own Activate control, so Skyrim's activation works in full: a press opens
+			// doors, talks, picks up; holding grabs and carries objects; letting go drops them (owner's test 5: the
+			// earlier one-shot activation could not grab). Skyrim no longer blocks with the right button meanwhile.
+			if (button && button->GetDevice() == RE::INPUT_DEVICE::kMouse && button->GetIDCode() == 1) {
+				if (auto* ue = RE::UserEvents::GetSingleton()) button->SetUserEvent(ue->activate);
+				return true;
+			}
 			if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard) return true;
 			const auto code = button->GetIDCode();
 			if (code == 0x29) return true;  // ~ console (developer tool)
