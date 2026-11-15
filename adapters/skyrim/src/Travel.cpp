@@ -10,6 +10,8 @@
 // TEMPORARY SCAFFOLDING: the H key stands in for the portal (step 4). It sends the character away, or
 // brings them back when away.
 
+#include <future>
+
 #include "Travel.h"
 
 namespace Travel
@@ -29,6 +31,9 @@ namespace Travel
 		bool       gAway = false;
 
 		constexpr RE::FormID kHoldingCellLocalId = 0x900;  // importer: HoldingCell.CellId
+		const RE::NiPoint3   kArrivalSpot{ 0.0f, 0.0f, 10.0f };  // importer: the arrival marker's position
+
+		RE::TESObjectCELL* HoldingCell();
 
 		RE::TESObjectREFR* ArrivalMarker()
 		{
@@ -53,7 +58,31 @@ namespace Travel
 			auto* cell = HoldingCell();
 			SKSE::log::info("Travel: arrival marker not in memory (form {:08X}); centering on the holding cell instead ({})",
 				RE::TESDataHandler::GetSingleton()->LookupFormID(kArrivalMarkerLocalId, kPlugin), cell ? "cell found" : "CELL NOT FOUND");
-			return cell && player->CenterOnCell(cell);
+			if (!cell || !player->CenterOnCell(cell)) return false;
+			// "Center on cell" put the character on top of a wall (owner's test), so once the cell has loaded,
+			// put them on the arrival spot ourselves (the importer's marker position: floor center).
+			std::thread([] {
+				for (int tries = 0; tries < 100; ++tries) {
+					std::this_thread::sleep_for(std::chrono::milliseconds(100));
+					std::promise<bool> done;
+					auto result = done.get_future();
+					SKSE::GetTaskInterface()->AddTask([&done] {
+						auto* p = RE::PlayerCharacter::GetSingleton();
+						const bool ready = p && p->GetParentCell() == HoldingCell() && p->Is3DLoaded();
+						if (ready) {
+							p->SetPosition(kArrivalSpot, true);  // true: move the physics capsule too
+							p->SetAngle({ 0.0f, 0.0f, 0.0f });
+						}
+						done.set_value(ready);
+					});
+					if (result.get()) {
+						SKSE::log::info("Travel: placed on the holding cell's arrival spot");
+						return;
+					}
+				}
+				SKSE::log::error("Travel: the holding cell did not finish loading in 10 seconds");
+			}).detach();
+			return true;
 		}
 
 		RE::TESObjectREFR* ReturnMarker() { return gReturnMarker ? RE::TESForm::LookupByID<RE::TESObjectREFR>(gReturnMarker) : nullptr; }
