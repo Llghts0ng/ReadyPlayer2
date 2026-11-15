@@ -22,12 +22,13 @@ the numbered Desktop shortcuts (RP2 1 - Hub, RP2 2 - Minecraft test, RP2 3 - Sky
 commands: `/bridge`, `/bridge say <text>`, `/bridge travel away|back`. Left from step 2: followers and
 horses untested; the character's own timers while away (PROPOSED).
 
-**Now: step 4, the portal loop** (master design section 12), split into 4a (trips and window swapping),
-4b (walk-in portals), 4c (an item through the ledger). **4a passed (owner tested).** Test triggers until 4b:
-O in Skyrim (trip to Minecraft), `/bridge portal skyrim` in Minecraft, `portal <from> <to>` in the hub window.
+**Step 4, the portal loop:** 4a (trips and window swapping) passed. 4b (walk-in portals) and 4c (an item
+through the ledger) are postponed by the owner ("the concept is working"). Test triggers for trips: O in Skyrim
+(trip to Minecraft), `/bridge portal skyrim` in Minecraft, `portal <from> <to>` in the hub window.
 The RP2 3 - Skyrim test shortcut installs the newest built plugin before starting Skyrim.
 
-**Next: 4b, portals you walk into** (one in each world, sending `portal`).
+**Now: step 5, avatar rendering** (master design section 12 and 4.4). Plan PROPOSED, waiting on the owner's
+choice of which avatar goes first (newest session entry).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -64,16 +65,42 @@ Steps after Phase 1b (master design section 12):
 - [x] 1. Steve-block feasibility test (NPC reactions not yet tested).
 - [x] 2. Safe home (followers and horses not yet tested).
 - [x] 3. The bridge: owner confirmed every test.
-- [ ] 4. The portal loop.
+- [~] 4. The portal loop.
   - [x] 4a. Trips and window swapping: owner confirmed, including the pointer fix.
-  - [ ] 4b. Portals you walk into (both worlds).
-  - [ ] 4c. Stone from Minecraft arrives in Skyrim through the ledger.
+  - [~] 4b. Portals you walk into (both worlds): postponed by the owner.
+  - [~] 4c. Stone from Minecraft arrives in Skyrim through the ledger: postponed by the owner.
+    Fold in: Minecraft's background return spot is kept only in memory.
+- [ ] 5. Avatar rendering: plan PROPOSED, owner to choose the first avatar.
 
 Waiting on the owner:
 - [ ] Confirm master design 8.1 setup choices (PROPOSED).
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
 ## Sessions
+
+### 2026-11-14 (late night, continued): step 5 plan
+
+**Done**
+- Owner postponed 4b and 4c; step 5 (avatar rendering) is next (master design section 12, decision log).
+- Claude proposed a step 5 plan (below, PROPOSED). Route (b), sampling, first: it is required anyway for other
+  players' avatars (principle 18). Compositing (route a, O21) is measured later as an option for your own avatar.
+
+**Step 5 plan (PROPOSED)**
+- 5a. Research (Claude only): which tools convert Skyrim character models and animations (PyNifly and Havok
+  animation files), how Minecraft can draw a sampled animated model, and how Skyrim can show a different body on
+  the player. Result: `docs/research/avatar-rendering.md`.
+- 5b. Steve in Skyrim, first look: the Minecraft mod reads the player's model shapes and skin from the running game
+  into the local cache; the importer builds a Skyrim model from them; the plugin shows it as the player's body in
+  third person, its parts attached to Skyrim's skeleton (so it moves with Skyrim's walk for now).
+- 5c. Steve moves like Steve (Minecraft-style arm and leg swing).
+- 5d. Dragonborn in Minecraft: the player's Skyrim character (body, armor, head) converted and drawn in Minecraft,
+  standing still first; 5e adds animations.
+- Claude recommends Steve first: a simple model (boxes and one skin image) read exactly from the running game, so the
+  whole sample, convert, and show pipeline is proven cheaply. The Dragonborn is much harder (skinned meshes,
+  generated faces, Havok animations).
+
+**Next**
+- Owner chooses which avatar goes first; then 5a.
 
 ### 2026-11-14 (late night): portal loop, step 4a (trips)
 
