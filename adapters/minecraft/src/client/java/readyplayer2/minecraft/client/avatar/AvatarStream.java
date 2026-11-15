@@ -1,6 +1,12 @@
 package readyplayer2.minecraft.client.avatar;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.util.Mth;
 import readyplayer2.minecraft.ReadyPlayer2;
 
@@ -27,6 +33,8 @@ public final class AvatarStream {
 	private static boolean drivenBySkyrim;
 	private static float walkPos, walkPosOld, walkSpeed;
 	private static float bodyYaw, bodyYawOld;
+	private static boolean wasAttacking;
+	private static int atlasSentTo;  // the Skyrim process that has our atlas
 	private static double tickCarry;
 	private static long lastNanos;
 
@@ -107,8 +115,24 @@ public final class AvatarStream {
 		if (!drivenBySkyrim) bodyYaw = bodyYawOld = AvatarLink.lookYaw();  // start facing the camera when Skyrim takes over
 		advance();
 		AvatarLink.setBodyYaw(bodyYaw(), drivenBySkyrim);
+		// An attack starting in Skyrim swings his arm exactly as Minecraft's attack key does (its own swing, with the
+		// held item's attack animation), so the swing's length and look follow Minecraft's rules.
+		boolean attacking = drivenBySkyrim && AvatarLink.skyrimAttacking();
+		if (attacking && !wasAttacking) {
+			ItemStack held = minecraft.player.getMainHandItem();
+			minecraft.player.swing(InteractionHand.MAIN_HAND, held.getOrDefault(DataComponents.ATTACK_ANIMATION, SwingAnimation.DEFAULT), false);
+		}
+		wasAttacking = attacking;
 		if (atlas == null || atlas.stale(minecraft)) {
-			atlas = SkyAtlas.build(minecraft);  // held items and blocks; sending it to Skyrim comes later
+			atlas = SkyAtlas.build(minecraft);
+			atlasSentTo = 0;
+		}
+		// The block and item atlas (held items) goes once to each Skyrim; it is large, so it waits for ring space.
+		if (atlasSentTo != AvatarLink.skyrimPid()) {
+			ByteBuffer header = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(atlas.width).putInt(atlas.height).flip();
+			boolean ok = AvatarLink.writeRender(AvatarProto.REN_ATLAS, header, atlas.pixels.duplicate().clear());
+			ReadyPlayer2.LOGGER.info("Avatar link: sent the {}x{} block and item atlas to Skyrim ({})", atlas.width, atlas.height, ok ? "ok" : "FAILED");
+			atlasSentTo = AvatarLink.skyrimPid();  // once either way: a failure is logged, not retried every frame
 		}
 		AvatarExporter.frame(minecraft, atlas, minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false));
 		frames++;

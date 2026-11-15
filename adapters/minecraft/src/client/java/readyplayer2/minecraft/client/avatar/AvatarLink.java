@@ -90,6 +90,17 @@ public final class AvatarLink {
 		s.set(JAVA_INT, H_MC_BODY_VALID, valid ? 1 : 0);
 	}
 
+	/** True while Steve attacks in Skyrim. */
+	public static boolean skyrimAttacking() {
+		MemorySegment s = shm;
+		return s != null && (s.get(JAVA_INT, H_MOTION_FLAGS) & 2) != 0;
+	}
+
+	/** The Skyrim process on the other end (changes when Skyrim restarts; 0 before the first link). */
+	public static int skyrimPid() {
+		return skyrimPid;
+	}
+
 	/** True while Steve sneaks in Skyrim. */
 	public static boolean skyrimSneaking() {
 		MemorySegment s = shm;

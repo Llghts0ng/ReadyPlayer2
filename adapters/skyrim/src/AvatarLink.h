@@ -25,6 +25,7 @@ namespace AvatarLink
 	struct Texture
 	{
 		std::uint32_t             width = 0, height = 0;
+		std::uint32_t             version = 0;  // changes whenever new pixels arrive for this id
 		std::vector<std::uint8_t> rgba;
 	};
 
@@ -33,7 +34,8 @@ namespace AvatarLink
 	void SetWanted(bool a_want);  // tells Minecraft whether to capture Steve (only while Skyrim shows him)
 	// How Skyrim moves him and where its camera looks (headings in degrees clockwise from +Y; pitch positive down):
 	// Minecraft animates his walk, crouch, head and body turn from it by its own rules (5c).
-	void SetMotion(float a_speed, bool a_sneaking, float a_lookYaw, float a_lookPitch, float a_moveYaw);
+	enum MotionFlags : std::uint32_t { kSneaking = 1, kAttacking = 2 };
+	void SetMotion(float a_speed, std::uint32_t a_flags, float a_lookYaw, float a_lookPitch, float a_moveYaw);
 	// His body heading as Minecraft's rules turn it; false while Minecraft is not animating him from Skyrim.
 	bool MinecraftBodyYaw(float& a_out);
 

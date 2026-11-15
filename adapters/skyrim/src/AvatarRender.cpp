@@ -115,7 +115,12 @@ float4 PSMain(VSOut i) : SV_Target0
 		ID3D11DepthStencilState* gDepthReversed = nullptr;
 		ID3D11BlendState*        gOpaque = nullptr;
 		ID3D11BlendState*        gBlended = nullptr;
-		std::unordered_map<std::uint32_t, ID3D11ShaderResourceView*> gTextures;
+		struct GpuTexture
+		{
+			ID3D11ShaderResourceView* srv = nullptr;
+			std::uint32_t             version = 0;
+		};
+		std::unordered_map<std::uint32_t, GpuTexture> gTextures;  // 0: the block and item atlas
 		std::vector<RE::BSGeometry*>                                 gHidden;  // the player's meshes we hid
 
 		// --- Skyrim's state, saved and put back exactly (adapted from SkyCraft's StateBackup) -----
@@ -276,9 +281,12 @@ float4 PSMain(VSOut i) : SV_Target0
 
 		ID3D11ShaderResourceView* TextureFor(std::uint32_t a_id, const std::unordered_map<std::uint32_t, AvatarLink::Texture>& a_textures)
 		{
-			if (auto it = gTextures.find(a_id); it != gTextures.end()) return it->second;
 			auto src = a_textures.find(a_id);
 			if (src == a_textures.end() || src->second.width == 0) return nullptr;
+			auto& gpu = gTextures[a_id];
+			if (gpu.version == src->second.version) return gpu.srv;  // up to date (null stays null: not retried)
+			Release(gpu.srv);
+			gpu.version = src->second.version;
 			D3D11_TEXTURE2D_DESC td{};
 			td.Width = src->second.width;
 			td.Height = src->second.height;
@@ -292,7 +300,7 @@ float4 PSMain(VSOut i) : SV_Target0
 			ID3D11ShaderResourceView* srv = nullptr;
 			if (SUCCEEDED(gDevice->CreateTexture2D(&td, &init, &tex))) gDevice->CreateShaderResourceView(tex, nullptr, &srv);
 			Release(tex);
-			gTextures[a_id] = srv;  // null stays null: not retried every frame
+			gpu.srv = srv;
 			return srv;
 		}
 
@@ -393,7 +401,9 @@ float4 PSMain(VSOut i) : SV_Target0
 				// The camera looks along its local X axis (as in SkyCraft's depth check above).
 				const float lookYaw = std::atan2(fwd.x, fwd.y) * 57.29578f;
 				const float lookPitch = -std::asin(std::clamp(fwd.z, -1.0f, 1.0f)) * 57.29578f;
-				AvatarLink::SetMotion(speed, player->IsSneaking(), lookYaw, lookPitch, moveYaw);
+				auto*               state = player->AsActorState();
+				const bool          attacking = state && state->GetAttackState() != RE::ATTACK_STATE_ENUM::kNone;
+				AvatarLink::SetMotion(speed, (player->IsSneaking() ? AvatarLink::kSneaking : 0u) | (attacking ? AvatarLink::kAttacking : 0u), lookYaw, lookPitch, moveYaw);
 				// While Minecraft animates him, its body heading (by Minecraft's rules) turns him here too.
 				float mcBody = 0.0f;
 				if (AvatarLink::MinecraftBodyYaw(mcBody)) h = mcBody / 57.29578f;
@@ -451,7 +461,7 @@ float4 PSMain(VSOut i) : SV_Target0
 					const float none[4]{};
 					context->OMSetBlendState(pass ? gBlended : gOpaque, none, 0xFFFFFFFF);
 					for (const auto& b : a_batches) {
-						if (((b.flags & 1) != 0) != (pass == 1) || b.texture == 0) continue;  // the block atlas is not sent yet
+						if (((b.flags & 1) != 0) != (pass == 1)) continue;
 						if (std::uint64_t(b.first) + b.count > a_vertices.size()) continue;
 						auto* srv = TextureFor(b.texture, a_textures);
 						if (!srv) continue;

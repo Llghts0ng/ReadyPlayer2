@@ -11,11 +11,11 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 4;
+	public static final int VERSION = 5;
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
-	// second, horizontal), motionFlags (u32, bit 0: sneaking), lookYaw, lookPitch, moveYaw (floats, degrees; headings
+	// second, horizontal), motionFlags (u32, bit 0: sneaking, bit 1: attacking), lookYaw, lookPitch, moveYaw (floats, degrees; headings
 	// clockwise from Skyrim north, pitch positive down): how Skyrim moves him and where its camera looks (step 5c);
 	// mcBodyYaw (float) and mcBodyValid (u32): written by Minecraft, his body heading by Minecraft's rules.
 	public static final long H_MAGIC = 0, H_VERSION = 4, H_SKYRIM_PID = 8, H_MC_PID = 12, H_SKYRIM_HEARTBEAT = 16, H_MC_HEARTBEAT = 24, H_WANT_AVATAR = 32, H_SPEED = 36, H_MOTION_FLAGS = 40,
@@ -26,7 +26,7 @@ public final class AvatarProto {
 	// {u32 type, u32 payloadBytes}; REN_PAD means "skip to the start of the ring".
 	public static final long OFF_RENDER_RING = 0x100;
 	public static final long RR_HEAD = 0x00, RR_TAIL = 0x40, RR_DATA = 0x80;
-	public static final long RENDER_RING_BYTES = 32L << 20;
+	public static final long RENDER_RING_BYTES = 64L << 20;  // like SkyCraft: one message (the atlas) may use half
 	public static final long RR_DATA_BYTES = RENDER_RING_BYTES - RR_DATA;
 	public static final long MAPPING_BYTES = OFF_RENDER_RING + RENDER_RING_BYTES;
 

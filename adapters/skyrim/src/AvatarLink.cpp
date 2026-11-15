@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 4;
+		constexpr std::uint32_t kVersion = 5;
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -25,7 +25,7 @@ namespace AvatarLink
 			std::uint64_t skyrimHeartbeatMs, mcHeartbeatMs;
 			std::uint32_t wantAvatar;   // 1 while Skyrim shows Steve: only then does Minecraft capture him
 			float         speed;        // how fast Skyrim moves him, horizontally (Skyrim units per second)
-			std::uint32_t motionFlags;  // bit 0: sneaking
+			std::uint32_t motionFlags;  // bit 0: sneaking; bit 1: attacking
 			float         lookYaw;      // where Skyrim's camera looks (heading)
 			float         lookPitch;    // and up or down (degrees, positive down)
 			float         moveYaw;      // the direction he last moved in (heading)
@@ -36,7 +36,7 @@ namespace AvatarLink
 
 		constexpr std::uint64_t kOffRing = 0x100;
 		constexpr std::uint64_t kRingHead = 0x00, kRingTail = 0x40, kRingData = 0x80;
-		constexpr std::uint64_t kRingBytes = 32ull << 20;
+		constexpr std::uint64_t kRingBytes = 64ull << 20;  // like SkyCraft: one message (the atlas) may use half
 		constexpr std::uint64_t kRingDataBytes = kRingBytes - kRingData;
 		constexpr std::uint64_t kMappingBytes = kOffRing + kRingBytes;
 
@@ -90,6 +90,16 @@ namespace AvatarLink
 			std::memcpy(gVertices.data(), p + 8 + batchCount * sizeof(Batch), std::size_t(vertexCount) * sizeof(Vertex));
 		}
 
+		void Store(std::uint32_t a_id, std::uint32_t a_w, std::uint32_t a_h, const std::uint8_t* a_begin, const std::uint8_t* a_end)
+		{
+			static std::uint32_t versions = 0;
+			auto&                t = gTextures[a_id];
+			t.width = a_w;
+			t.height = a_h;
+			t.rgba.assign(a_begin, a_end);
+			t.version = ++versions;  // the renderer remakes its copy when this changes
+		}
+
 		void OnTexture(const std::uint8_t* p, std::uint32_t bytes)
 		{
 			if (bytes < 16) {
@@ -104,11 +114,26 @@ namespace AvatarLink
 				++gBadMessages;
 				return;
 			}
-			auto& t = gTextures[id];
-			t.width = w;
-			t.height = h;
-			t.rgba.assign(p + 16, p + bytes);
+			Store(id, w, h, p + 16, p + bytes);
 			SKSE::log::info("Avatar link: texture {} arrived ({}x{})", id, w, h);
+		}
+
+		// Minecraft's combined block and item atlas: texture 0, used by held items (and blocks later).
+		void OnAtlas(const std::uint8_t* p, std::uint32_t bytes)
+		{
+			if (bytes < 8) {
+				++gBadMessages;
+				return;
+			}
+			std::uint32_t w, h;
+			std::memcpy(&w, p, 4);
+			std::memcpy(&h, p + 4, 4);
+			if (8ull + std::uint64_t(w) * h * 4 != bytes) {
+				++gBadMessages;
+				return;
+			}
+			Store(0, w, h, p + 8, p + bytes);
+			SKSE::log::info("Avatar link: block and item atlas arrived ({}x{})", w, h);
 		}
 
 		void Report()
@@ -133,7 +158,7 @@ namespace AvatarLink
 			}
 			SKSE::log::info(
 				"Avatar link: in 10 s, {} frames of Steve ({} empty), {} other and {} bad messages. Last frame: {} batches, {} vertices, "
-				"{:.2f} blocks tall, {:.2f} wide; {} batches use the block atlas (not sent yet), {} use a missing texture; {} textures held",
+				"{:.2f} blocks tall, {:.2f} wide; {} batches use the block atlas, {} use a missing texture; {} textures held",
 				gAvatarMessages, gEmptyAvatars, gOtherMessages, gBadMessages, gBatches.size(), gVertices.size(), maxY - minY, maxX - minX,
 				atlasBatches, missingTextures, gTextures.size());
 			gAvatarMessages = gEmptyAvatars = gOtherMessages = gBadMessages = 0;
@@ -175,12 +200,12 @@ namespace AvatarLink
 		if (gView) std::atomic_ref<std::uint32_t>(reinterpret_cast<Header*>(gView)->wantAvatar).store(a_want ? 1 : 0, std::memory_order_release);
 	}
 
-	void SetMotion(float a_speed, bool a_sneaking, float a_lookYaw, float a_lookPitch, float a_moveYaw)
+	void SetMotion(float a_speed, std::uint32_t a_flags, float a_lookYaw, float a_lookPitch, float a_moveYaw)
 	{
 		if (!gView) return;
 		auto* h = reinterpret_cast<Header*>(gView);
 		std::atomic_ref<float>(h->speed).store(a_speed, std::memory_order_relaxed);
-		std::atomic_ref<std::uint32_t>(h->motionFlags).store(a_sneaking ? 1u : 0u, std::memory_order_relaxed);
+		std::atomic_ref<std::uint32_t>(h->motionFlags).store(a_flags, std::memory_order_relaxed);
 		std::atomic_ref<float>(h->lookYaw).store(a_lookYaw, std::memory_order_relaxed);
 		std::atomic_ref<float>(h->lookPitch).store(a_lookPitch, std::memory_order_relaxed);
 		std::atomic_ref<float>(h->moveYaw).store(a_moveYaw, std::memory_order_relaxed);
@@ -230,6 +255,7 @@ namespace AvatarLink
 			switch (type) {
 			case kAvatar: OnAvatar(payload, bytes); break;
 			case kTexture: OnTexture(payload, bytes); break;
+			case kAtlas: OnAtlas(payload, bytes); break;
 			default: ++gOtherMessages; break;
 			}
 			tail += (8ull + bytes + 7) & ~7ull;

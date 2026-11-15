@@ -77,7 +77,7 @@ Steps after Phase 1b (master design section 12):
   - [~] 5b. Steve in Skyrim, first look (geometry streaming adapted from SkyCraft).
     - [~] 5b-1. Avatar link: Minecraft captures Steve every frame and sends him; Skyrim logs what arrives (built).
     - [x] 5b-2. Skyrim draws Steve in place of the player's body (owner confirmed; Y key; simple lighting for now).
-  - [~] 5c. Steve moves like Steve: walk and crouch from Skyrim's movement (built, untested).
+  - [~] 5c. Steve moves like Steve: walk, crouch, head and body turning confirmed by the owner; attack swing next.
   - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim).
 
 Waiting on the owner:
@@ -134,7 +134,11 @@ Waiting on the owner:
   50 degrees off the body, pitch too); the body follows the movement (or faces away from it when walking backwards),
   closes 30% of the gap a tick, and is dragged when the head turns too far. Minecraft sends the body heading back and
   Skyrim turns Steve by it.
-- Owner test 5: stand still and move the mouse (head first, then body); walk, walk backwards, look up and down.
+- Owner test 5 (November 15): **head and body turning confirmed** ("looks great").
+- Built next (untested): held items, since Minecraft sends its block and item atlas once per Skyrim session (texture 0;
+  textures now carry a version so Skyrim remakes changed ones); attack swing, since an attack starting in Skyrim calls
+  Minecraft's own swing exactly as its attack key does (held item's attack animation). Ring now 64 MB (link version 5).
+- Owner test 6: hold an item in Minecraft (sword, torch, block), then in Skyrim attack; check it shows and he swings.
   Claude reads both logs (Skyrim: ReadyPlayer2.log; Minecraft: adapters/minecraft/run/logs/latest.log).
 - Then: fix what the test shows; Skyrim lighting from SkyCraft's shader; send the atlas (held items); lift Minecraft's
   10 fps background cap while Steve is shown.
