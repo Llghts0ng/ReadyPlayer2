@@ -146,11 +146,12 @@ final class AvatarExporter implements SubmitNodeCollector {
 			if (state instanceof LivingEntityRenderState living) {
 				living.bodyRot = 0.0F;
 				if (AvatarStream.drivenBySkyrim()) {
-					// Step 5c: Skyrim moves him, so his walk follows Skyrim's movement (Minecraft's own limb swing),
-					// looking straight ahead.
+					// Step 5c: Skyrim moves him, so his walk, head and body follow Skyrim by Minecraft's own rules (AvatarStream),
+					// while Skyrim turns the whole model to the body heading Minecraft computed.
 					living.walkAnimationPos = AvatarStream.walkPosition(partialTick);
 					living.walkAnimationSpeed = AvatarStream.walkSpeed();
-					living.yRot = 0.0F;
+					living.yRot = AvatarStream.netHeadYaw();  // the head follows Skyrim's camera, at most 50 degrees off the body
+					living.xRot = AvatarStream.headPitch();
 					living.pose = AvatarLink.skyrimSneaking() ? Pose.CROUCHING : Pose.STANDING;
 					if (state instanceof HumanoidRenderState humanoid) humanoid.isCrouching = AvatarLink.skyrimSneaking();
 				}

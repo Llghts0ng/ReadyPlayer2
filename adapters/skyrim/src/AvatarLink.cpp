@@ -16,8 +16,9 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 3;
+		constexpr std::uint32_t kVersion = 4;
 
+		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
 		{
 			std::uint32_t magic, version, skyrimPid, mcPid;
@@ -25,9 +26,13 @@ namespace AvatarLink
 			std::uint32_t wantAvatar;   // 1 while Skyrim shows Steve: only then does Minecraft capture him
 			float         speed;        // how fast Skyrim moves him, horizontally (Skyrim units per second)
 			std::uint32_t motionFlags;  // bit 0: sneaking
-			std::uint32_t pad;
+			float         lookYaw;      // where Skyrim's camera looks (heading)
+			float         lookPitch;    // and up or down (degrees, positive down)
+			float         moveYaw;      // the direction he last moved in (heading)
+			float         mcBodyYaw;    // Minecraft -> Skyrim: his body heading by Minecraft's rules
+			std::uint32_t mcBodyValid;  // Minecraft -> Skyrim: 1 while mcBodyYaw is in use
 		};
-		static_assert(sizeof(Header) == 0x30);
+		static_assert(sizeof(Header) == 0x40);
 
 		constexpr std::uint64_t kOffRing = 0x100;
 		constexpr std::uint64_t kRingHead = 0x00, kRingTail = 0x40, kRingData = 0x80;
@@ -170,12 +175,24 @@ namespace AvatarLink
 		if (gView) std::atomic_ref<std::uint32_t>(reinterpret_cast<Header*>(gView)->wantAvatar).store(a_want ? 1 : 0, std::memory_order_release);
 	}
 
-	void SetMotion(float a_speed, bool a_sneaking)
+	void SetMotion(float a_speed, bool a_sneaking, float a_lookYaw, float a_lookPitch, float a_moveYaw)
 	{
 		if (!gView) return;
 		auto* h = reinterpret_cast<Header*>(gView);
 		std::atomic_ref<float>(h->speed).store(a_speed, std::memory_order_relaxed);
 		std::atomic_ref<std::uint32_t>(h->motionFlags).store(a_sneaking ? 1u : 0u, std::memory_order_relaxed);
+		std::atomic_ref<float>(h->lookYaw).store(a_lookYaw, std::memory_order_relaxed);
+		std::atomic_ref<float>(h->lookPitch).store(a_lookPitch, std::memory_order_relaxed);
+		std::atomic_ref<float>(h->moveYaw).store(a_moveYaw, std::memory_order_relaxed);
+	}
+
+	bool MinecraftBodyYaw(float& a_out)
+	{
+		if (!gView) return false;
+		auto* h = reinterpret_cast<Header*>(gView);
+		if (std::atomic_ref<std::uint32_t>(h->mcBodyValid).load(std::memory_order_acquire) == 0) return false;
+		a_out = std::atomic_ref<float>(h->mcBodyYaw).load(std::memory_order_relaxed);
+		return true;
 	}
 
 	void Frame()

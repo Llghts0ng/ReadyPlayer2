@@ -1,6 +1,7 @@
 package readyplayer2.minecraft.client.avatar;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 import readyplayer2.minecraft.ReadyPlayer2;
 
 /**
@@ -18,12 +19,14 @@ import readyplayer2.minecraft.ReadyPlayer2;
  */
 public final class AvatarStream {
 	private static final float UNITS_PER_BLOCK = 70.0F;
+	private static final float MAX_HEAD_TURN = 50.0F;  // vanilla LivingEntity.getMaxHeadRotationRelativeToBody
 
 	private static SkyAtlas atlas;
 	private static long frames;
 	private static long nextReport;
 	private static boolean drivenBySkyrim;
 	private static float walkPos, walkPosOld, walkSpeed;
+	private static float bodyYaw, bodyYawOld;
 	private static double tickCarry;
 	private static long lastNanos;
 
@@ -41,19 +44,54 @@ public final class AvatarStream {
 		return walkSpeed;
 	}
 
-	/** Minecraft's walk rules, run at 20 ticks a second from Skyrim's speed. */
-	private static void advanceWalk() {
+	/** His body heading this frame (degrees clockwise from Skyrim north), between the last two ticks. */
+	static float bodyYaw() {
+		return bodyYawOld + Mth.wrapDegrees(bodyYaw - bodyYawOld) * (float) tickCarry;
+	}
+
+	/** The head's turn relative to the body (Minecraft's "net head yaw"), at most 50 degrees either way. */
+	static float netHeadYaw() {
+		return Mth.clamp(Mth.wrapDegrees(AvatarLink.lookYaw() - bodyYaw()), -MAX_HEAD_TURN, MAX_HEAD_TURN);
+	}
+
+	static float headPitch() {
+		return Mth.clamp(AvatarLink.lookPitch(), -90.0F, 90.0F);
+	}
+
+	/**
+	 * Minecraft's own rules, run at 20 ticks a second from what Skyrim reports (owner's test 4: in Minecraft the
+	 * head follows the mouse first and the body only turns once the head has turned far enough).
+	 * Walk (vanilla WalkAnimationState): the target is 4 x blocks moved per tick, at most 1; the swing speed closes
+	 * 40% of the gap to it; the swing position advances by the speed.
+	 * Body turn (vanilla LivingEntity.tick and tickHeadTurn): while moving faster than 0.05 blocks a tick the body
+	 * aims along the movement, or opposite it when walking backwards (more than 95 degrees from where he looks);
+	 * standing still it aims where it already points. It closes 30% of the gap each tick, and is dragged along
+	 * whenever the head would be more than 50 degrees off it.
+	 */
+	private static void advance() {
 		long now = System.nanoTime();
 		double seconds = lastNanos == 0 ? 0 : Math.min(0.25, (now - lastNanos) / 1e9);
 		lastNanos = now;
 		float blocksPerTick = AvatarLink.skyrimSpeed() / UNITS_PER_BLOCK / 20.0F;
 		float target = Math.min(blocksPerTick * 4.0F, 1.0F);
+		float look = AvatarLink.lookYaw();
 		tickCarry += seconds * 20.0;
 		while (tickCarry >= 1.0) {
 			tickCarry -= 1.0;
 			walkPosOld = walkPos;
 			walkSpeed += (target - walkSpeed) * 0.4F;
 			walkPos += walkSpeed;
+
+			bodyYawOld = bodyYaw;
+			float bodyTarget = bodyYaw;
+			if (blocksPerTick > 0.05F) {
+				float move = AvatarLink.moveYaw();
+				bodyTarget = Math.abs(Mth.wrapDegrees(look - move)) > 95.0F ? move + 180.0F : move;
+			}
+			bodyYaw += Mth.wrapDegrees(bodyTarget - bodyYaw) * 0.3F;
+			float head = Mth.wrapDegrees(look - bodyYaw);
+			if (Math.abs(head) > MAX_HEAD_TURN) bodyYaw += head - Math.signum(head) * MAX_HEAD_TURN;
+			bodyYaw = Mth.wrapDegrees(bodyYaw);
 		}
 	}
 
@@ -62,10 +100,13 @@ public final class AvatarStream {
 		// Only while Skyrim shows Steve (owner's test 1: Steve only needs sending while he is in Skyrim).
 		if (minecraft.player == null || minecraft.level == null || !AvatarLink.wanted()) {
 			lastNanos = 0;
+			AvatarLink.setBodyYaw(0.0F, false);
 			return;
 		}
 		drivenBySkyrim = !minecraft.isWindowActive();
-		advanceWalk();
+		if (!drivenBySkyrim) bodyYaw = bodyYawOld = AvatarLink.lookYaw();  // start facing the camera when Skyrim takes over
+		advance();
+		AvatarLink.setBodyYaw(bodyYaw(), drivenBySkyrim);
 		if (atlas == null || atlas.stale(minecraft)) {
 			atlas = SkyAtlas.build(minecraft);  // held items and blocks; sending it to Skyrim comes later
 		}

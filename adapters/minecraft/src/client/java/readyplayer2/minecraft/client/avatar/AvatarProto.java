@@ -11,12 +11,15 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 3;
+	public static final int VERSION = 4;
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
-	// second, horizontal), motionFlags (u32, bit 0: sneaking): how Skyrim moves him (step 5c).
-	public static final long H_MAGIC = 0, H_VERSION = 4, H_SKYRIM_PID = 8, H_MC_PID = 12, H_SKYRIM_HEARTBEAT = 16, H_MC_HEARTBEAT = 24, H_WANT_AVATAR = 32, H_SPEED = 36, H_MOTION_FLAGS = 40;
+	// second, horizontal), motionFlags (u32, bit 0: sneaking), lookYaw, lookPitch, moveYaw (floats, degrees; headings
+	// clockwise from Skyrim north, pitch positive down): how Skyrim moves him and where its camera looks (step 5c);
+	// mcBodyYaw (float) and mcBodyValid (u32): written by Minecraft, his body heading by Minecraft's rules.
+	public static final long H_MAGIC = 0, H_VERSION = 4, H_SKYRIM_PID = 8, H_MC_PID = 12, H_SKYRIM_HEARTBEAT = 16, H_MC_HEARTBEAT = 24, H_WANT_AVATAR = 32, H_SPEED = 36, H_MOTION_FLAGS = 40,
+		H_LOOK_YAW = 44, H_LOOK_PITCH = 48, H_MOVE_YAW = 52, H_MC_BODY_YAW = 56, H_MC_BODY_VALID = 60;
 
 	// Render ring (Minecraft produces, Skyrim consumes): head (u64, bytes written) at +0, tail (u64,
 	// bytes consumed) at +0x40, data from +0x80. Each message starts 8-byte aligned with

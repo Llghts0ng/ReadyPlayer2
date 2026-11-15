@@ -66,6 +66,30 @@ public final class AvatarLink {
 		return s == null ? 0 : s.get(JAVA_FLOAT, H_SPEED);
 	}
 
+	/** Where Skyrim's camera looks, and the direction Steve last moved in (degrees; headings clockwise from Skyrim north). */
+	public static float lookYaw() {
+		MemorySegment s = shm;
+		return s == null ? 0 : s.get(JAVA_FLOAT, H_LOOK_YAW);
+	}
+
+	public static float lookPitch() {
+		MemorySegment s = shm;
+		return s == null ? 0 : s.get(JAVA_FLOAT, H_LOOK_PITCH);
+	}
+
+	public static float moveYaw() {
+		MemorySegment s = shm;
+		return s == null ? 0 : s.get(JAVA_FLOAT, H_MOVE_YAW);
+	}
+
+	/** Tells Skyrim his body heading by Minecraft's rules (valid false: Skyrim uses its own body's heading). */
+	public static void setBodyYaw(float yaw, boolean valid) {
+		MemorySegment s = shm;
+		if (s == null) return;
+		s.set(JAVA_FLOAT, H_MC_BODY_YAW, yaw);
+		s.set(JAVA_INT, H_MC_BODY_VALID, valid ? 1 : 0);
+	}
+
 	/** True while Steve sneaks in Skyrim. */
 	public static boolean skyrimSneaking() {
 		MemorySegment s = shm;

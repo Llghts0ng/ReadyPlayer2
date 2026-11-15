@@ -369,15 +369,16 @@ float4 PSMain(VSOut i) : SV_Target0
 			// the body's heading h (clockwise from +Y).
 			auto*              body = player->Get3D(false);
 			const RE::NiPoint3 feet = body ? body->world.translate : player->GetPosition();
-			const float        h = body ? std::atan2(body->world.rotate.entry[0][1], body->world.rotate.entry[1][1]) : player->GetAngleZ();
-			const float        ch = std::cos(h), sh = std::sin(h);
+			float              h = body ? std::atan2(body->world.rotate.entry[0][1], body->world.rotate.entry[1][1]) : player->GetAngleZ();
 
-			// Step 5c: tell Minecraft how Skyrim moves him (horizontal speed, sneaking), so Minecraft animates
-			// his walk and crouch itself.
+			// Step 5c: tell Minecraft how Skyrim moves him and where the camera looks, so Minecraft animates him by
+			// its own rules: the walk from his speed, the crouch from sneaking, and how head and body turn (the head
+			// follows the camera; the body lags behind, follows the movement, and is dragged when the head turns too
+			// far; owner's test 4). Headings are degrees clockwise from Skyrim's +Y; pitch is positive looking down.
 			{
 				static RE::NiPoint3 lastFeet = feet;
 				static auto         lastTime = std::chrono::steady_clock::now();
-				static float        speed = 0.0f;
+				static float        speed = 0.0f, moveYaw = 0.0f;
 				const auto          now = std::chrono::steady_clock::now();
 				const float         dt = std::chrono::duration<float>(now - lastTime).count();
 				if (dt > 0.0f) {
@@ -385,11 +386,19 @@ float4 PSMain(VSOut i) : SV_Target0
 					const float step = std::sqrt(dx * dx + dy * dy);
 					const float raw = step < 200.0f ? step / dt : 0.0f;  // ignore jumps (loading, teleport)
 					speed += (raw - speed) * std::min(1.0f, dt * 10.0f);  // smooth over about 0.1 s
+					if (step > 0.01f && step < 200.0f) moveYaw = std::atan2(dx, dy) * 57.29578f;
 				}
 				lastFeet = feet;
 				lastTime = now;
-				AvatarLink::SetMotion(speed, player->IsSneaking());
+				// The camera looks along its local X axis (as in SkyCraft's depth check above).
+				const float lookYaw = std::atan2(fwd.x, fwd.y) * 57.29578f;
+				const float lookPitch = -std::asin(std::clamp(fwd.z, -1.0f, 1.0f)) * 57.29578f;
+				AvatarLink::SetMotion(speed, player->IsSneaking(), lookYaw, lookPitch, moveYaw);
+				// While Minecraft animates him, its body heading (by Minecraft's rules) turns him here too.
+				float mcBody = 0.0f;
+				if (AvatarLink::MinecraftBodyYaw(mcBody)) h = mcBody / 57.29578f;
 			}
+			const float ch = std::cos(h), sh = std::sin(h);
 			k.offset[0] = feet.x - cam.x, k.offset[1] = feet.y - cam.y, k.offset[2] = feet.z - cam.z;
 			k.rot0[0] = -ch, k.rot0[2] = sh;
 			k.rot1[0] = sh, k.rot1[2] = ch;

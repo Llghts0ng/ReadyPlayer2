@@ -127,7 +127,14 @@ Waiting on the owner:
   turn. Fixes (built, untested; step 5c): Steve is placed and turned by the hidden body's own root node; Skyrim sends
   its horizontal speed and sneaking (link version 3), and while Skyrim is in front Minecraft runs its own walk rules
   from that speed (limb swing) and crouches when sneaking.
-- Owner test 4: same steps; walk, run, sneak and turn in Skyrim (third person).
+- Owner test 4 (November 15): **walking, running and turning work** ("it works"). Owner: the mouse turns the whole
+  body at once, but in Minecraft the head turns first and the body follows only after a point. Fix (built, untested):
+  Minecraft's own head and body rules (vanilla LivingEntity.tick and tickHeadTurn), run in `AvatarStream` from what
+  Skyrim reports (camera heading and pitch, movement direction; link version 4): the head follows the camera (at most
+  50 degrees off the body, pitch too); the body follows the movement (or faces away from it when walking backwards),
+  closes 30% of the gap a tick, and is dragged when the head turns too far. Minecraft sends the body heading back and
+  Skyrim turns Steve by it.
+- Owner test 5: stand still and move the mouse (head first, then body); walk, walk backwards, look up and down.
   Claude reads both logs (Skyrim: ReadyPlayer2.log; Minecraft: adapters/minecraft/run/logs/latest.log).
 - Then: fix what the test shows; Skyrim lighting from SkyCraft's shader; send the atlas (held items); lift Minecraft's
   10 fps background cap while Steve is shown.
