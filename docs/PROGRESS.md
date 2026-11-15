@@ -23,9 +23,11 @@ commands: `/bridge`, `/bridge say <text>`, `/bridge travel away|back`. Left from
 horses untested; the character's own timers while away (PROPOSED).
 
 **Now: step 4, the portal loop** (master design section 12), split into 4a (trips and window swapping),
-4b (walk-in portals), 4c (an item through the ledger). **4a is built; the owner tests it next** (test steps
-in the newest session entry). Test triggers: O in Skyrim (trip to Minecraft), `/bridge portal skyrim` in
-Minecraft, `portal <from> <to>` in the hub window.
+4b (walk-in portals), 4c (an item through the ledger). **4a passed (owner tested).** Test triggers until 4b:
+O in Skyrim (trip to Minecraft), `/bridge portal skyrim` in Minecraft, `portal <from> <to>` in the hub window.
+The RP2 3 - Skyrim test shortcut installs the newest built plugin before starting Skyrim.
+
+**Next: 4b, portals you walk into** (one in each world, sending `portal`).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -63,7 +65,7 @@ Steps after Phase 1b (master design section 12):
 - [x] 2. Safe home (followers and horses not yet tested).
 - [x] 3. The bridge: owner confirmed every test.
 - [ ] 4. The portal loop.
-  - [~] 4a. Trips and window swapping: owner confirmed trips work; pointer bug to retest (hub no longer minimizes).
+  - [x] 4a. Trips and window swapping: owner confirmed, including the pointer fix.
   - [ ] 4b. Portals you walk into (both worlds).
   - [ ] 4c. Stone from Minecraft arrives in Skyrim through the ledger.
 
@@ -99,18 +101,17 @@ Waiting on the owner:
 mouse pointer showed over the game and drifted while turning (Minecraft was fine). A first fix in the plugin
 (force-hide and confine the pointer) was dropped as a symptom patch at the owner's prompting; the plugin is back
 to how it was. Likely cause: the hub minimized Skyrim and restored it, a path borderless Skyrim handles badly.
-The hub now leaves the other game behind instead of minimizing it (same as an Alt-Tab).
+The hub now leaves the other game behind instead of minimizing it (same as an Alt-Tab). **Owner retested:
+fixed, everything works.** Cause confirmed: restoring minimized Skyrim. The Skyrim start script now installs
+the newest plugin first (Skyrim locks the file while running).
 
 **Broken or unconfirmed**
-- Pointer bug: retest with the hub that no longer minimizes. The fixed plugin is in the test copy (Claude copied it;
-  from now on the RP2 3 - Skyrim test shortcut copies the newest plugin before starting).
-  If the pointer still shows, the cause is elsewhere (next suspect: the hub's Alt-key workaround; check hub.log).
 - Whether a game left behind costs the same as a minimized one is UNVERIFIED (measure with `scripts/measure.cmd`).
 - Minecraft's background return spot is kept only in memory: quitting Minecraft while in background mode loses it.
 - Skyrim's character starts at home: the first trip should begin in Skyrim (O), or Minecraft's arrival does nothing.
 
 **Next**
-- Owner tests 4a; then 4b, portals you walk into.
+- 4b, portals you walk into.
 
 ### 2026-11-14 (night): the bridge
 
