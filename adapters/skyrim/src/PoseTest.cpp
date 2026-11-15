@@ -4,17 +4,21 @@
 // drive his animations from outside, and read his whole skeleton pose every frame? If yes, the home
 // game can animate an avatar that another game draws (pose streaming). If no, the method changes.
 //
-// The U key starts (or stops) a 60-second run. During the run:
+// The U key starts (or stops) a 63-second run. During the run:
 //  - the background frame cap is lifted (plugin.cpp asks WantsFullRate());
-//  - every 3 seconds the next action is sent to the character's animation graph, from outside, the way
-//    a visited world would ask for one: draw weapon, attack, power attack, walk in place, stop and
-//    sheathe, stand idle; then the cycle repeats. Each action logs whether the graph accepted it;
+//  - every 3 seconds the next action is sent from outside, the way a visited world would ask for one:
+//    draw weapon, attack, power attack, walk, run, stop and sheathe, stand idle; then the cycle repeats.
+//    Attacks are animation graph events (each logs whether the graph accepted it). Walking and running
+//    use Skyrim's own auto-move, so the character really moves (setting the graph's "Speed" from outside
+//    did not move the legs, owner's test 1: Skyrim recomputes it from movement every frame). After
+//    walking and running he is put back on the spot where the walk began;
 //  - after every update of the character, the plugin reads every skeleton bone ("NPC ..." nodes of the
 //    third-person body), relative to the skeleton's root, and compares it with the previous frame;
-//  - once a second it logs: updates per second, how many frames the pose changed, how far the right hand
-//    and the left foot moved, the bone count, the cost of reading the pose, and whether Skyrim was in
-//    the background or in first person at the time.
-// Moving bones while Skyrim is in the background means the test passed.
+//  - once a second it logs: updates per second, how many frames the pose changed, how far the right hand,
+//    the left foot, and the character himself moved, the bone count, the cost of reading the pose, and
+//    whether Skyrim was in the background or in first person at the time.
+// Moving bones while Skyrim is in the background means the test passed (owner's test 1: passed for
+// attacks; walking failed with the "Speed" method).
 
 #include "PoseTest.h"
 
@@ -23,16 +27,19 @@ namespace PoseTest
 	namespace
 	{
 		constexpr std::uint32_t kTestKey = 0x16;  // U (DirectInput scan code)
-		constexpr double        kRunSeconds = 60.0;
+		constexpr int           kActions = 7;
 		constexpr double        kActionSeconds = 3.0;
-		constexpr float         kWalkSpeed = 120.0f;  // graph "Speed" while walking in place (Skyrim units per second)
+		constexpr double        kRunSeconds = kActions * kActionSeconds * 3;  // three cycles
 
 		using Clock = std::chrono::steady_clock;
 
-		std::atomic_bool gRunning{ false };
+		std::atomic_bool  gRunning{ false };
 		Clock::time_point gStart;
-		int gAction = -1;
-		bool gWalking = false;
+		int               gAction = -1;
+		bool              gMoving = false;
+		bool              gRunningGait = false;
+		bool              gWasRunning = false;  // the player's own walk/run toggle, restored afterwards
+		RE::NiPoint3      gWalkStart;
 
 		struct Bone
 		{
@@ -40,16 +47,19 @@ namespace PoseTest
 			RE::NiPoint3 pos;  // relative to the skeleton root
 		};
 		std::vector<Bone> gLast;  // the previous frame's pose
+		RE::NiPoint3      gLastPosition;
+		bool              gNamesLogged = false;
 
 		// One second of results.
 		struct Second
 		{
-			int      updates = 0;
-			int      changed = 0;     // updates in which some bone moved
-			float    handPath = 0.0f;  // how far the right hand moved, in Skyrim units
-			float    footPath = 0.0f;  // how far the left foot moved
-			std::size_t bones = 0;
-			double   readMicros = 0.0;
+			int               updates = 0;
+			int               changed = 0;      // updates in which some bone moved
+			float             handPath = 0.0f;  // how far the right hand moved, in Skyrim units
+			float             footPath = 0.0f;  // how far the left foot moved
+			float             bodyPath = 0.0f;  // how far the character moved in the cell
+			std::size_t       bones = 0;
+			double            readMicros = 0.0;
 			Clock::time_point began = Clock::now();
 		} gSecond;
 
@@ -67,9 +77,25 @@ namespace PoseTest
 			return accepted;
 		}
 
+		// Skyrim's own auto-move: the same as the player pressing the Auto Move key.
+		void SetAutoMove(bool on, bool run)
+		{
+			auto* controls = RE::PlayerControls::GetSingleton();
+			if (!controls) return;
+			controls->data.autoMove = on;
+			controls->data.running = on ? run : gWasRunning;
+		}
+
+		void StopMoving(RE::PlayerCharacter* player)
+		{
+			if (!gMoving) return;
+			gMoving = false;
+			SetAutoMove(false, false);
+			player->SetPosition(gWalkStart, true);  // true: move the physics capsule too
+		}
+
 		void StartAction(RE::PlayerCharacter* player, int action)
 		{
-			gWalking = false;
 			switch (action) {
 			case 0:
 				SKSE::log::info("PoseTest: action: draw weapon");
@@ -84,14 +110,19 @@ namespace PoseTest
 				Send(player, "attackPowerStartInPlace");
 				break;
 			case 3:
-				SKSE::log::info("PoseTest: action: walk in place (graph Speed {} each frame)", kWalkSpeed);
-				Send(player, "moveStart");
-				gWalking = true;
+				SKSE::log::info("PoseTest: action: walk (auto-move)");
+				if (auto* controls = RE::PlayerControls::GetSingleton()) gWasRunning = controls->data.running;
+				gWalkStart = player->GetPosition();
+				gMoving = true;
+				gRunningGait = false;
 				break;
 			case 4:
-				SKSE::log::info("PoseTest: action: stop and sheathe");
-				player->SetGraphVariableFloat("Speed", 0.0f);
-				Send(player, "moveStop");
+				SKSE::log::info("PoseTest: action: run (auto-move)");
+				gRunningGait = true;
+				break;
+			case 5:
+				SKSE::log::info("PoseTest: action: stop, back to the start spot, and sheathe");
+				StopMoving(player);
 				player->DrawWeaponMagicHands(false);
 				break;
 			default:
@@ -101,7 +132,7 @@ namespace PoseTest
 		}
 
 		// Every "NPC ..." node under the third-person body, with its position relative to the root.
-		void ReadPose(RE::NiAVObject* body, std::vector<Bone>& out)
+		void ReadPose(RE::NiAVObject* body, std::vector<Bone>& out, std::size_t* allNodes)
 		{
 			out.clear();
 			auto* root = body->GetObjectByName("NPC Root [Root]");
@@ -113,6 +144,7 @@ namespace PoseTest
 			while (!stack.empty()) {
 				auto* obj = stack.back();
 				stack.pop_back();
+				if (allNodes) ++*allNodes;
 				const char* name = obj->name.c_str();
 				if (name && std::strncmp(name, "NPC ", 4) == 0) {
 					out.push_back({ name, (toRoot * (obj->world.translate - rw.translate)) / scale });
@@ -123,6 +155,20 @@ namespace PoseTest
 					}
 				}
 			}
+		}
+
+		// Once per run: which bones were found, and how many nodes the skeleton has in all.
+		void LogBoneNames(RE::NiAVObject* body)
+		{
+			std::vector<Bone> bones;
+			std::size_t all = 0;
+			ReadPose(body, bones, &all);
+			std::string names;
+			for (const auto& b : bones) {
+				if (!names.empty()) names += ", ";
+				names += b.name;
+			}
+			SKSE::log::info("PoseTest: {} nodes under the skeleton root, {} named \"NPC ...\": {}", all, bones.size(), names);
 		}
 
 		float Moved(const std::vector<Bone>& now, const char* name)
@@ -140,20 +186,19 @@ namespace PoseTest
 			auto* cell = player->GetParentCell();
 			auto* camera = RE::PlayerCamera::GetSingleton();
 			SKSE::log::info(
-				"PoseTest: {} updates/s, pose changed in {}, right hand moved {:.1f}, left foot moved {:.1f}, {} bones ({} bytes raw per frame), "
-				"read {:.0f} us avg; Skyrim in {}, {} person, cell {}",
-				s.updates, s.changed, s.handPath, s.footPath, s.bones, s.bones * 28, s.updates ? s.readMicros / s.updates : 0.0,
+				"PoseTest: {} updates/s, pose changed in {}, right hand moved {:.1f}, left foot moved {:.1f}, character moved {:.1f}, "
+				"{} bones ({} bytes raw per frame), read {:.0f} us avg; Skyrim in {}, {} person, cell {}",
+				s.updates, s.changed, s.handPath, s.footPath, s.bodyPath, s.bones, s.bones * 28, s.updates ? s.readMicros / s.updates : 0.0,
 				InBackground() ? "BACKGROUND" : "front", camera && camera->IsInFirstPerson() ? "first" : "third",
 				cell && cell->GetFullName() && *cell->GetFullName() ? cell->GetFullName() : cell ? cell->GetFormEditorID() : "none");
 			s = Second{};
 		}
 
-		void Stop(const char* why)
+		void Stop(RE::PlayerCharacter* player, const char* why)
 		{
 			gRunning = false;
-			gWalking = false;
+			if (player) StopMoving(player);
 			gLast.clear();
-			if (auto* player = RE::PlayerCharacter::GetSingleton()) player->SetGraphVariableFloat("Speed", 0.0f);
 			SKSE::log::info("PoseTest: run ended ({}); background frame cap back on", why);
 		}
 
@@ -163,32 +208,40 @@ namespace PoseTest
 			if (!gRunning) return;
 			const double elapsed = std::chrono::duration<double>(Clock::now() - gStart).count();
 			if (elapsed >= kRunSeconds) {
-				Stop("60 seconds");
+				Stop(player, "63 seconds");
 				return;
 			}
-			const int action = static_cast<int>(elapsed / kActionSeconds) % 6;
+			const int action = static_cast<int>(elapsed / kActionSeconds) % kActions;
 			if (action != gAction) {
 				gAction = action;
 				StartAction(player, action);
 			}
-			if (gWalking) player->SetGraphVariableFloat("Speed", kWalkSpeed);
+			if (gMoving) SetAutoMove(true, gRunningGait);  // every frame, in case the game clears it
 
 			auto* body = player->Get3D(false);  // the third-person body, also when the camera is in first person
+			if (body && !gNamesLogged) {
+				LogBoneNames(body);
+				gNamesLogged = true;
+			}
 			const auto t0 = Clock::now();
 			static std::vector<Bone> now;
-			if (body) ReadPose(body, now); else now.clear();
+			if (body) ReadPose(body, now, nullptr); else now.clear();
 			auto& s = gSecond;
 			s.readMicros += std::chrono::duration<double, std::micro>(Clock::now() - t0).count();
 			++s.updates;
 			s.bones = now.size();
+			const auto position = player->GetPosition();
 			if (!gLast.empty() && now.size() == gLast.size()) {
 				bool changed = false;
 				for (std::size_t i = 0; i < now.size() && !changed; ++i) changed = now[i].pos.GetDistance(gLast[i].pos) > 0.01f;
 				if (changed) ++s.changed;
 				s.handPath += Moved(now, "NPC R Hand [RHnd]");
 				s.footPath += Moved(now, "NPC L Foot [Lft ]");
+				const float step = position.GetDistance(gLastPosition);
+				if (step < 50.0f) s.bodyPath += step;  // ignore the jump back to the start spot
 			}
 			gLast = now;
+			gLastPosition = position;
 			if (Clock::now() - s.began >= std::chrono::seconds(1)) LogSecond(player);
 		}
 
@@ -214,14 +267,15 @@ namespace PoseTest
 					auto* button = e->AsButtonEvent();
 					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || button->GetIDCode() != kTestKey) continue;
 					if (gRunning) {
-						Stop("U pressed");
+						Stop(RE::PlayerCharacter::GetSingleton(), "U pressed");
 					} else {
 						gStart = Clock::now();
 						gAction = -1;
 						gLast.clear();
+						gNamesLogged = false;
 						gSecond = Second{};
 						gRunning = true;
-						SKSE::log::info("PoseTest: run started (60 seconds, background frame cap lifted)");
+						SKSE::log::info("PoseTest: run started (63 seconds, background frame cap lifted)");
 					}
 				}
 				return RE::BSEventNotifyControl::kContinue;
@@ -237,6 +291,6 @@ namespace PoseTest
 		PlayerUpdate::func = vtable.write_vfunc(0xAD, PlayerUpdate::thunk);  // Actor::Update
 		static KeySink sink;
 		if (auto* input = RE::BSInputDeviceManager::GetSingleton()) input->AddEventSink(&sink);
-		SKSE::log::info("Pose test ready: U runs the 60-second pose-streaming test");
+		SKSE::log::info("Pose test ready: U runs the 63-second pose-streaming test");
 	}
 }

@@ -29,7 +29,7 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. **Next: 5a** (newest session entry).
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. **Next: owner runs the 5a test** (U key in Skyrim; newest session entry).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -93,7 +93,12 @@ Waiting on the owner:
   Skyrim was in the background.
 
 **Broken or unknown**
-- Untested. Walking in place (graph "Speed" set from outside) may not move the legs (4.4 item 1a, risk 2).
+- Owner's test 1 (log read by Claude): **core passed.** With Skyrim in the background and the cap lifted: 61 updates per
+  second, the pose changed every frame, attacks moved the hand as much as in front (about 340 units a second), every
+  graph event was accepted, and reading the pose cost 4 to 6 microseconds a frame. **Walking failed** in front and
+  behind: setting the graph's "Speed" from outside does nothing (Skyrim recomputes it). Only 30 "NPC" bones were read
+  (to check). Test 2 (built): walk and run use Skyrim's own auto-move, then he is put back on his start spot; the log
+  also lists the bone names and how far he moved.
 
 **Next**
 - Owner runs the test (instructions in the chat): RP2 3 - Skyrim test, load a save, H, third person, U, watch 20 seconds,
