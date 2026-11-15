@@ -39,25 +39,11 @@ namespace AvatarLink
 			kAvatar = 5
 		};
 
-		struct Batch
-		{
-			std::uint32_t texture, first, count, flags;
-		};
-		struct Vertex
-		{
-			float         x, y, z, u, v;
-			std::uint32_t color, light, flags;
-		};
-		static_assert(sizeof(Vertex) == 32);
 
 		std::uint8_t* gView = nullptr;
 
-		// What arrived, for the log (once every 10 seconds) and for drawing later.
-		struct Texture
-		{
-			std::uint32_t              width = 0, height = 0;
-			std::vector<std::uint8_t>  rgba;
-		};
+		// What arrived, for the log (once every 10 seconds) and for drawing (AvatarRender.cpp).
+		std::mutex gLock;
 		std::unordered_map<std::uint32_t, Texture> gTextures;
 		std::vector<Batch>  gBatches;   // Steve this frame
 		std::vector<Vertex> gVertices;
@@ -168,6 +154,13 @@ namespace AvatarLink
 		SKSE::log::info("Avatar link: shared memory ready ({} MB); waiting for Minecraft", kMappingBytes >> 20);
 	}
 
+	void WithAvatar(const std::function<void(const std::vector<Batch>&, const std::vector<Vertex>&,
+			const std::unordered_map<std::uint32_t, Texture>&)>& a_use)
+	{
+		std::scoped_lock lock(gLock);
+		a_use(gBatches, gVertices, gTextures);
+	}
+
 	void Frame()
 	{
 		if (!gView) return;
@@ -181,6 +174,7 @@ namespace AvatarLink
 		}
 
 		// Read everything in the ring.
+		std::scoped_lock lock(gLock);
 		const std::uint64_t head = RingField(kRingHead).load(std::memory_order_acquire);
 		std::uint64_t       tail = RingField(kRingTail).load(std::memory_order_relaxed);
 		const std::uint8_t* data = gView + kOffRing + kRingData;

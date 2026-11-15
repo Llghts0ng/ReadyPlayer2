@@ -1,0 +1,488 @@
+// Step 5b-2: Steve in Skyrim, first look (master design 4.4 item 1a; docs/research/avatar-rendering.md).
+//
+// Minecraft sends Steve every frame exactly as it poses and animates him (AvatarLink.cpp). Here he is drawn
+// inside Skyrim's own frame, right after Skyrim has drawn its 3D scene and before its post-processing (tone
+// mapping, bloom, grading), depth-tested against Skyrim's depth buffer, at the player's feet and turned to the
+// player's heading. The player's own third-person body is hidden (its meshes only; the skeleton keeps running,
+// which Skyrim's camera and animation need).
+//
+// The hook point (after Main::RenderWorld in the frame function, Skyrim AE), the camera-relative matrix and the
+// render-state backup are adapted from SkyCraft's WorldRender.cpp (MIT; third_party/skycraft.md).
+// Lighting is simple for this first look (a fixed soft light); Skyrim's sun, shadows and fog come next, from
+// SkyCraft's shader.
+//
+// TEMPORARY SCAFFOLDING: the Y key switches between the Dragonborn's body and Steve. Real trips will switch
+// automatically.
+
+#include <d3d11.h>
+#include <d3dcompiler.h>
+
+#include "AvatarLink.h"
+#include "AvatarRender.h"
+
+namespace AvatarRender
+{
+	namespace
+	{
+		constexpr std::uint32_t kToggleKey = 0x15;  // Y (DirectInput scan code)
+		constexpr float         kUnitsPerBlock = 70.0f;
+
+		template <class T>
+		void Release(T*& a_ptr)
+		{
+			if (a_ptr) {
+				a_ptr->Release();
+				a_ptr = nullptr;
+			}
+		}
+
+		constexpr char kShader[] = R"(
+cbuffer Frame : register(b0)
+{
+	row_major float4x4 viewProj;  // camera-relative Skyrim units -> clip
+	float4 offset;                // camera-relative position of Steve's feet
+	float4 rot0;                  // Minecraft (blocks, facing +Z) -> Skyrim (facing the player's heading)
+	float4 rot1;
+	float4 rot2;
+	float4 light;                 // xyz: towards the light (Skyrim axes); w: brightness
+};
+Texture2D    skin : register(t0);
+SamplerState pointSampler : register(s0);
+
+struct VSIn
+{
+	float3 pos : POSITION;
+	float2 uv : TEXCOORD0;
+	float4 color : COLOR0;
+	uint   light : TEXCOORD1;
+	uint   flags : TEXCOORD2;
+};
+struct VSOut
+{
+	float4 pos : SV_Position;
+	float2 uv : TEXCOORD0;
+	float4 color : COLOR0;
+	float3 rel : TEXCOORD1;
+	nointerpolation uint flags : TEXCOORD2;
+};
+
+VSOut VSMain(VSIn i)
+{
+	VSOut o;
+	float3 p = i.pos * 70.0;
+	o.rel = offset.xyz + float3(dot(rot0.xyz, p), dot(rot1.xyz, p), dot(rot2.xyz, p));
+	o.pos = mul(viewProj, float4(o.rel, 1.0));
+	o.uv = i.uv;
+	o.color = i.color;
+	o.flags = i.flags;
+	return o;
+}
+
+float4 PSMain(VSOut i) : SV_Target0
+{
+	float4 c = skin.Sample(pointSampler, i.uv) * i.color;
+	if ((i.flags & 1) != 0 && c.a < 0.1) {
+		discard;
+	}
+	// Lit by each face's own direction, like Minecraft's flat shading (either side of the face).
+	float3 n = normalize(cross(ddx(i.rel), ddy(i.rel)));
+	float  lit = 0.45 + 0.55 * abs(dot(n, light.xyz));
+	return float4(c.rgb * lit * light.w, c.a);
+}
+)";
+
+		struct Constants
+		{
+			float viewProj[4][4];
+			float offset[4];
+			float rot0[4], rot1[4], rot2[4];
+			float light[4];
+		};
+		static_assert(sizeof(Constants) % 16 == 0);
+
+		bool                     gShowSteve = false;
+		bool                     gFailed = false;  // something could not be created: stay out of Skyrim's way
+		ID3D11Device*            gDevice = nullptr;
+		ID3D11VertexShader*      gVs = nullptr;
+		ID3D11PixelShader*       gPs = nullptr;
+		ID3D11InputLayout*       gLayout = nullptr;
+		ID3D11Buffer*            gCb = nullptr;
+		ID3D11Buffer*            gVb = nullptr;
+		UINT                     gVbBytes = 0;
+		ID3D11SamplerState*      gSampler = nullptr;
+		ID3D11RasterizerState*   gRaster = nullptr;
+		ID3D11DepthStencilState* gDepthStandard = nullptr;
+		ID3D11DepthStencilState* gDepthReversed = nullptr;
+		ID3D11BlendState*        gOpaque = nullptr;
+		ID3D11BlendState*        gBlended = nullptr;
+		std::unordered_map<std::uint32_t, ID3D11ShaderResourceView*> gTextures;
+		std::vector<RE::BSGeometry*>                                 gHidden;  // the player's meshes we hid
+
+		// --- Skyrim's state, saved and put back exactly (adapted from SkyCraft's StateBackup) -----
+		struct StateBackup
+		{
+			ID3D11RenderTargetView*   rtv[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT]{};
+			ID3D11DepthStencilView*   dsv{};
+			ID3D11BlendState*         blend{};
+			float                     factor[4]{};
+			UINT                      mask{};
+			ID3D11RasterizerState*    raster{};
+			ID3D11DepthStencilState*  depth{};
+			UINT                      stencil{};
+			D3D11_VIEWPORT            vps[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE]{};
+			UINT                      vpCount{ D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE };
+			D3D11_PRIMITIVE_TOPOLOGY  topo{};
+			ID3D11InputLayout*        layout{};
+			ID3D11Buffer*             vb{};
+			UINT                      stride{}, offset{};
+			ID3D11VertexShader*       vs{};
+			ID3D11PixelShader*        ps{};
+			ID3D11Buffer*             vsCb{};
+			ID3D11Buffer*             psCb{};
+			ID3D11SamplerState*       sampler{};
+			static constexpr UINT     kSlots = D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT;
+			ID3D11ShaderResourceView* vsAll[kSlots]{};
+			ID3D11ShaderResourceView* psAll[kSlots]{};
+			ID3D11ShaderResourceView* csAll[kSlots]{};
+
+			void Save(ID3D11DeviceContext* a_c)
+			{
+				a_c->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, rtv, &dsv);
+				a_c->OMGetBlendState(&blend, factor, &mask);
+				a_c->RSGetState(&raster);
+				a_c->OMGetDepthStencilState(&depth, &stencil);
+				a_c->RSGetViewports(&vpCount, vps);
+				a_c->IAGetPrimitiveTopology(&topo);
+				a_c->IAGetInputLayout(&layout);
+				a_c->IAGetVertexBuffers(0, 1, &vb, &stride, &offset);
+				a_c->VSGetShader(&vs, nullptr, nullptr);
+				a_c->PSGetShader(&ps, nullptr, nullptr);
+				a_c->VSGetConstantBuffers(0, 1, &vsCb);
+				a_c->PSGetConstantBuffers(0, 1, &psCb);
+				a_c->PSGetSamplers(0, 1, &sampler);
+				a_c->VSGetShaderResources(0, kSlots, vsAll);
+				a_c->PSGetShaderResources(0, kSlots, psAll);
+				a_c->CSGetShaderResources(0, kSlots, csAll);
+			}
+
+			void Restore(ID3D11DeviceContext* a_c)
+			{
+				a_c->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, rtv, dsv);
+				a_c->OMSetBlendState(blend, factor, mask);
+				a_c->RSSetState(raster);
+				a_c->OMSetDepthStencilState(depth, stencil);
+				a_c->RSSetViewports(vpCount, vps);
+				a_c->IASetPrimitiveTopology(topo);
+				a_c->IASetInputLayout(layout);
+				a_c->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
+				a_c->VSSetShader(vs, nullptr, 0);
+				a_c->PSSetShader(ps, nullptr, 0);
+				a_c->VSSetConstantBuffers(0, 1, &vsCb);
+				a_c->PSSetConstantBuffers(0, 1, &psCb);
+				a_c->PSSetSamplers(0, 1, &sampler);
+				a_c->VSSetShaderResources(0, kSlots, vsAll);
+				a_c->PSSetShaderResources(0, kSlots, psAll);
+				a_c->CSSetShaderResources(0, kSlots, csAll);
+				for (auto* list : { vsAll, psAll, csAll }) {
+					for (UINT k = 0; k < kSlots; ++k) {
+						Release(list[k]);
+					}
+				}
+				for (auto*& r : rtv) Release(r);
+				Release(dsv), Release(blend), Release(raster), Release(depth), Release(layout), Release(vb), Release(vs), Release(ps),
+					Release(vsCb), Release(psCb), Release(sampler);
+			}
+		};
+
+		// --- Our resources, made once ------------------------------------------------------------
+		bool Compile(const char* a_entry, const char* a_target, ID3DBlob** a_out)
+		{
+			ID3DBlob* errors = nullptr;
+			const auto hr = D3DCompile(kShader, sizeof(kShader) - 1, "rp2_avatar", nullptr, nullptr, a_entry, a_target, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, a_out, &errors);
+			if (FAILED(hr)) {
+				SKSE::log::error("Avatar drawing: shader {} did not compile: {}", a_entry, errors ? static_cast<const char*>(errors->GetBufferPointer()) : "no message");
+			}
+			Release(errors);
+			return SUCCEEDED(hr);
+		}
+
+		bool CreateResources()
+		{
+			auto* data = RE::BSGraphics::Renderer::GetRendererDataSingleton();
+			gDevice = data ? reinterpret_cast<ID3D11Device*>(data->forwarder) : nullptr;
+			if (!gDevice) return false;
+			ID3DBlob *vsCode = nullptr, *psCode = nullptr;
+			if (!Compile("VSMain", "vs_5_0", &vsCode) || !Compile("PSMain", "ps_5_0", &psCode)) {
+				Release(vsCode);
+				return false;
+			}
+			gDevice->CreateVertexShader(vsCode->GetBufferPointer(), vsCode->GetBufferSize(), nullptr, &gVs);
+			gDevice->CreatePixelShader(psCode->GetBufferPointer(), psCode->GetBufferSize(), nullptr, &gPs);
+			const D3D11_INPUT_ELEMENT_DESC layout[] = {
+				{ "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+				{ "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+				{ "COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, 20, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+				{ "TEXCOORD", 1, DXGI_FORMAT_R32_UINT, 0, 24, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+				{ "TEXCOORD", 2, DXGI_FORMAT_R32_UINT, 0, 28, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+			};
+			gDevice->CreateInputLayout(layout, 5, vsCode->GetBufferPointer(), vsCode->GetBufferSize(), &gLayout);
+			Release(vsCode);
+			Release(psCode);
+
+			D3D11_BUFFER_DESC cb{};
+			cb.ByteWidth = sizeof(Constants);
+			cb.Usage = D3D11_USAGE_DYNAMIC;
+			cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+			cb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+			gDevice->CreateBuffer(&cb, nullptr, &gCb);
+
+			D3D11_SAMPLER_DESC sd{};
+			sd.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;  // crisp pixels, like Minecraft
+			sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+			sd.MaxLOD = D3D11_FLOAT32_MAX;
+			gDevice->CreateSamplerState(&sd, &gSampler);
+
+			D3D11_RASTERIZER_DESC rd{};
+			rd.FillMode = D3D11_FILL_SOLID;
+			rd.CullMode = D3D11_CULL_NONE;
+			rd.DepthClipEnable = TRUE;
+			gDevice->CreateRasterizerState(&rd, &gRaster);
+
+			D3D11_DEPTH_STENCIL_DESC dd{};
+			dd.DepthEnable = TRUE;
+			dd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
+			dd.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
+			gDevice->CreateDepthStencilState(&dd, &gDepthStandard);
+			dd.DepthFunc = D3D11_COMPARISON_GREATER_EQUAL;
+			gDevice->CreateDepthStencilState(&dd, &gDepthReversed);
+
+			D3D11_BLEND_DESC bd{};
+			bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+			gDevice->CreateBlendState(&bd, &gOpaque);
+			auto& rt = bd.RenderTarget[0];
+			rt.BlendEnable = TRUE;
+			rt.SrcBlend = D3D11_BLEND_SRC_ALPHA;
+			rt.DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+			rt.BlendOp = D3D11_BLEND_OP_ADD;
+			rt.SrcBlendAlpha = D3D11_BLEND_ONE;
+			rt.DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+			rt.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+			gDevice->CreateBlendState(&bd, &gBlended);
+
+			const bool ok = gVs && gPs && gLayout && gCb && gSampler && gRaster && gDepthStandard && gDepthReversed && gOpaque && gBlended;
+			SKSE::log::info("Avatar drawing: resources {}", ok ? "ready" : "FAILED");
+			return ok;
+		}
+
+		ID3D11ShaderResourceView* TextureFor(std::uint32_t a_id, const std::unordered_map<std::uint32_t, AvatarLink::Texture>& a_textures)
+		{
+			if (auto it = gTextures.find(a_id); it != gTextures.end()) return it->second;
+			auto src = a_textures.find(a_id);
+			if (src == a_textures.end() || src->second.width == 0) return nullptr;
+			D3D11_TEXTURE2D_DESC td{};
+			td.Width = src->second.width;
+			td.Height = src->second.height;
+			td.MipLevels = td.ArraySize = 1;
+			td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+			td.SampleDesc.Count = 1;
+			td.Usage = D3D11_USAGE_IMMUTABLE;
+			td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+			D3D11_SUBRESOURCE_DATA init{ src->second.rgba.data(), src->second.width * 4, 0 };
+			ID3D11Texture2D*          tex = nullptr;
+			ID3D11ShaderResourceView* srv = nullptr;
+			if (SUCCEEDED(gDevice->CreateTexture2D(&td, &init, &tex))) gDevice->CreateShaderResourceView(tex, nullptr, &srv);
+			Release(tex);
+			gTextures[a_id] = srv;  // null stays null: not retried every frame
+			return srv;
+		}
+
+		// --- Hiding the player's own body --------------------------------------------------------
+		void HideBody(bool a_hide)
+		{
+			for (auto* mesh : gHidden) {
+				if (mesh) mesh->SetAppCulled(false);
+			}
+			gHidden.clear();
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			auto* body = player ? player->Get3D(false) : nullptr;
+			if (!a_hide || !body) return;
+			RE::BSVisit::TraverseScenegraphGeometries(body, [](RE::BSGeometry* a_mesh) {
+				if (!a_mesh->GetAppCulled()) {
+					a_mesh->SetAppCulled(true);
+					gHidden.push_back(a_mesh);
+				}
+				return RE::BSVisit::BSVisitControl::kContinue;
+			});
+		}
+
+		// --- Drawing -----------------------------------------------------------------------------
+		void Draw()
+		{
+			if (!gShowSteve || gFailed) return;
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			auto* camera = RE::Main::WorldRootCamera();
+			auto* playerCamera = RE::PlayerCamera::GetSingleton();
+			auto* data = RE::BSGraphics::Renderer::GetRendererDataSingleton();
+			auto* renderer = RE::BSGraphics::Renderer::GetSingleton();
+			if (!player || !camera || !data || !renderer || (playerCamera && playerCamera->IsInFirstPerson())) return;
+			if (!gDevice && !CreateResources()) {
+				gFailed = true;
+				return;
+			}
+			// Skyrim swaps the body's meshes when equipment changes: hide again now and then.
+			static int rehide = 0;
+			if (++rehide >= 30) {
+				rehide = 0;
+				HideBody(true);
+			}
+
+			auto* context = reinterpret_cast<ID3D11DeviceContext*>(data->context);
+			auto& scene = data->renderTargets[RE::RENDER_TARGETS::kMAIN];
+			auto& depth = renderer->GetDepthStencilData().depthStencils[RE::RENDER_TARGETS_DEPTHSTENCIL::kMAIN];
+			auto* rtv = reinterpret_cast<ID3D11RenderTargetView*>(scene.RTV);
+			auto* dsv = reinterpret_cast<ID3D11DepthStencilView*>(depth.views[0]);
+			auto* sceneTex = reinterpret_cast<ID3D11Texture2D*>(scene.texture);
+			if (!context || !rtv || !dsv || !sceneTex) return;
+
+			// Camera: Skyrim's own world->clip matrix, re-based on the camera position (SkyCraft's method).
+			Constants k{};
+			const auto& w2c = camera->GetRuntimeData().worldToCam;
+			const auto  cam = camera->world.translate;
+			for (int r = 0; r < 4; ++r) {
+				for (int c = 0; c < 3; ++c) k.viewProj[r][c] = w2c[r][c];
+				k.viewProj[r][3] = float(double(w2c[r][3]) + double(w2c[r][0]) * cam.x + double(w2c[r][1]) * cam.y + double(w2c[r][2]) * cam.z);
+			}
+			// Depth direction, from the matrix: is a near point's depth larger than a far one's?
+			const RE::NiPoint3 fwd{ camera->world.rotate.entry[0][0], camera->world.rotate.entry[1][0], camera->world.rotate.entry[2][0] };
+			auto ndcZ = [&](float a_dist) {
+				const RE::NiPoint3 p = fwd * a_dist;
+				const float z = k.viewProj[2][0] * p.x + k.viewProj[2][1] * p.y + k.viewProj[2][2] * p.z + k.viewProj[2][3];
+				const float w = k.viewProj[3][0] * p.x + k.viewProj[3][1] * p.y + k.viewProj[3][2] * p.z + k.viewProj[3][3];
+				return std::fabs(w) > 1e-6f ? z / w : 0.0f;
+			};
+			const bool reversed = ndcZ(100.0f) > ndcZ(10000.0f);
+
+			// Steve at the player's feet, turned to the player's heading. Minecraft +Z faces Skyrim -Y, so turn
+			// him half way round first: Skyrim local = (-x, z, y), then by the heading h (clockwise from +Y).
+			const auto  feet = player->GetPosition();
+			const float h = player->GetAngleZ();
+			const float ch = std::cos(h), sh = std::sin(h);
+			k.offset[0] = feet.x - cam.x, k.offset[1] = feet.y - cam.y, k.offset[2] = feet.z - cam.z;
+			k.rot0[0] = -ch, k.rot0[2] = sh;
+			k.rot1[0] = sh, k.rot1[2] = ch;
+			k.rot2[1] = 1.0f;
+			k.light[0] = 0.3f, k.light[1] = -0.4f, k.light[2] = 0.866f, k.light[3] = 1.0f;
+
+			D3D11_TEXTURE2D_DESC sd{};
+			sceneTex->GetDesc(&sd);
+
+			AvatarLink::WithAvatar([&](const std::vector<AvatarLink::Batch>& a_batches, const std::vector<AvatarLink::Vertex>& a_vertices,
+									   const std::unordered_map<std::uint32_t, AvatarLink::Texture>& a_textures) {
+				if (a_batches.empty() || a_vertices.empty()) return;
+				const UINT bytes = UINT(a_vertices.size() * sizeof(AvatarLink::Vertex));
+				if (bytes > gVbBytes) {
+					Release(gVb);
+					D3D11_BUFFER_DESC vb{};
+					vb.ByteWidth = std::max<UINT>(bytes * 2, 64 * 1024);
+					vb.Usage = D3D11_USAGE_DYNAMIC;
+					vb.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+					vb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+					gVbBytes = SUCCEEDED(gDevice->CreateBuffer(&vb, nullptr, &gVb)) ? vb.ByteWidth : 0;
+					if (!gVbBytes) return;
+				}
+				StateBackup backup;
+				backup.Save(context);
+				D3D11_MAPPED_SUBRESOURCE mapped{};
+				if (SUCCEEDED(context->Map(gVb, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+					std::memcpy(mapped.pData, a_vertices.data(), bytes);
+					context->Unmap(gVb, 0);
+				}
+				if (SUCCEEDED(context->Map(gCb, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+					std::memcpy(mapped.pData, &k, sizeof(k));
+					context->Unmap(gCb, 0);
+				}
+				D3D11_VIEWPORT vp{ 0.0f, 0.0f, float(sd.Width), float(sd.Height), 0.0f, 1.0f };
+				context->OMSetRenderTargets(1, &rtv, dsv);
+				context->RSSetViewports(1, &vp);
+				context->RSSetState(gRaster);
+				context->OMSetDepthStencilState(reversed ? gDepthReversed : gDepthStandard, 0);
+				context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+				context->IASetInputLayout(gLayout);
+				const UINT stride = sizeof(AvatarLink::Vertex), zero = 0;
+				context->IASetVertexBuffers(0, 1, &gVb, &stride, &zero);
+				context->VSSetShader(gVs, nullptr, 0);
+				context->PSSetShader(gPs, nullptr, 0);
+				context->VSSetConstantBuffers(0, 1, &gCb);
+				context->PSSetConstantBuffers(0, 1, &gCb);
+				context->PSSetSamplers(0, 1, &gSampler);
+				for (int pass = 0; pass < 2; ++pass) {  // solid first, then see-through
+					const float none[4]{};
+					context->OMSetBlendState(pass ? gBlended : gOpaque, none, 0xFFFFFFFF);
+					for (const auto& b : a_batches) {
+						if (((b.flags & 1) != 0) != (pass == 1) || b.texture == 0) continue;  // the block atlas is not sent yet
+						if (std::uint64_t(b.first) + b.count > a_vertices.size()) continue;
+						auto* srv = TextureFor(b.texture, a_textures);
+						if (!srv) continue;
+						context->PSSetShaderResources(0, 1, &srv);
+						context->Draw(b.count, b.first);
+					}
+				}
+				backup.Restore(context);
+			});
+		}
+
+		// Main::RenderWorld's call in the frame function: right after it, Skyrim's 3D scene is complete
+		// and its post-processing has not run (SkyCraft's hook point).
+		struct RenderWorldHook
+		{
+			static void thunk(bool a_unk)
+			{
+				func(a_unk);
+				Draw();
+			}
+			static inline REL::Relocation<decltype(thunk)> func;
+		};
+
+		class KeySink : public RE::BSTEventSink<RE::InputEvent*>
+		{
+		public:
+			RE::BSEventNotifyControl ProcessEvent(RE::InputEvent* const* a_events, RE::BSTEventSource<RE::InputEvent*>*) override
+			{
+				if (!a_events) return RE::BSEventNotifyControl::kContinue;
+				auto* ui = RE::UI::GetSingleton();
+				if (ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME))) return RE::BSEventNotifyControl::kContinue;
+				for (auto* e = *a_events; e; e = e->next) {
+					auto* button = e->AsButtonEvent();
+					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || button->GetIDCode() != kToggleKey) continue;
+					gShowSteve = !gShowSteve;
+					HideBody(gShowSteve);
+					SKSE::log::info("Avatar drawing: {} (Y key)", gShowSteve ? "Steve's body shown in place of the player's" : "the player's own body is back");
+				}
+				return RE::BSEventNotifyControl::kContinue;
+			}
+		};
+	}
+
+	void Install()
+	{
+		if (!REL::Module::IsAE()) {
+			SKSE::log::warn("Avatar drawing: only set up for Skyrim AE (1.6 and later); Steve is not drawn");
+			return;
+		}
+		// Check the call is where SkyCraft found it before changing anything (Address Library ids, AE).
+		const auto site = REL::ID(36559).address() + 0x85E;
+		const auto target = REL::ID(107142).address();
+		const auto* code = reinterpret_cast<const std::uint8_t*>(site);
+		std::int32_t rel = 0;
+		std::memcpy(&rel, code + 1, 4);
+		if (code[0] != 0xE8 || site + 5 + static_cast<std::intptr_t>(rel) != target) {
+			SKSE::log::warn("Avatar drawing: Main::RenderWorld's call is not where expected; Steve is not drawn");
+			return;
+		}
+		SKSE::AllocTrampoline(64);
+		RenderWorldHook::func = SKSE::GetTrampoline().write_call<5>(site, RenderWorldHook::thunk);
+		static KeySink sink;
+		if (auto* input = RE::BSInputDeviceManager::GetSingleton()) input->AddEventSink(&sink);
+		SKSE::log::info("Avatar drawing ready: hooked after Main::RenderWorld; Y switches to Steve's body (third person)");
+	}
+}

@@ -140,6 +140,10 @@ final class AvatarExporter implements SubmitNodeCollector {
 			var dispatcher = minecraft.getEntityRenderDispatcher();
 			dispatcher.prepare(camera, minecraft.crosshairPickEntity);
 			EntityRenderState state = dispatcher.extractEntity(player, partialTick);
+			// Ready Player-2: facing Minecraft +Z (body turn 0, head turn kept) and no name tag; Skyrim turns him to
+			// its own heading, because in Skyrim the visited world decides where he faces (master design 4.4 item 1a).
+			state.nameTag = null;
+			if (state instanceof LivingEntityRenderState living) living.bodyRot = 0.0F;
 			CameraRenderState cameraState = minecraft.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
 			// At the origin: positions come out relative to the player's feet.
 			dispatcher.submit(state, cameraState, 0.0, 0.0, 0.0, new PoseStack(), this);

@@ -16,6 +16,7 @@
 #include <detours/detours.h>
 
 #include "AvatarLink.h"
+#include "AvatarRender.h"
 #include "BlockTest.h"
 #include "Bridge.h"
 #include "PoseTest.h"
@@ -145,6 +146,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 			PoseTest::Install();
 			Bridge::Start();
 			AvatarLink::Start();
+			AvatarRender::Install();
 			SKSE::log::info("Game data loaded; background mode switches on whenever Skyrim is not the front window");
 			WatchFocus();
 		}

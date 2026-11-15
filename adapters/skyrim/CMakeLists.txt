@@ -24,7 +24,7 @@ include(${COMMONLIB_SRC_DIR}/cmake/CommonLibSSE.cmake)
 # Uses Address Library, so the plugin keeps working across Skyrim updates.
 add_commonlibsse_plugin(${PROJECT_NAME}
 	AUTHOR "Ready Player-2 contributors"
-	SOURCES src/plugin.cpp src/BlockTest.cpp src/Travel.cpp src/Bridge.cpp src/PoseTest.cpp src/AvatarLink.cpp
+	SOURCES src/plugin.cpp src/BlockTest.cpp src/Travel.cpp src/Bridge.cpp src/PoseTest.cpp src/AvatarLink.cpp src/AvatarRender.cpp
 )
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
 target_compile_definitions(${PROJECT_NAME} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
@@ -40,3 +40,6 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ${DETOURS_LIBRARY})
 # IXWebSocket (BSD-3-Clause), from vcpkg, without TLS: the bridge to the local hub (src/Bridge.cpp).
 find_package(ixwebsocket CONFIG REQUIRED)
 target_link_libraries(${PROJECT_NAME} PRIVATE ixwebsocket::ixwebsocket)
+
+# Direct3D 11 and its shader compiler (Windows SDK): drawing Steve inside Skyrim's frame (src/AvatarRender.cpp).
+target_link_libraries(${PROJECT_NAME} PRIVATE d3d11.lib d3dcompiler.lib)

@@ -1,0 +1,7 @@
+#pragma once
+
+// Draws Steve, as Minecraft posed him, in place of the player's body (step 5b-2). See AvatarRender.cpp.
+namespace AvatarRender
+{
+	void Install();  // after game data loads
+}

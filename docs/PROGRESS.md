@@ -29,7 +29,7 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. **Now: 5b-1** (avatar link built; owner test next; newest session entry).
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. **Now: 5b-1 and 5b-2 built, waiting for the owner's test** (Y key in Skyrim; newest session entry).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -75,7 +75,7 @@ Steps after Phase 1b (master design section 12):
   - [x] 5a. Go/no-go test PASSED (owner, November 14, 2026), cost measured, research note `docs/research/avatar-rendering.md`. Was: research and the Skyrim go/no-go test (parked Dragonborn keeps animating, driven from outside, pose read).
   - [~] 5b. Steve in Skyrim, first look (geometry streaming adapted from SkyCraft).
     - [~] 5b-1. Avatar link: Minecraft captures Steve every frame and sends him; Skyrim logs what arrives (built).
-    - [ ] 5b-2. Skyrim draws Steve in place of the player's body, with Skyrim's lighting.
+    - [~] 5b-2. Skyrim draws Steve in place of the player's body (built; Y key; simple lighting first, then SkyCraft's).
   - [ ] 5c. Steve moves like Steve.
   - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim).
 
@@ -85,7 +85,7 @@ Waiting on the owner:
 
 ## Sessions
 
-### 2026-11-14 (night 4): step 5b-1, the avatar link
+### 2026-11-14 (night 4): steps 5b-1 and 5b-2, Steve in Skyrim (built, untested)
 
 **Done**
 - Owner delegated the method choice ("if our method is better use it or a combination"). Claude chose a combination
@@ -104,8 +104,15 @@ Waiting on the owner:
 - Capturing in first person (SkyCraft only captures in third person) may leave parts out (UNVERIFIED).
 
 **Next**
-- Owner test 5b-1: start Skyrim and Minecraft, load both, wait 30 seconds, quit; Claude reads both logs.
-- Then 5b-2: send the atlas, lift Minecraft's cap while Steve is shown, and adapt SkyCraft's `WorldRender.cpp` to draw him.
+- 5b-2 (built after the owner said "keep going"; owner tests later): `adapters/skyrim/src/AvatarRender.cpp` hooks after
+  Main::RenderWorld (SkyCraft's AE hook point, call bytes checked first), draws Steve's batches into Skyrim's main scene
+  target with Skyrim's depth buffer, at the player's feet, turned to the player's heading (Minecraft now captures him
+  facing +Z with his head turn kept). The Y test key switches between the Dragonborn's body (its meshes hidden, the
+  skeleton keeps running) and Steve; third person only. Simple fixed lighting for now. Held items (block atlas) not drawn.
+- Owner test (5b-1 and 5b-2 together): Skyrim and Minecraft running, back in Skyrim, third person, press Y; screenshot.
+  Claude reads both logs (Skyrim: ReadyPlayer2.log; Minecraft: adapters/minecraft/run/logs/latest.log).
+- Then: fix what the test shows; Skyrim lighting from SkyCraft's shader; send the atlas (held items); lift Minecraft's
+  10 fps background cap while Steve is shown.
 
 ### 2026-11-14 (night 3): step 5a, the pose-streaming go/no-go test: GO
 
