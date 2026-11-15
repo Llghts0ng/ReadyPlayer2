@@ -1,6 +1,6 @@
 # Bridge messages, version 0.1
 
-*Status: PROPOSED (master design section 12, step 3; transport in 4.6). Machine-checkable version:
+*Status: JSON format DECIDED (owner, November 14, 2026); message set PROPOSED (master design section 12, step 3; transport in 4.6). Machine-checkable version:
 [bridge.schema.json](bridge.schema.json).*
 
 The **bridge** is how the game adapters on one PC talk to each other: each adapter connects to the
@@ -17,7 +17,7 @@ new game needs one adapter, not one link per pair of games (master design 4.13).
   running, so the games and the hub can start in any order.
 - The first message an adapter sends is `hello`. The hub answers with `welcome`.
 
-**Why JSON here, not Protobuf (PROPOSED):** these messages stay on one PC, are few, and are small. JSON
+**Why JSON here, not Protobuf (DECIDED):** these messages stay on one PC, are few, and are small. JSON
 needs no generated code in the three languages involved (C#, Java, C++) and the hub's log can be read
 as is. Protobuf stays planned for the hub-to-Nexus link (4.6), where size and speed matter. The
 message shapes below carry over to Protobuf unchanged if the bridge switches later.

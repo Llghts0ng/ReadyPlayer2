@@ -91,7 +91,7 @@ Abilities are built from a fixed vocabulary of effects (`damage`, `knockback`, `
 
 Adapter to local hub: local socket (WebSocket or gRPC). Hub to Nexus: QUIC or WebSocket with Protobuf.
 
-**Bridge version 0.1 (PROPOSED, built November 14, 2026):** adapters connect to the hub at `ws://127.0.0.1:47682/bridge` and send JSON messages ([protocol/bridge.md](protocol/bridge.md)). JSON rather than Protobuf on this local link: few, small messages, no generated code in C#, Java, and C++, and a readable hub log. Protobuf stays planned for hub to Nexus. The hub is a .NET console program for now (C#, like the importer it will run); whether the later launcher UI uses Tauri on top of it is still open (4.1).
+**Bridge version 0.1 (DECIDED: JSON on the local link, owner confirmed November 14, 2026; hub stack PROPOSED):** adapters connect to the hub at `ws://127.0.0.1:47682/bridge` and send JSON messages ([protocol/bridge.md](protocol/bridge.md)). JSON rather than Protobuf on this local link: few, small messages, no generated code in C#, Java, and C++, and a readable hub log. Protobuf stays planned for hub to Nexus. The hub is a .NET console program for now (C#, like the importer it will run); whether the later launcher UI uses Tauri on top of it is still open (4.1).
 
 ### 4.7 Hosting and performance (PROPOSED)
 
@@ -595,7 +595,8 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | 2026-11-14 | Skyrim adapter built on CommonLibSSE-NG 16.5.0 (GPL-3.0-or-later), Visual Studio 2022 Build Tools, vcpkg; SKSE 2.3.1 and Address Library 13 for Skyrim 1.7.104 | 11.3; Phase 1b, step 3. *SKSE 2.3.1 for 1.7.104 superseded the same day by the 1.6.1170 pin: SKSE 2.2.6.* |
 | 2026-11-14 | Phase 1b, step 2 passed: Skyrim keeps running behind Minecraft with `bAlwaysActive=1` in Skyrim.ini; minimized it costs about 8% CPU, 1.4% GPU, 1.8 GB RAM | Section 12. CPU and audio left for the step 3 plugin |
 | 2026-11-14 | Background frame cap applies only while nothing from that game is on screen; menus and composited avatars run at full frame rate | 4.11. Owner's requirement; rule PROPOSED |
-| 2026-11-14 | Bridge 0.1: local WebSocket hub (.NET), JSON messages, IXWebSocket in the Skyrim plugin, Java's built-in WebSocket in the Minecraft mod | 4.6, 11.3, `protocol/bridge.md`. PROPOSED by Claude; awaiting the owner's test and confirmation |
+| 2026-11-14 | Bridge 0.1: local WebSocket hub (.NET), JSON messages, IXWebSocket in the Skyrim plugin, Java's built-in WebSocket in the Minecraft mod | 4.6, 11.3, `protocol/bridge.md`. PROPOSED by Claude. Owner tested it in both games: works |
+| 2026-11-14 | JSON, not Protobuf, for messages between the adapters and the local hub | 4.6, `protocol/bridge.md`. DECIDED (owner). Protobuf stays planned for hub to Nexus; the .NET hub and the WebSocket libraries stay PROPOSED |
 | 2026-11-13 | Two-game cap: each player runs only the visited world plus their own home game; other avatars sampled from the viewer's install | Principle 18. Resolves O20. Makes sampling models and animations required (4.4, 4.10) |
 | 2026-11-13 | Only easily moddable games, each with full support for being visited and being a home; criteria checklist added | Principle 19, 11.4. Two-role idea not adopted |
 | 2026-11-13 | Scaling rules: one adapter per game, common formats as hubs (glTF, Ogg, the common language), items described by traits with per-item rules as overrides | 4.13, section 9. Known limits recorded |
