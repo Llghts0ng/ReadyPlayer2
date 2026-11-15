@@ -1,12 +1,14 @@
-// Ready Player-2 Skyrim adapter, version 0.2: Phase 1b, step 3b (master design 4.11).
+// Ready Player-2 Skyrim adapter, version 0.3: Phase 1b, step 3b (master design 4.11).
 //
 // Background mode: while Skyrim is not the front window (unfocused or minimized), the plugin
-//  - refuses every new sound request at the source (BSSoundHandle::Play and ::FadeInPlay), so nothing
-//    is loaded, decoded, or mixed, and stops the sounds already playing once, when Skyrim goes back;
+//  - stops Skyrim's XAudio2 audio engine, so no sound is decoded or mixed at all, and starts it again
+//    when Skyrim returns, with every sound continuing where it was. The audio device stays open.
+//    (Version 0.2 refused new sounds and stopped playing ones instead; Skyrim does not restart music
+//    or looping sounds on its own, so they stayed missing after returning. The owner caught this.)
 //  - caps the frame rate by making the frame-present call wait, which slows Skyrim's whole main
-//    loop (and so its CPU use) to the cap. The audio device itself is never removed.
+//    loop (and so its CPU use) to the cap.
 // Skyrim must keep running when unfocused: bAlwaysActive=1 in Skyrim.ini [General].
-// Functions are intercepted with Microsoft Detours (MIT). Addresses come from Address Library.
+// Present is intercepted with Microsoft Detours (MIT). Addresses come from Address Library.
 // The log is Documents\My Games\Skyrim Special Edition\SKSE\ReadyPlayer2.log.
 
 #include <detours/detours.h>
@@ -17,32 +19,31 @@ namespace
 	// Skyrim is on screen; that is always the case in this phase.
 	constexpr double kBackgroundFps = 10.0;
 
-	std::atomic_bool gBackground{ false };
-	std::atomic_uint64_t gBlockedSounds{ 0 };
+	std::atomic_bool     gBackground{ false };
 	std::atomic_uint64_t gBackgroundFrames{ 0 };
 
-	// --- Sound: refuse new sounds while in the background --------------------------------------
-	using PlayFn = bool (*)(RE::BSSoundHandle*);
-	using FadeInPlayFn = bool (*)(RE::BSSoundHandle*, std::uint16_t);
-	PlayFn       gPlay = nullptr;
-	FadeInPlayFn gFadeInPlay = nullptr;
-
-	bool HookedPlay(RE::BSSoundHandle* handle)
+	// --- Audio: stop and start Skyrim's XAudio2 engine ------------------------------------------
+	RE::IXAudio2* AudioEngine()
 	{
-		if (gBackground) {
-			++gBlockedSounds;
-			return false;
-		}
-		return gPlay(handle);
+		auto* platform = RE::BSAudioManager::QPlatformInstance();
+		auto* xaudio = platform ? skyrim_cast<RE::BSXAudio2Audio*>(platform) : nullptr;
+		return xaudio ? xaudio->XAudio : nullptr;
 	}
 
-	bool HookedFadeInPlay(RE::BSSoundHandle* handle, std::uint16_t fadeTimeMs)
+	void SetAudioEngine(bool running)
 	{
-		if (gBackground) {
-			++gBlockedSounds;
-			return false;
+		auto* engine = AudioEngine();
+		if (!engine) {
+			SKSE::log::error("Skyrim's XAudio2 engine was not found; audio is left running");
+			return;
 		}
-		return gFadeInPlay(handle, fadeTimeMs);
+		if (running) {
+			const auto result = engine->StartEngine();
+			SKSE::log::info("Audio engine started again ({})", result >= 0 ? "ok" : "FAILED");
+		} else {
+			engine->StopEngine();
+			SKSE::log::info("Audio engine stopped: nothing is decoded or mixed");
+		}
 	}
 
 	// --- Frame cap: wait in Present while in the background ------------------------------------
@@ -65,24 +66,8 @@ namespace
 		return gPresent(swapChain, syncInterval, flags);
 	}
 
-	template <class Fn>
-	bool Attach(Fn& original, Fn replacement, const char* name)
+	void InstallFrameCap()
 	{
-		DetourTransactionBegin();
-		DetourUpdateThread(::GetCurrentThread());
-		DetourAttach(reinterpret_cast<PVOID*>(&original), reinterpret_cast<PVOID>(replacement));
-		const LONG result = DetourTransactionCommit();
-		SKSE::log::info("Intercepted {}: {}", name, result == NO_ERROR ? "ok" : "FAILED");
-		return result == NO_ERROR;
-	}
-
-	void InstallHooks()
-	{
-		gPlay = reinterpret_cast<PlayFn>(REL::Relocation<std::uintptr_t>{ RELOCATION_ID(66355, 67616) }.address());
-		gFadeInPlay = reinterpret_cast<FadeInPlayFn>(REL::Relocation<std::uintptr_t>{ RELOCATION_ID(66384, 67645) }.address());
-		Attach(gPlay, &HookedPlay, "BSSoundHandle::Play");
-		Attach(gFadeInPlay, &HookedFadeInPlay, "BSSoundHandle::FadeInPlay");
-
 		auto* renderer = RE::BSGraphics::Renderer::GetRendererDataSingleton();
 		auto* swapChain = renderer ? renderer->renderWindows[0].swapChain : nullptr;
 		if (!swapChain) {
@@ -92,7 +77,11 @@ namespace
 		// IDXGISwapChain::Present is entry 8 in the swap chain's function table.
 		auto** vtable = *reinterpret_cast<void***>(swapChain);
 		gPresent = reinterpret_cast<PresentFn>(vtable[8]);
-		Attach(gPresent, &HookedPresent, "IDXGISwapChain::Present");
+		DetourTransactionBegin();
+		DetourUpdateThread(::GetCurrentThread());
+		DetourAttach(reinterpret_cast<PVOID*>(&gPresent), reinterpret_cast<PVOID>(&HookedPresent));
+		const LONG result = DetourTransactionCommit();
+		SKSE::log::info("Intercepted IDXGISwapChain::Present: {}", result == NO_ERROR ? "ok" : "FAILED");
 	}
 
 	// --- Watching front/background ---------------------------------------------------------------
@@ -107,15 +96,12 @@ namespace
 	void SetBackground(bool on)
 	{
 		gBackground = on;
+		// Audio engine calls run on Skyrim's main thread.
+		SKSE::GetTaskInterface()->AddTask([on] { SetAudioEngine(!on); });
 		if (on) {
-			// Stop what is already playing, once, on Skyrim's main thread.
-			SKSE::GetTaskInterface()->AddTask([] {
-				if (auto* audio = RE::BSAudioManager::GetSingleton()) audio->StopAllSounds();
-			});
-			SKSE::log::info("Skyrim is now in the background: background mode on (new sounds refused, frame cap {} fps)", kBackgroundFps);
+			SKSE::log::info("Skyrim is now in the background: background mode on (audio engine stopped, frame cap {} fps)", kBackgroundFps);
 		} else {
-			SKSE::log::info("Skyrim is now in front: background mode off ({} sounds refused, {} background frames)",
-				gBlockedSounds.exchange(0), gBackgroundFrames.exchange(0));
+			SKSE::log::info("Skyrim is now in front: background mode off ({} background frames)", gBackgroundFrames.exchange(0));
 		}
 	}
 
@@ -143,7 +129,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 
 	SKSE::GetMessagingInterface()->RegisterListener([](SKSE::MessagingInterface::Message* message) {
 		if (message->type == SKSE::MessagingInterface::kDataLoaded) {
-			InstallHooks();
+			InstallFrameCap();
 			SKSE::log::info("Game data loaded; background mode switches on whenever Skyrim is not the front window");
 			WatchFocus();
 		}
