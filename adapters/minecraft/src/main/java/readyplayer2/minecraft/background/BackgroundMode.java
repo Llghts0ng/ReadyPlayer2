@@ -43,6 +43,17 @@ public final class BackgroundMode {
 		ReadyPlayer2.LOGGER.info("Background mode on for {}", player.getName().getString());
 	}
 
+	/**
+	 * A player who joins inside limbo with no return spot in memory was left there by an earlier session
+	 * (the return spot is kept only in memory, so it is lost when Minecraft closes; owner's test, November 15,
+	 * 2026: the world looked like a grey void). Send them to the world spawn. Called on join.
+	 */
+	public static void rescueIfStranded(ServerPlayer player) {
+		if (!player.level().dimension().equals(LIMBO) || returnTo.containsKey(player.getUUID())) return;
+		ReadyPlayer2.LOGGER.info("Background mode: {} joined inside limbo without a way back; sending them to spawn", player.getName().getString());
+		leave(player);
+	}
+
 	public static void leave(ServerPlayer player) {
 		ServerPlayNetworking.send(player, new BackgroundPayload(false));
 		Spot spot = returnTo.remove(player.getUUID());

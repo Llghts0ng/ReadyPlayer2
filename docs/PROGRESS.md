@@ -70,7 +70,8 @@ Steps after Phase 1b (master design section 12):
   - [x] 4a. Trips and window swapping: owner confirmed, including the pointer fix.
   - [~] 4b. Portals you walk into (both worlds): postponed by the owner.
   - [~] 4c. Stone from Minecraft arrives in Skyrim through the ledger: postponed by the owner.
-    Fold in: Minecraft's background return spot is kept only in memory.
+    Fold in: Minecraft's background return spot is kept only in memory (stranded players are now sent to spawn on
+    joining; saving the spot properly is still to do).
 - [ ] 5. Avatar rendering (pose streaming, PROPOSED).
   - [x] 5a. Go/no-go test PASSED (owner, November 14, 2026), cost measured, research note `docs/research/avatar-rendering.md`. Was: research and the Skyrim go/no-go test (parked Dragonborn keeps animating, driven from outside, pose read).
   - [~] 5b. Steve in Skyrim, first look (geometry streaming adapted from SkyCraft).
@@ -116,7 +117,12 @@ Waiting on the owner:
   unknown; the player was in the overworld; suspected: capturing during normal play).
   Fixes (built): the plugin now searches the frame function for the call; Minecraft captures only while Skyrim asks
   (link version 2, "wantAvatar" flag set by the Y key).
-- Owner test 2: same steps; also say whether Minecraft still looks grey before and after pressing Y in Skyrim.
+- Owner test 2 (November 15, 00:17): Minecraft grey again before Y (owner's screenshot: sky, nothing below); H and Y
+  did nothing in Skyrim. Causes (Claude, from logs and saves): (1) the Minecraft player was saved inside
+  `readyplayer2:limbo` by an earlier trip (the known "return spot only in memory" issue); not the Steve code. Fix
+  (built): on joining, a player in limbo with no return spot goes to the world spawn. (2) Skyrim was not started by the
+  RP2 3 shortcut: SKSE's log and the installed plugin are still from 23:22 last night, so the new plugin never loaded.
+- Owner test 3: start Skyrim with the RP2 3 Desktop shortcut, then Minecraft with RP2 2; Y in Skyrim (third person).
   Claude reads both logs (Skyrim: ReadyPlayer2.log; Minecraft: adapters/minecraft/run/logs/latest.log).
 - Then: fix what the test shows; Skyrim lighting from SkyCraft's shader; send the atlas (held items); lift Minecraft's
   10 fps background cap while Steve is shown.

@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import java.util.Optional;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -54,6 +55,7 @@ public class ReadyPlayer2 implements ModInitializer {
 			}
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> shout.ifPresent(s -> s.tick(server)));
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> BackgroundMode.rescueIfStranded(handler.getPlayer()));
 
 		// "/rp2 shout [words]" shouts that many words as if the key were held; "/rp2 cooldown" clears your cooldown.
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
