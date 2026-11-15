@@ -9,13 +9,10 @@ of "Sessions" and update "Current phase and next step" and "Tasks". Decisions go
 **Phase 1b: home-game feasibility (prototype 5's core tests, moved up).** Plan: master design section 12.
 Phase 1 (prototype 1) is finished and tagged `prototype-1`.
 
-**Next step: set up the Skyrim 1.6.1170 test copy, then Phase 1b, step 3a.** Versions are now pinned:
-Minecraft 26.3, Skyrim 1.6.1170 (master design 7.4). Steps: (1) copy the Steam Skyrim folder to
-`C:\Games\Skyrim RP2`; (2) the owner runs three `download_depot` commands in Steam's console;
-(3) check the file counts (489831: 16 files, 489832: 26, 489833: only the exe) and copy them into the
-test copy only; (4) install SKSE 2.2.6 (already downloaded from skse.silverlock.org), Address Library
-(owner downloads from Nexus), and `ReadyPlayer2.dll`, listing every file in
-`docs/skyrim-installed-files.md`; (5) start the test copy through `skse64_loader.exe` and read the log.
+**Next step: Phase 1b, step 3b.** Skyrim background mode in the plugin: while Skyrim is in the
+background, block its sound requests at the source and cap its frame rate (lifted while anything
+of it is on screen, master design 4.11); then measure "Minecraft + Skyrim background" and check that
+a low frame rate is safe. Start the test copy with `C:\Games\Skyrim RP2\skse64_loader.exe`.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -43,8 +40,8 @@ Phase 1b (home-game feasibility, master design section 12):
   Known issue: 30-second loading screen when entering background mode.
 - [x] 2. Skyrim behind Minecraft without a plugin: passed (minimized: 8.2% CPU, 1.4% GPU, 1.8 GB RAM;
   `bAlwaysActive=1` must be in Skyrim.ini).
-- [ ] 3. Skyrim modding setup and an SKSE plugin that skips rendering and sound. Includes checking SKSE
-  and CommonLibSSE support for Skyrim 1.7.104 (master design 7.4).
+- [~] 3. Skyrim modding setup and an SKSE plugin that skips rendering and sound. 3a passed: toolchain,
+  1.6.1170 test copy, plugin loads and detects background/front (owner confirmed). Next: 3b.
   Partly answered: Address Library v13 supports it; CommonLibSSE-GG fork supports 1.7.99.
 
 Waiting on the owner:
@@ -87,6 +84,9 @@ Waiting on the owner:
   is also backed up as `ContentCatalog.txt.rp2-backup-2026-11-14`). The file is shared with the Steam
   1.7.104 install, which should rebuild its own; if 1.7 play has Creation Club problems, restore the
   backup. Switching between the two versions will need this file swapped each time (the hub's job later).
+
+- Owner tested the 1.6.1170 copy: Lightsong's save loads, the game plays normally, and keeps running
+  when tabbed out; the plugin logged every switch between front and background. Step 3a passed.
 
 **Broken or unconfirmed**
 - Entering background mode shows "Loading terrain" for 30 seconds (Minecraft waits to draw the new

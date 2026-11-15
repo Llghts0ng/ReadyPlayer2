@@ -415,7 +415,7 @@ The design now rests on running the home game in the background (principle 17), 
    | Minimized | 8.2% | 1.4% | 1.8 GB | 1.6 GB |
 
    Minimizing alone stops most of Skyrim's drawing (GPU down about 90%). CPU (about 8%) and audio are unchanged, so the step 3 plugin targets CPU (a frame cap and skipping world updates) and blocking sound. A capped low frame rate was not tested: Skyrim has no built-in cap, so that also moves to step 3.
-3. **Skyrim behind Minecraft, with an SKSE plugin.** Skip its 3D rendering and block its sound requests. This needs the Skyrim modding setup, so Phase 2's steps 1 and 2 (version check, toolchain) move here.
+3. **Skyrim behind Minecraft, with an SKSE plugin.** Skip its 3D rendering and block its sound requests. This needs the Skyrim modding setup, so Phase 2's steps 1 and 2 (version check, toolchain) move here. *Step 3a passed November 14, 2026: toolchain built (Visual Studio 2022 Build Tools, vcpkg, CommonLibSSE-NG 16.5.0), the Skyrim 1.6.1170 test copy runs, and `ReadyPlayer2.dll` loads through SKSE 2.2.6 and detects when Skyrim goes to the background (owner confirmed; the save loads and plays). Next: 3b, sound blocking and a frame cap.*
 4. **Record the results and decide:** confirm principle 17 or take the fallback decision (translate the avatar's own state), and set the hardware requirement.
 
 **Phase 2: Steve in Skyrim (prototype 2)**
@@ -548,6 +548,7 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | 2026-11-13 | Sample first: anything in a supported game is sampled, never hand-recreated; generic converters and players only; placeholders temporary | Principle 14; 4.10 updated. Prototype 1's look, tuning, and name are now placeholders (8.1) |
 | 2026-11-13 | Sampling plan approved and version 1 built: .NET importer with Mutagen and FFmpeg; generic shout translator with condition support in the Minecraft adapter; cache resource pack loaded by a client mixin | 8.2. Translation numbers PROPOSED; visuals and the spoken voice still placeholders |
 | 2026-11-14 | Phase 1b, step 1 passed: Minecraft in background mode costs about 0.4% CPU, 0.2% GPU, and 2.3 GB RAM behind Skyrim on the owner's PC | Section 12. Known issue: 30-second loading screen when entering |
+| 2026-11-14 | Phase 1b, step 3a passed: our SKSE plugin loads in the Skyrim 1.6.1170 test copy and tracks front/background | Section 12 |
 | 2026-11-14 | Version pins: Minecraft 26.3; Skyrim 1.6.1170, in a separate downgraded test copy | 7.4, 8.1. Owner delegated ("do what is best for the project's success"). 1.6.1170 is the only version both multiplayer layers support; 1.7.104 would rule out SkyMP |
 | 2026-11-14 | Skyrim plugins are copied straight into `Data\SKSE\Plugins` with every added file listed, not installed through Mod Organizer 2 | Owner left it to Claude ("whatever is better for getting it to work"); MO2's support for Skyrim 1.7 is unconfirmed |
 | 2026-11-14 | Skyrim adapter built on CommonLibSSE-NG 16.5.0 (GPL-3.0-or-later), Visual Studio 2022 Build Tools, vcpkg; SKSE 2.3.1 and Address Library 13 for Skyrim 1.7.104 | 11.3; Phase 1b, step 3 |
