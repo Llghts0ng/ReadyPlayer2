@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.21)
 project(
 	ReadyPlayer2
 	LANGUAGES CXX
-	VERSION 0.1.0
+	VERSION 0.2.0
 )
 
 set(CMAKE_CXX_STANDARD 23)
@@ -30,3 +30,9 @@ target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
 target_compile_definitions(${PROJECT_NAME} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 target_precompile_headers(${PROJECT_NAME} PRIVATE include/PCH.h)
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+# Microsoft Detours (MIT), from vcpkg: intercepts Skyrim functions for background mode.
+find_path(DETOURS_INCLUDE_DIRS "detours/detours.h" REQUIRED)
+find_library(DETOURS_LIBRARY detours REQUIRED)
+target_include_directories(${PROJECT_NAME} PRIVATE ${DETOURS_INCLUDE_DIRS})
+target_link_libraries(${PROJECT_NAME} PRIVATE ${DETOURS_LIBRARY})
