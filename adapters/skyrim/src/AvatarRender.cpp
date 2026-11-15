@@ -588,7 +588,7 @@ float4 PSMain(VSOut i) : SV_Target0
 		}
 		const auto site = calls[0];
 		SKSE::log::info("Avatar drawing: Main::RenderWorld's call found at frame function +0x{:X}", site - func);
-		SKSE::AllocTrampoline(64);
+		SKSE::AllocTrampoline(256);  // also SteveCamera's hooks (up to 4 call sites)
 		RenderWorldHook::func = SKSE::GetTrampoline().write_call<5>(site, RenderWorldHook::thunk);
 		static KeySink sink;
 		if (auto* input = RE::BSInputDeviceManager::GetSingleton()) input->AddEventSink(&sink);

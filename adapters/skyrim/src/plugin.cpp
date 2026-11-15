@@ -21,6 +21,7 @@
 #include "Overlay.h"
 #include "Bridge.h"
 #include "PoseTest.h"
+#include "SteveCamera.h"
 #include "SteveControls.h"
 #include "Travel.h"
 
@@ -154,6 +155,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 			AvatarLink::Start();
 			AvatarRender::Install();
 			SteveControls::Install();
+			SteveCamera::Install();
 			SKSE::log::info("Game data loaded; background mode switches on whenever Skyrim is not the front window");
 			WatchFocus();
 		}

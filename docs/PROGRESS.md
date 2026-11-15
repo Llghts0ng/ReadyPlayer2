@@ -127,6 +127,12 @@ Waiting on the owner:
   (SkyUI may differ); with Minecraft full screen the HUD is stretched and the pointer is off.
 - Movement keys still move Skyrim's character (5e-4), attacks are still Skyrim's (5e-2).
 
+**Owner test 1 (November 15):** HUD and inventory work over Skyrim. Problem: Steve's third-person view is far more
+zoomed in than Minecraft's. Fix (built, untested): `SteveCamera.cpp` hooks after PlayerCamera::Update (SkyCraft's
+call-site method) and, in third person while Steve is shown, puts the camera 4 blocks straight back from his eyes
+(1.62 blocks up, 1.27 sneaking), no shoulder offset, pulled in by a ray against Skyrim's world (camera layer, 0.1
+block margin), keeping Skyrim's look direction.
+
 **Next**
 - Owner test of 5e-1 (both games through the RP2 shortcuts, Y in Skyrim): Minecraft's hotbar, hearts and hunger on
   Skyrim's screen; 1-9 and the wheel change the slot; E opens Minecraft's inventory with a working pointer; T chat

@@ -1,0 +1,104 @@
+// Step 5e-1 follow-up (owner's test, November 15, 2026: Steve's third-person view in Skyrim was far more zoomed in
+// than Minecraft's). While Steve is shown and Skyrim's camera is in third person, the camera is put where
+// Minecraft's F5 camera would be: 4 blocks straight back from Steve's eyes along the look direction, no shoulder
+// offset, pulled in when something is in the way (Minecraft's Camera.getMaxZoom does the same against blocks; here
+// a ray against Skyrim's world). Skyrim's own look direction (the mouse) is kept.
+//
+// The hook after PlayerCamera::Update follows SkyCraft's Game.cpp (MIT; third_party/skycraft.md): the function is
+// called directly, so its call sites are found in the game's code and redirected. When Minecraft's movement comes
+// (step 5e-4) the camera will follow Minecraft's own eye and camera mode, as in SkyCraft.
+
+#include "SteveCamera.h"
+
+#include "AvatarRender.h"
+
+namespace SteveCamera
+{
+	namespace
+	{
+		constexpr float kUnitsPerBlock = 70.0f;
+		constexpr float kDistanceBlocks = 4.0f;         // Minecraft's third-person camera distance
+		constexpr float kEyeBlocks = 1.62f;             // Minecraft player's eye height
+		constexpr float kSneakEyeBlocks = 1.27f;        // ... while sneaking
+		constexpr float kWallMarginUnits = 0.1f * 70.0f;  // Minecraft keeps the camera 0.1 block off what it hits
+
+		// How far back the camera can go before Skyrim's world is in the way (Skyrim units).
+		float FreeDistance(RE::PlayerCharacter* a_player, const RE::NiPoint3& a_from, const RE::NiPoint3& a_to)
+		{
+			auto* cell = a_player->GetParentCell();
+			auto* world = cell ? cell->GetbhkWorld() : nullptr;
+			const float full = a_from.GetDistance(a_to);
+			if (!world) return full;
+			RE::bhkPickData pick{};
+			const float     s = RE::bhkWorld::GetWorldScale();
+			pick.rayInput.from = RE::hkVector4(a_from.x * s, a_from.y * s, a_from.z * s, 0.0f);
+			pick.rayInput.to = RE::hkVector4(a_to.x * s, a_to.y * s, a_to.z * s, 0.0f);
+			// The camera's collision layer, in the player's own group so the player's body is not hit.
+			RE::CFilter filter{};
+			a_player->GetCollisionFilterInfo(filter);
+			RE::CFilter rayFilter{};
+			rayFilter.SetSystemGroup(filter.GetSystemGroup());
+			rayFilter.SetCollisionLayer(RE::COL_LAYER::kCameraPick);
+			pick.rayInput.filterInfo = rayFilter;
+			{
+				RE::BSReadLockGuard lock(world->worldLock);
+				world->PickObject(pick);
+			}
+			if (!pick.rayOutput.HasHit()) return full;
+			return std::max(0.0f, pick.rayOutput.hitFraction * full - kWallMarginUnits);
+		}
+
+		void Place(RE::PlayerCamera* a_camera)
+		{
+			if (!AvatarRender::SteveShown() || !a_camera->cameraRoot || !a_camera->IsInThirdPerson()) return;
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			auto* body = player ? player->Get3D(false) : nullptr;
+			if (!body) return;
+			auto*       root = a_camera->cameraRoot.get();
+			const auto& r = root->world.rotate;
+			const RE::NiPoint3 forward{ r.entry[0][0], r.entry[1][0], r.entry[2][0] };  // the camera looks along local X
+			RE::NiPoint3       eye = body->world.translate;
+			eye.z += (player->IsSneaking() ? kSneakEyeBlocks : kEyeBlocks) * kUnitsPerBlock;
+			const RE::NiPoint3 wanted = eye - forward * (kDistanceBlocks * kUnitsPerBlock);
+			const RE::NiPoint3 pos = eye - forward * FreeDistance(player, eye, wanted);
+			// SkyCraft's way of moving the camera: the root's translation (local too when its parent is the world
+			// origin), Skyrim's cached camera position, then the transform pushed down to the render camera.
+			if (!root->parent || root->parent->world.translate.Length() < 0.001f) root->local.translate = pos;
+			root->world.translate = pos;
+			a_camera->GetRuntimeData2().pos = pos;
+			RE::NiUpdateData update{};
+			root->UpdateDownwardPass(update, 0);
+		}
+
+		struct PlayerCameraUpdateHook
+		{
+			static void thunk(RE::PlayerCamera* a_this)
+			{
+				func(a_this);
+				Place(a_this);
+			}
+			static inline REL::Relocation<decltype(thunk)> func;
+		};
+	}
+
+	void Install()
+	{
+		const auto target = REL::Relocation<std::uintptr_t>{ RELOCATION_ID(49852, 50784) }.address();
+		const auto text = REL::Module::get().segment(REL::Segment::textx);
+		const auto base = text.address();
+		const auto* code = reinterpret_cast<const std::uint8_t*>(base);
+		std::vector<std::uintptr_t> sites;
+		for (std::size_t i = 0; i + 5 <= text.size(); ++i) {
+			if (code[i] != 0xE8) continue;
+			std::int32_t rel;
+			std::memcpy(&rel, code + i + 1, 4);
+			if (base + i + 5 + static_cast<std::intptr_t>(rel) == target) sites.push_back(base + i);
+		}
+		if (sites.empty() || sites.size() > 4) {
+			SKSE::log::warn("Steve camera: found {} calls to PlayerCamera::Update (expected 1 to 4); camera left as Skyrim's", sites.size());
+			return;
+		}
+		for (const auto site : sites) PlayerCameraUpdateHook::func = SKSE::GetTrampoline().write_call<5>(site, PlayerCameraUpdateHook::thunk);
+		SKSE::log::info("Steve camera ready ({} call sites): third person sits where Minecraft's would, 4 blocks back", sites.size());
+	}
+}
