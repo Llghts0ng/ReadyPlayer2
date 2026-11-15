@@ -11,10 +11,11 @@ Phase 1 (prototype 1) is finished and tagged `prototype-1`.
 
 **Phase 1b is finished** (both directions work; master design section 12).
 
-**Next step: Phase 2 (prototype 2), Steve in Skyrim.** Steve places and removes a block in the
-Skyrim 1.6.1170 test copy, using Minecraft's real textures and sounds sampled from the owner's
-install; then test how NPCs behave around blocks and what happens to save files. Before
-prototype 3: check Skyrim Together Reborn and SkyMP support for 1.6.1170.
+**Next step: the Steve-block feasibility test** (step 1 of the revised order, master design section 12).
+In the Skyrim 1.6.1170 test copy, a temporary test key places one stone block (Minecraft's real stone
+texture, sampled from the owner's install) and another removes it; then check save/load and how NPCs
+react. Known follow-ups: Skyrim's background mode still renders the world at 10 fps, and parks the
+character nowhere safe; both are step 2 (safe home).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
