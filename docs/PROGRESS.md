@@ -138,7 +138,13 @@ Waiting on the owner:
 - Built next (untested): held items, since Minecraft sends its block and item atlas once per Skyrim session (texture 0;
   textures now carry a version so Skyrim remakes changed ones); attack swing, since an attack starting in Skyrim calls
   Minecraft's own swing exactly as its attack key does (held item's attack animation). Ring now 64 MB (link version 5).
-- Owner test 6: hold an item in Minecraft (sword, torch, block), then in Skyrim attack; check it shows and he swings.
+- Owner test 6 (November 15): **held items show and he swings**. Problems: quick attacks swing only once; items can only
+  be switched in Minecraft; first person shows the Dragonborn; swimming not animated. Fixes (built, untested; link
+  version 6): every swing Skyrim starts is counted (also inside a combo); keys 1-9 in Skyrim pick the Minecraft hotbar
+  slot (Skyrim's favourites on those keys still fire); first person hides the Dragonborn's first-person meshes and
+  draws Minecraft's own first-person arm and held item (captured from FirstPersonHandsAndItemsRenderer, Minecraft view
+  space on Skyrim's camera axes, drawn over everything); swimming and moving in Skyrim uses Minecraft's swim pose.
+- Owner test 7: quick attacks; keys 1-9; first person (arm, item, swing); swimming.
   Claude reads both logs (Skyrim: ReadyPlayer2.log; Minecraft: adapters/minecraft/run/logs/latest.log).
 - Then: fix what the test shows; Skyrim lighting from SkyCraft's shader; send the atlas (held items); lift Minecraft's
   10 fps background cap while Steve is shown.

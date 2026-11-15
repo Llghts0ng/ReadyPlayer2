@@ -90,6 +90,36 @@ public final class AvatarLink {
 		s.set(JAVA_INT, H_MC_BODY_VALID, valid ? 1 : 0);
 	}
 
+	private static int flags() {
+		MemorySegment s = shm;
+		return s == null ? 0 : s.get(JAVA_INT, H_MOTION_FLAGS);
+	}
+
+	public static boolean skyrimSwimming() {
+		return (flags() & 4) != 0;
+	}
+
+	public static boolean skyrimFirstPerson() {
+		return (flags() & 8) != 0;
+	}
+
+	/** Counts the swings Skyrim has started (Minecraft swings once per new count). */
+	public static int attackCount() {
+		MemorySegment s = shm;
+		return s == null ? 0 : s.get(JAVA_INT, H_ATTACK_COUNT);
+	}
+
+	/** Counts hotbar key presses in Skyrim; hotbarSlot() is the slot last chosen (0-8). */
+	public static int hotbarSeq() {
+		MemorySegment s = shm;
+		return s == null ? 0 : s.get(JAVA_INT, H_HOTBAR_SEQ);
+	}
+
+	public static int hotbarSlot() {
+		MemorySegment s = shm;
+		return s == null ? 0 : s.get(JAVA_INT, H_HOTBAR_SLOT);
+	}
+
 	/** True while Steve attacks in Skyrim. */
 	public static boolean skyrimAttacking() {
 		MemorySegment s = shm;

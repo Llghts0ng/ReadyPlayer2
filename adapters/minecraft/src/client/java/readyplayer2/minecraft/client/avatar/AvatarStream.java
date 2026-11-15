@@ -33,7 +33,8 @@ public final class AvatarStream {
 	private static boolean drivenBySkyrim;
 	private static float walkPos, walkPosOld, walkSpeed;
 	private static float bodyYaw, bodyYawOld;
-	private static boolean wasAttacking;
+	private static int lastAttackCount, lastHotbarSeq;
+	private static float swimAmount, swimAmountOld;
 	private static int atlasSentTo;  // the Skyrim process that has our atlas
 	private static double tickCarry;
 	private static long lastNanos;
@@ -60,6 +61,15 @@ public final class AvatarStream {
 	/** The head's turn relative to the body (Minecraft's "net head yaw"), at most 50 degrees either way. */
 	static float netHeadYaw() {
 		return Mth.clamp(Mth.wrapDegrees(AvatarLink.lookYaw() - bodyYaw()), -MAX_HEAD_TURN, MAX_HEAD_TURN);
+	}
+
+	/** Swimming in Skyrim and moving: Minecraft's swim pose (standing still in water he treads water upright). */
+	static boolean swimming() {
+		return AvatarLink.skyrimSwimming() && AvatarLink.skyrimSpeed() > 10.0F;
+	}
+
+	static float swimAmount() {
+		return swimAmountOld + (swimAmount - swimAmountOld) * (float) tickCarry;
 	}
 
 	static float headPitch() {
@@ -89,6 +99,9 @@ public final class AvatarStream {
 			walkPosOld = walkPos;
 			walkSpeed += (target - walkSpeed) * 0.4F;
 			walkPos += walkSpeed;
+			// Swimming (vanilla Player.updateSwimAmount): eases 9% of the way a tick, in or out of the swim pose.
+			swimAmountOld = swimAmount;
+			swimAmount = swimming() ? Math.min(1.0F, swimAmount + 0.09F) : Math.max(0.0F, swimAmount - 0.09F);
 
 			bodyYawOld = bodyYaw;
 			float bodyTarget = bodyYaw;
@@ -115,14 +128,21 @@ public final class AvatarStream {
 		if (!drivenBySkyrim) bodyYaw = bodyYawOld = AvatarLink.lookYaw();  // start facing the camera when Skyrim takes over
 		advance();
 		AvatarLink.setBodyYaw(bodyYaw(), drivenBySkyrim);
-		// An attack starting in Skyrim swings his arm exactly as Minecraft's attack key does (its own swing, with the
-		// held item's attack animation), so the swing's length and look follow Minecraft's rules.
-		boolean attacking = drivenBySkyrim && AvatarLink.skyrimAttacking();
-		if (attacking && !wasAttacking) {
+		// Each swing Skyrim starts swings his arm exactly as Minecraft's attack key does (its own swing, with the held
+		// item's attack animation), so the swing's length and look follow Minecraft's rules. Counted, not a yes/no
+		// flag: quick attacks run into each other in Skyrim (owner's test 6: only the first one swung).
+		int attacks = AvatarLink.attackCount();
+		if (drivenBySkyrim && attacks != lastAttackCount) {
 			ItemStack held = minecraft.player.getMainHandItem();
 			minecraft.player.swing(InteractionHand.MAIN_HAND, held.getOrDefault(DataComponents.ATTACK_ANIMATION, SwingAnimation.DEFAULT), false);
 		}
-		wasAttacking = attacking;
+		lastAttackCount = attacks;
+		// Hotbar keys 1-9 pressed in Skyrim choose his hotbar slot (owner's test 6: no tabbing to Minecraft).
+		int hotbar = AvatarLink.hotbarSeq();
+		if (hotbar != lastHotbarSeq && AvatarLink.hotbarSlot() >= 0 && AvatarLink.hotbarSlot() <= 8) {
+			minecraft.player.getInventory().setSelectedSlot(AvatarLink.hotbarSlot());
+		}
+		lastHotbarSeq = hotbar;
 		if (atlas == null || atlas.stale(minecraft)) {
 			atlas = SkyAtlas.build(minecraft);
 			atlasSentTo = 0;
@@ -134,7 +154,7 @@ public final class AvatarStream {
 			ReadyPlayer2.LOGGER.info("Avatar link: sent the {}x{} block and item atlas to Skyrim ({})", atlas.width, atlas.height, ok ? "ok" : "FAILED");
 			atlasSentTo = AvatarLink.skyrimPid();  // once either way: a failure is logged, not retried every frame
 		}
-		AvatarExporter.frame(minecraft, atlas, minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+		AvatarExporter.frame(minecraft, atlas, minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false), drivenBySkyrim && AvatarLink.skyrimFirstPerson());
 		frames++;
 		long now = System.currentTimeMillis();
 		if (now >= nextReport) {

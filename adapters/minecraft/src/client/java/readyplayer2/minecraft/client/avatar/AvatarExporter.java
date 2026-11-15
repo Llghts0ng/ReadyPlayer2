@@ -45,6 +45,7 @@ import net.minecraft.client.renderer.gizmos.DrawableGizmoPrimitives;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -101,6 +102,8 @@ final class AvatarExporter implements SubmitNodeCollector {
 	private static boolean warnedEntity;
 
 	private static final AvatarExporter AVATAR = new AvatarExporter();
+	private static final AvatarExporter HAND = new AvatarExporter();  // Ready Player-2: first-person hand
+	private static boolean warnedHand;
 
 	private final Map<Long, Batch> batches = new HashMap<>();
 	private final Capture capture = new Capture();
@@ -118,11 +121,49 @@ final class AvatarExporter implements SubmitNodeCollector {
 		UNUSABLE.clear();
 		nextTextureId = 1;
 		AVATAR.shown = false;
+		HAND.shown = false;
 		movingBlocks = null;
 	}
 
-	public static void frame(Minecraft minecraft, SkyAtlas atlas, float partialTick) {
+	public static void frame(Minecraft minecraft, SkyAtlas atlas, float partialTick, boolean firstPerson) {
 		AVATAR.exportAvatar(minecraft, atlas, partialTick);
+		if (firstPerson) {
+			HAND.exportHand(minecraft, atlas, partialTick);
+		} else {
+			HAND.sendEmpty(AvatarProto.REN_HAND, false);
+		}
+	}
+
+	/**
+	 * Ready Player-2: Steve's first-person arm and held item, exactly as Minecraft draws them (swing, bob, equip and
+	 * eat animations), in Minecraft's view space (blocks; x right, y up, -z forward), for Skyrim's first person.
+	 * Captured through the same collector as the body, from Minecraft's own FirstPersonHandsAndItemsRenderer.
+	 */
+	private void exportHand(Minecraft minecraft, SkyAtlas atlas, float partialTick) {
+		this.atlas = atlas;
+		var player = minecraft.player;
+		if (player == null) {
+			this.sendEmpty(AvatarProto.REN_HAND, false);
+			return;
+		}
+		this.begin();
+		try {
+			var dispatcher = minecraft.getEntityRenderDispatcher();
+			dispatcher.prepare(minecraft.gameRenderer.mainCamera(), minecraft.crosshairPickEntity);
+			PlayerRenderState playerState = new PlayerRenderState();
+			playerState.hasPlayer = true;
+			if (dispatcher.extractEntity(player, partialTick) instanceof AvatarRenderState avatarState) playerState.avatarRenderState = avatarState;
+			player.firstPersonHandsAndItems().extractRenderState(player, partialTick, playerState.firstPersonHandsAndItems);
+			minecraft.gameRenderer.firstPersonHandsAndItemsRenderer.submitHandsWithItems(partialTick, new PoseStack(), this, playerState,
+				playerState.firstPersonHandsAndItems);
+		} catch (RuntimeException e) {
+			if (!warnedHand) {
+				warnedHand = true;
+				ReadyPlayer2.LOGGER.warn("Avatar: couldn't capture the first-person hand", e);
+			}
+			return;
+		}
+		this.send(AvatarProto.REN_HAND, null);
 	}
 
 	// ---- the two captures -------------------------------------------------------------------------
@@ -153,7 +194,13 @@ final class AvatarExporter implements SubmitNodeCollector {
 					living.yRot = AvatarStream.netHeadYaw();  // the head follows Skyrim's camera, at most 50 degrees off the body
 					living.xRot = AvatarStream.headPitch();
 					living.pose = AvatarLink.skyrimSneaking() ? Pose.CROUCHING : Pose.STANDING;
-					if (state instanceof HumanoidRenderState humanoid) humanoid.isCrouching = AvatarLink.skyrimSneaking();
+					if (state instanceof HumanoidRenderState humanoid) {
+						humanoid.isCrouching = AvatarLink.skyrimSneaking();
+						// Swimming in Skyrim: Minecraft's swim pose, eased in and out as Minecraft does (owner's test 6).
+						humanoid.swimAmount = AvatarStream.swimAmount();
+						humanoid.isVisuallySwimming = AvatarStream.swimming();
+						if (AvatarStream.swimming()) living.pose = Pose.SWIMMING;
+					}
 				}
 			}
 			CameraRenderState cameraState = minecraft.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;

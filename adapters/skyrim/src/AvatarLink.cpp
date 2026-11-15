@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 5;
+		constexpr std::uint32_t kVersion = 6;
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -25,14 +25,18 @@ namespace AvatarLink
 			std::uint64_t skyrimHeartbeatMs, mcHeartbeatMs;
 			std::uint32_t wantAvatar;   // 1 while Skyrim shows Steve: only then does Minecraft capture him
 			float         speed;        // how fast Skyrim moves him, horizontally (Skyrim units per second)
-			std::uint32_t motionFlags;  // bit 0: sneaking; bit 1: attacking
+			std::uint32_t motionFlags;  // bit 0: sneaking; bit 1: attacking; bit 2: swimming; bit 3: first person
 			float         lookYaw;      // where Skyrim's camera looks (heading)
 			float         lookPitch;    // and up or down (degrees, positive down)
 			float         moveYaw;      // the direction he last moved in (heading)
 			float         mcBodyYaw;    // Minecraft -> Skyrim: his body heading by Minecraft's rules
 			std::uint32_t mcBodyValid;  // Minecraft -> Skyrim: 1 while mcBodyYaw is in use
+			std::uint32_t attackCount;  // +1 for each swing Skyrim starts (Minecraft swings once per new count)
+			std::uint32_t hotbarSeq;    // +1 for each hotbar key pressed in Skyrim
+			std::uint32_t hotbarSlot;   // the hotbar slot last chosen, 0-8
+			std::uint32_t pad;
 		};
-		static_assert(sizeof(Header) == 0x40);
+		static_assert(sizeof(Header) == 0x50);
 
 		constexpr std::uint64_t kOffRing = 0x100;
 		constexpr std::uint64_t kRingHead = 0x00, kRingTail = 0x40, kRingData = 0x80;
@@ -45,7 +49,8 @@ namespace AvatarLink
 			kPad = 0,
 			kAtlas = 1,
 			kTexture = 4,
-			kAvatar = 5
+			kAvatar = 5,
+			kHand = 10  // ours: the first-person arm and held item, in Minecraft view space
 		};
 
 
@@ -56,6 +61,8 @@ namespace AvatarLink
 		std::unordered_map<std::uint32_t, Texture> gTextures;
 		std::vector<Batch>  gBatches;   // Steve this frame
 		std::vector<Vertex> gVertices;
+		std::vector<Batch>  gHandBatches;  // his first-person hand this frame
+		std::vector<Vertex> gHandVertices;
 		std::uint64_t       gAvatarMessages = 0, gEmptyAvatars = 0, gOtherMessages = 0, gBadMessages = 0;
 		bool                gMinecraftSeen = false;
 		std::uint32_t       gLastMcPid = 0;
@@ -68,11 +75,12 @@ namespace AvatarLink
 			return std::atomic_ref<std::uint64_t>(*reinterpret_cast<std::uint64_t*>(gView + kOffRing + offset));
 		}
 
-		void OnAvatar(const std::uint8_t* p, std::uint32_t bytes)
+		// A mesh message (Steve's body, or his first-person hand): batches, then vertices.
+		bool OnMesh(const std::uint8_t* p, std::uint32_t bytes, std::vector<Batch>& a_batches, std::vector<Vertex>& a_vertices)
 		{
 			if (bytes < 8) {
 				++gBadMessages;
-				return;
+				return false;
 			}
 			std::uint32_t batchCount, vertexCount;
 			std::memcpy(&batchCount, p, 4);
@@ -80,14 +88,20 @@ namespace AvatarLink
 			const std::uint64_t need = 8ull + batchCount * sizeof(Batch) + std::uint64_t(vertexCount) * sizeof(Vertex);
 			if (need != bytes) {
 				++gBadMessages;
-				return;
+				return false;
 			}
+			a_batches.resize(batchCount);
+			a_vertices.resize(vertexCount);
+			std::memcpy(a_batches.data(), p + 8, batchCount * sizeof(Batch));
+			std::memcpy(a_vertices.data(), p + 8 + batchCount * sizeof(Batch), std::size_t(vertexCount) * sizeof(Vertex));
+			return true;
+		}
+
+		void OnAvatar(const std::uint8_t* p, std::uint32_t bytes)
+		{
+			if (!OnMesh(p, bytes, gBatches, gVertices)) return;
 			++gAvatarMessages;
-			if (batchCount == 0) ++gEmptyAvatars;
-			gBatches.resize(batchCount);
-			gVertices.resize(vertexCount);
-			std::memcpy(gBatches.data(), p + 8, batchCount * sizeof(Batch));
-			std::memcpy(gVertices.data(), p + 8 + batchCount * sizeof(Batch), std::size_t(vertexCount) * sizeof(Vertex));
+			if (gBatches.empty()) ++gEmptyAvatars;
 		}
 
 		void Store(std::uint32_t a_id, std::uint32_t a_w, std::uint32_t a_h, const std::uint8_t* a_begin, const std::uint8_t* a_end)
@@ -256,11 +270,34 @@ namespace AvatarLink
 			case kAvatar: OnAvatar(payload, bytes); break;
 			case kTexture: OnTexture(payload, bytes); break;
 			case kAtlas: OnAtlas(payload, bytes); break;
+			case kHand: OnMesh(payload, bytes, gHandBatches, gHandVertices); break;
 			default: ++gOtherMessages; break;
 			}
 			tail += (8ull + bytes + 7) & ~7ull;
 		}
 		RingField(kRingTail).store(tail, std::memory_order_release);
 		Report();
+	}
+}
+
+namespace AvatarLink
+{
+	void WithHand(const std::function<void(const std::vector<Batch>&, const std::vector<Vertex>&,
+			const std::unordered_map<std::uint32_t, Texture>&)>& a_use)
+	{
+		std::scoped_lock lock(gLock);
+		a_use(gHandBatches, gHandVertices, gTextures);
+	}
+
+	void CountAttack()
+	{
+		if (gView) std::atomic_ref<std::uint32_t>(Head()->attackCount).fetch_add(1, std::memory_order_relaxed);
+	}
+
+	void ChooseHotbarSlot(std::uint32_t a_slot)
+	{
+		if (!gView) return;
+		std::atomic_ref<std::uint32_t>(Head()->hotbarSlot).store(a_slot, std::memory_order_relaxed);
+		std::atomic_ref<std::uint32_t>(Head()->hotbarSeq).fetch_add(1, std::memory_order_release);
 	}
 }

@@ -113,6 +113,7 @@ float4 PSMain(VSOut i) : SV_Target0
 		ID3D11RasterizerState*   gRaster = nullptr;
 		ID3D11DepthStencilState* gDepthStandard = nullptr;
 		ID3D11DepthStencilState* gDepthReversed = nullptr;
+		ID3D11DepthStencilState* gDepthNone = nullptr;  // the first-person hand: drawn over everything
 		ID3D11BlendState*        gOpaque = nullptr;
 		ID3D11BlendState*        gBlended = nullptr;
 		struct GpuTexture
@@ -260,6 +261,9 @@ float4 PSMain(VSOut i) : SV_Target0
 			gDevice->CreateDepthStencilState(&dd, &gDepthStandard);
 			dd.DepthFunc = D3D11_COMPARISON_GREATER_EQUAL;
 			gDevice->CreateDepthStencilState(&dd, &gDepthReversed);
+			dd.DepthEnable = FALSE;
+			dd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+			gDevice->CreateDepthStencilState(&dd, &gDepthNone);
 
 			D3D11_BLEND_DESC bd{};
 			bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
@@ -274,7 +278,7 @@ float4 PSMain(VSOut i) : SV_Target0
 			rt.BlendOpAlpha = D3D11_BLEND_OP_ADD;
 			gDevice->CreateBlendState(&bd, &gBlended);
 
-			const bool ok = gVs && gPs && gLayout && gCb && gSampler && gRaster && gDepthStandard && gDepthReversed && gOpaque && gBlended;
+			const bool ok = gVs && gPs && gLayout && gCb && gSampler && gRaster && gDepthStandard && gDepthReversed && gDepthNone && gOpaque && gBlended;
 			SKSE::log::info("Avatar drawing: resources {}", ok ? "ready" : "FAILED");
 			return ok;
 		}
@@ -304,7 +308,8 @@ float4 PSMain(VSOut i) : SV_Target0
 			return srv;
 		}
 
-		// --- Hiding the player's own body --------------------------------------------------------
+		// The player's own meshes, third- and first-person: hidden while Steve is shown (only meshes; the skeletons
+		// keep running, which Skyrim's camera and animation need).
 		void HideBody(bool a_hide)
 		{
 			for (auto* mesh : gHidden) {
@@ -312,18 +317,128 @@ float4 PSMain(VSOut i) : SV_Target0
 			}
 			gHidden.clear();
 			auto* player = RE::PlayerCharacter::GetSingleton();
-			auto* body = player ? player->Get3D(false) : nullptr;
-			if (!a_hide || !body) return;
-			RE::BSVisit::TraverseScenegraphGeometries(body, [](RE::BSGeometry* a_mesh) {
-				if (!a_mesh->GetAppCulled()) {
-					a_mesh->SetAppCulled(true);
-					gHidden.push_back(a_mesh);
-				}
-				return RE::BSVisit::BSVisitControl::kContinue;
-			});
+			if (!a_hide || !player) return;
+			for (bool firstPerson : { false, true }) {
+				auto* root = player->Get3D(firstPerson);
+				if (!root) continue;
+				RE::BSVisit::TraverseScenegraphGeometries(root, [](RE::BSGeometry* a_mesh) {
+					if (!a_mesh->GetAppCulled()) {
+						a_mesh->SetAppCulled(true);
+						gHidden.push_back(a_mesh);
+					}
+					return RE::BSVisit::BSVisitControl::kContinue;
+				});
+			}
 		}
 
 		// --- Drawing -----------------------------------------------------------------------------
+		struct Targets
+		{
+			ID3D11DeviceContext*    context;
+			ID3D11RenderTargetView* rtv;
+			ID3D11DepthStencilView* dsv;
+			UINT                    width, height;
+		};
+
+		// One mesh from Minecraft (body or hand) with constants k: solid batches first, then see-through ones.
+		void DrawMesh(const Targets& a_t, const Constants& a_k, ID3D11DepthStencilState* a_depth, const std::vector<AvatarLink::Batch>& a_batches,
+			const std::vector<AvatarLink::Vertex>& a_vertices, const std::unordered_map<std::uint32_t, AvatarLink::Texture>& a_textures)
+		{
+			if (a_batches.empty() || a_vertices.empty()) return;
+			auto*      context = a_t.context;
+			const UINT bytes = UINT(a_vertices.size() * sizeof(AvatarLink::Vertex));
+			if (bytes > gVbBytes) {
+				Release(gVb);
+				D3D11_BUFFER_DESC vb{};
+				vb.ByteWidth = std::max<UINT>(bytes * 2, 64 * 1024);
+				vb.Usage = D3D11_USAGE_DYNAMIC;
+				vb.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+				vb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+				gVbBytes = SUCCEEDED(gDevice->CreateBuffer(&vb, nullptr, &gVb)) ? vb.ByteWidth : 0;
+				if (!gVbBytes) return;
+			}
+			StateBackup backup;
+			backup.Save(context);
+			D3D11_MAPPED_SUBRESOURCE mapped{};
+			if (SUCCEEDED(context->Map(gVb, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+				std::memcpy(mapped.pData, a_vertices.data(), bytes);
+				context->Unmap(gVb, 0);
+			}
+			if (SUCCEEDED(context->Map(gCb, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+				std::memcpy(mapped.pData, &a_k, sizeof(a_k));
+				context->Unmap(gCb, 0);
+			}
+			D3D11_VIEWPORT vp{ 0.0f, 0.0f, float(a_t.width), float(a_t.height), 0.0f, 1.0f };
+			context->OMSetRenderTargets(1, &a_t.rtv, a_t.dsv);
+			context->RSSetViewports(1, &vp);
+			context->RSSetState(gRaster);
+			context->OMSetDepthStencilState(a_depth, 0);
+			context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+			context->IASetInputLayout(gLayout);
+			const UINT stride = sizeof(AvatarLink::Vertex), zero = 0;
+			context->IASetVertexBuffers(0, 1, &gVb, &stride, &zero);
+			context->VSSetShader(gVs, nullptr, 0);
+			context->PSSetShader(gPs, nullptr, 0);
+			context->VSSetConstantBuffers(0, 1, &gCb);
+			context->PSSetConstantBuffers(0, 1, &gCb);
+			context->PSSetSamplers(0, 1, &gSampler);
+			for (int pass = 0; pass < 2; ++pass) {
+				const float none[4]{};
+				context->OMSetBlendState(pass ? gBlended : gOpaque, none, 0xFFFFFFFF);
+				for (const auto& b : a_batches) {
+					if (((b.flags & 1) != 0) != (pass == 1)) continue;
+					if (std::uint64_t(b.first) + b.count > a_vertices.size()) continue;
+					auto* srv = TextureFor(b.texture, a_textures);
+					if (!srv) continue;
+					context->PSSetShaderResources(0, 1, &srv);
+					context->Draw(b.count, b.first);
+				}
+			}
+			backup.Restore(context);
+		}
+
+		// Step 5c: tell Minecraft how Skyrim moves him and where the camera looks, so Minecraft animates him by its
+		// own rules: the walk from his speed, crouch, swim, swings, and how head and body turn (the head follows the
+		// camera; the body lags behind, follows the movement, and is dragged when the head turns too far). Headings
+		// are degrees clockwise from Skyrim's +Y; pitch is positive looking down. Returns his body heading (radians).
+		float ReportMotion(RE::PlayerCharacter* a_player, const RE::NiPoint3& a_feet, const RE::NiPoint3& a_fwd, float a_bodyHeading, bool a_firstPerson)
+		{
+			static RE::NiPoint3 lastFeet = a_feet;
+			static auto         lastTime = std::chrono::steady_clock::now();
+			static float        speed = 0.0f, moveYaw = 0.0f;
+			const auto          now = std::chrono::steady_clock::now();
+			const float         dt = std::chrono::duration<float>(now - lastTime).count();
+			if (dt > 0.0f) {
+				const float dx = a_feet.x - lastFeet.x, dy = a_feet.y - lastFeet.y;
+				const float step = std::sqrt(dx * dx + dy * dy);
+				const float raw = step < 200.0f ? step / dt : 0.0f;  // ignore jumps (loading, teleport)
+				speed += (raw - speed) * std::min(1.0f, dt * 10.0f);  // smooth over about 0.1 s
+				if (step > 0.01f && step < 200.0f) moveYaw = std::atan2(dx, dy) * 57.29578f;
+			}
+			lastFeet = a_feet;
+			lastTime = now;
+			// The camera looks along its local X axis (as in SkyCraft's depth check).
+			const float lookYaw = std::atan2(a_fwd.x, a_fwd.y) * 57.29578f;
+			const float lookPitch = -std::asin(std::clamp(a_fwd.z, -1.0f, 1.0f)) * 57.29578f;
+			auto*       state = a_player->AsActorState();
+			const auto  attack = state ? state->GetAttackState() : RE::ATTACK_STATE_ENUM::kNone;
+			// Each swing Skyrim starts, also within a quick combo, which never returns to "no attack" (owner's test 6).
+			static auto lastAttack = RE::ATTACK_STATE_ENUM::kNone;
+			const bool  swinging = attack == RE::ATTACK_STATE_ENUM::kSwing || attack == RE::ATTACK_STATE_ENUM::kBash ||
+			                      attack == RE::ATTACK_STATE_ENUM::kBowReleasing;
+			if (swinging && attack != lastAttack) AvatarLink::CountAttack();
+			lastAttack = attack;
+			std::uint32_t flags = 0;
+			if (a_player->IsSneaking()) flags |= AvatarLink::kSneaking;
+			if (attack != RE::ATTACK_STATE_ENUM::kNone) flags |= AvatarLink::kAttacking;
+			if (state && state->IsSwimming()) flags |= AvatarLink::kSwimming;
+			if (a_firstPerson) flags |= AvatarLink::kFirstPerson;
+			AvatarLink::SetMotion(speed, flags, lookYaw, lookPitch, moveYaw);
+			// While Minecraft animates him, its body heading (by Minecraft's rules) turns him here too.
+			float mcBody = 0.0f;
+			return AvatarLink::MinecraftBodyYaw(mcBody) ? mcBody / 57.29578f : a_bodyHeading;
+		}
+
 		void Draw()
 		{
 			if (!gShowSteve || gFailed) return;
@@ -332,25 +447,28 @@ float4 PSMain(VSOut i) : SV_Target0
 			auto* playerCamera = RE::PlayerCamera::GetSingleton();
 			auto* data = RE::BSGraphics::Renderer::GetRendererDataSingleton();
 			auto* renderer = RE::BSGraphics::Renderer::GetSingleton();
-			if (!player || !camera || !data || !renderer || (playerCamera && playerCamera->IsInFirstPerson())) return;
+			if (!player || !camera || !data || !renderer) return;
 			if (!gDevice && !CreateResources()) {
 				gFailed = true;
 				return;
 			}
-			// Skyrim swaps the body's meshes when equipment changes: hide again now and then.
+			const bool firstPerson = playerCamera && playerCamera->IsInFirstPerson();
+			// Skyrim swaps the bodies' meshes when equipment or the camera changes: hide again now and then.
 			static int rehide = 0;
 			if (++rehide >= 30) {
 				rehide = 0;
 				HideBody(true);
 			}
 
-			auto* context = reinterpret_cast<ID3D11DeviceContext*>(data->context);
 			auto& scene = data->renderTargets[RE::RENDER_TARGETS::kMAIN];
 			auto& depth = renderer->GetDepthStencilData().depthStencils[RE::RENDER_TARGETS_DEPTHSTENCIL::kMAIN];
-			auto* rtv = reinterpret_cast<ID3D11RenderTargetView*>(scene.RTV);
-			auto* dsv = reinterpret_cast<ID3D11DepthStencilView*>(depth.views[0]);
 			auto* sceneTex = reinterpret_cast<ID3D11Texture2D*>(scene.texture);
-			if (!context || !rtv || !dsv || !sceneTex) return;
+			Targets t{ reinterpret_cast<ID3D11DeviceContext*>(data->context), reinterpret_cast<ID3D11RenderTargetView*>(scene.RTV),
+				reinterpret_cast<ID3D11DepthStencilView*>(depth.views[0]), 0, 0 };
+			if (!t.context || !t.rtv || !t.dsv || !sceneTex) return;
+			D3D11_TEXTURE2D_DESC sd{};
+			sceneTex->GetDesc(&sd);
+			t.width = sd.Width, t.height = sd.Height;
 
 			// Camera: Skyrim's own world->clip matrix, re-based on the camera position (SkyCraft's method).
 			Constants k{};
@@ -360,6 +478,7 @@ float4 PSMain(VSOut i) : SV_Target0
 				for (int c = 0; c < 3; ++c) k.viewProj[r][c] = w2c[r][c];
 				k.viewProj[r][3] = float(double(w2c[r][3]) + double(w2c[r][0]) * cam.x + double(w2c[r][1]) * cam.y + double(w2c[r][2]) * cam.z);
 			}
+			k.light[0] = 0.3f, k.light[1] = -0.4f, k.light[2] = 0.866f, k.light[3] = 1.0f;
 			// Depth direction, from the matrix: is a near point's depth larger than a far one's?
 			const RE::NiPoint3 fwd{ camera->world.rotate.entry[0][0], camera->world.rotate.entry[1][0], camera->world.rotate.entry[2][0] };
 			auto ndcZ = [&](float a_dist) {
@@ -370,106 +489,37 @@ float4 PSMain(VSOut i) : SV_Target0
 			};
 			const bool reversed = ndcZ(100.0f) > ndcZ(10000.0f);
 
-			// Steve exactly where Skyrim puts the (hidden) third-person body: its root node's position and facing.
-			// (Owner's test 3: the actor's heading value did not follow what the player saw, so Steve did not
-			// turn; the body's own node always does, also with camera and movement mods.)
-			// Minecraft +Z faces Skyrim -Y, so turn him half way round first: Skyrim local = (-x, z, y), then by
-			// the body's heading h (clockwise from +Y).
+			// Where Skyrim puts the (hidden) third-person body: its root node's position and facing (owner's test 3).
 			auto*              body = player->Get3D(false);
 			const RE::NiPoint3 feet = body ? body->world.translate : player->GetPosition();
-			float              h = body ? std::atan2(body->world.rotate.entry[0][1], body->world.rotate.entry[1][1]) : player->GetAngleZ();
+			const float        bodyHeading = body ? std::atan2(body->world.rotate.entry[0][1], body->world.rotate.entry[1][1]) : player->GetAngleZ();
+			const float        h = ReportMotion(player, feet, fwd, bodyHeading, firstPerson);
 
-			// Step 5c: tell Minecraft how Skyrim moves him and where the camera looks, so Minecraft animates him by
-			// its own rules: the walk from his speed, the crouch from sneaking, and how head and body turn (the head
-			// follows the camera; the body lags behind, follows the movement, and is dragged when the head turns too
-			// far; owner's test 4). Headings are degrees clockwise from Skyrim's +Y; pitch is positive looking down.
-			{
-				static RE::NiPoint3 lastFeet = feet;
-				static auto         lastTime = std::chrono::steady_clock::now();
-				static float        speed = 0.0f, moveYaw = 0.0f;
-				const auto          now = std::chrono::steady_clock::now();
-				const float         dt = std::chrono::duration<float>(now - lastTime).count();
-				if (dt > 0.0f) {
-					const float dx = feet.x - lastFeet.x, dy = feet.y - lastFeet.y;
-					const float step = std::sqrt(dx * dx + dy * dy);
-					const float raw = step < 200.0f ? step / dt : 0.0f;  // ignore jumps (loading, teleport)
-					speed += (raw - speed) * std::min(1.0f, dt * 10.0f);  // smooth over about 0.1 s
-					if (step > 0.01f && step < 200.0f) moveYaw = std::atan2(dx, dy) * 57.29578f;
-				}
-				lastFeet = feet;
-				lastTime = now;
-				// The camera looks along its local X axis (as in SkyCraft's depth check above).
-				const float lookYaw = std::atan2(fwd.x, fwd.y) * 57.29578f;
-				const float lookPitch = -std::asin(std::clamp(fwd.z, -1.0f, 1.0f)) * 57.29578f;
-				auto*               state = player->AsActorState();
-				const bool          attacking = state && state->GetAttackState() != RE::ATTACK_STATE_ENUM::kNone;
-				AvatarLink::SetMotion(speed, (player->IsSneaking() ? AvatarLink::kSneaking : 0u) | (attacking ? AvatarLink::kAttacking : 0u), lookYaw, lookPitch, moveYaw);
-				// While Minecraft animates him, its body heading (by Minecraft's rules) turns him here too.
-				float mcBody = 0.0f;
-				if (AvatarLink::MinecraftBodyYaw(mcBody)) h = mcBody / 57.29578f;
+			if (firstPerson) {
+				// His first-person arm and held item, from Minecraft's view space (blocks; x right, y up, -z forward)
+				// onto Skyrim's camera axes, drawn over everything as Minecraft draws its hand (owner's test 6).
+				RE::NiPoint3 right{ fwd.y, -fwd.x, 0.0f };
+				const float  len = std::sqrt(right.x * right.x + right.y * right.y);
+				right = len > 1e-4f ? right / len : RE::NiPoint3{ 1.0f, 0.0f, 0.0f };
+				const RE::NiPoint3 up{ right.y * fwd.z - right.z * fwd.y, right.z * fwd.x - right.x * fwd.z, right.x * fwd.y - right.y * fwd.x };
+				k.rot0[0] = right.x, k.rot0[1] = up.x, k.rot0[2] = -fwd.x;
+				k.rot1[0] = right.y, k.rot1[1] = up.y, k.rot1[2] = -fwd.y;
+				k.rot2[0] = right.z, k.rot2[1] = up.z, k.rot2[2] = -fwd.z;
+				AvatarLink::WithHand([&](const auto& a_batches, const auto& a_vertices, const auto& a_textures) {
+					DrawMesh(t, k, gDepthNone, a_batches, a_vertices, a_textures);
+				});
+				return;
 			}
+
+			// Steve at the body's feet, turned to his body heading h (clockwise from +Y). Minecraft +Z faces Skyrim -Y,
+			// so turn him half way round first: Skyrim local = (-x, z, y), then by h.
 			const float ch = std::cos(h), sh = std::sin(h);
 			k.offset[0] = feet.x - cam.x, k.offset[1] = feet.y - cam.y, k.offset[2] = feet.z - cam.z;
 			k.rot0[0] = -ch, k.rot0[2] = sh;
 			k.rot1[0] = sh, k.rot1[2] = ch;
 			k.rot2[1] = 1.0f;
-			k.light[0] = 0.3f, k.light[1] = -0.4f, k.light[2] = 0.866f, k.light[3] = 1.0f;
-
-			D3D11_TEXTURE2D_DESC sd{};
-			sceneTex->GetDesc(&sd);
-
-			AvatarLink::WithAvatar([&](const std::vector<AvatarLink::Batch>& a_batches, const std::vector<AvatarLink::Vertex>& a_vertices,
-									   const std::unordered_map<std::uint32_t, AvatarLink::Texture>& a_textures) {
-				if (a_batches.empty() || a_vertices.empty()) return;
-				const UINT bytes = UINT(a_vertices.size() * sizeof(AvatarLink::Vertex));
-				if (bytes > gVbBytes) {
-					Release(gVb);
-					D3D11_BUFFER_DESC vb{};
-					vb.ByteWidth = std::max<UINT>(bytes * 2, 64 * 1024);
-					vb.Usage = D3D11_USAGE_DYNAMIC;
-					vb.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-					vb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-					gVbBytes = SUCCEEDED(gDevice->CreateBuffer(&vb, nullptr, &gVb)) ? vb.ByteWidth : 0;
-					if (!gVbBytes) return;
-				}
-				StateBackup backup;
-				backup.Save(context);
-				D3D11_MAPPED_SUBRESOURCE mapped{};
-				if (SUCCEEDED(context->Map(gVb, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
-					std::memcpy(mapped.pData, a_vertices.data(), bytes);
-					context->Unmap(gVb, 0);
-				}
-				if (SUCCEEDED(context->Map(gCb, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
-					std::memcpy(mapped.pData, &k, sizeof(k));
-					context->Unmap(gCb, 0);
-				}
-				D3D11_VIEWPORT vp{ 0.0f, 0.0f, float(sd.Width), float(sd.Height), 0.0f, 1.0f };
-				context->OMSetRenderTargets(1, &rtv, dsv);
-				context->RSSetViewports(1, &vp);
-				context->RSSetState(gRaster);
-				context->OMSetDepthStencilState(reversed ? gDepthReversed : gDepthStandard, 0);
-				context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-				context->IASetInputLayout(gLayout);
-				const UINT stride = sizeof(AvatarLink::Vertex), zero = 0;
-				context->IASetVertexBuffers(0, 1, &gVb, &stride, &zero);
-				context->VSSetShader(gVs, nullptr, 0);
-				context->PSSetShader(gPs, nullptr, 0);
-				context->VSSetConstantBuffers(0, 1, &gCb);
-				context->PSSetConstantBuffers(0, 1, &gCb);
-				context->PSSetSamplers(0, 1, &gSampler);
-				for (int pass = 0; pass < 2; ++pass) {  // solid first, then see-through
-					const float none[4]{};
-					context->OMSetBlendState(pass ? gBlended : gOpaque, none, 0xFFFFFFFF);
-					for (const auto& b : a_batches) {
-						if (((b.flags & 1) != 0) != (pass == 1)) continue;
-						if (std::uint64_t(b.first) + b.count > a_vertices.size()) continue;
-						auto* srv = TextureFor(b.texture, a_textures);
-						if (!srv) continue;
-						context->PSSetShaderResources(0, 1, &srv);
-						context->Draw(b.count, b.first);
-					}
-				}
-				backup.Restore(context);
+			AvatarLink::WithAvatar([&](const auto& a_batches, const auto& a_vertices, const auto& a_textures) {
+				DrawMesh(t, k, reversed ? gDepthReversed : gDepthStandard, a_batches, a_vertices, a_textures);
 			});
 		}
 
@@ -495,7 +545,15 @@ float4 PSMain(VSOut i) : SV_Target0
 				if (ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME))) return RE::BSEventNotifyControl::kContinue;
 				for (auto* e = *a_events; e; e = e->next) {
 					auto* button = e->AsButtonEvent();
-					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || button->GetIDCode() != kToggleKey) continue;
+					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown()) continue;
+					const auto code = button->GetIDCode();
+					// Keys 1-9 (scan codes 2-10) choose Steve's Minecraft hotbar slot while he is shown (owner's test 6).
+					// Skyrim's own favourites on these keys still fire: the event cannot be taken from Skyrim here.
+					if (gShowSteve && code >= 0x02 && code <= 0x0A) {
+						AvatarLink::ChooseHotbarSlot(code - 0x02);
+						continue;
+					}
+					if (code != kToggleKey) continue;
 					gShowSteve = !gShowSteve;
 					HideBody(gShowSteve);
 					AvatarLink::SetWanted(gShowSteve);  // Minecraft only captures Steve while Skyrim shows him
