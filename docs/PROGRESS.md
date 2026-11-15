@@ -29,7 +29,7 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. **Next: owner runs the 5a test** (U key in Skyrim; newest session entry).
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. 5a go/no-go test **passed (GO)**. **Next: rest of 5a**: measure the cost of full-rate background Skyrim, then the research note (newest session entry).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -72,7 +72,7 @@ Steps after Phase 1b (master design section 12):
   - [~] 4c. Stone from Minecraft arrives in Skyrim through the ledger: postponed by the owner.
     Fold in: Minecraft's background return spot is kept only in memory.
 - [ ] 5. Avatar rendering (pose streaming, PROPOSED).
-  - [ ] 5a. Research and the Skyrim go/no-go test (parked Dragonborn keeps animating, driven from outside, pose read).
+  - [~] 5a. Go/no-go test PASSED (owner, November 14, 2026). Still to do: cost measurement and research. Was: research and the Skyrim go/no-go test (parked Dragonborn keeps animating, driven from outside, pose read).
   - [ ] 5b. Steve in Skyrim, first look (sampled body, posed by Minecraft).
   - [ ] 5c. Steve moves like Steve.
   - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim).
@@ -83,16 +83,21 @@ Waiting on the owner:
 
 ## Sessions
 
-### 2026-11-14 (night 3): step 5a, the pose-streaming go/no-go test built
+### 2026-11-14 (night 3): step 5a, the pose-streaming go/no-go test: GO
 
 **Done**
-- Skyrim plugin 0.9 with `src/PoseTest.cpp` (temporary test key U, built, not yet tested in game). A 60-second run lifts
+- Skyrim plugin 0.9 with `src/PoseTest.cpp` (temporary test key U). A 63-second run lifts
   the background frame cap, sends an action to the character's animation graph every 3 seconds (draw weapon, attack,
-  power attack, walk in place, stop and sheathe, idle), reads every skeleton bone after each update, and logs once a
+  power attack, walk, run, stop and sheathe, idle), reads every skeleton bone after each update, and logs once a
   second: updates per second, frames with a changed pose, hand and foot movement, bone count, read cost, and whether
   Skyrim was in the background.
 
-**Broken or unknown**
+**Results**
+- Owner's test 2: **walking and running passed** (owner: legs moved, he really travelled across the cell). Log: walk
+  moves him about 80 units a second with the left foot moving 50 to 130; run moves the foot about 250, also in the
+  background; against the wall the run animation continues while he barely moves. Skeleton read: 48 nodes, 30 "NPC"
+  bones (spine, arms, hands, head, legs, feet; no fingers or toes; to check before 5d).
+- **Go/no-go: GO** for pose streaming in Skyrim (master design 4.4 item 1a, results recorded).
 - Owner's test 1 (log read by Claude): **core passed.** With Skyrim in the background and the cap lifted: 61 updates per
   second, the pose changed every frame, attacks moved the hand as much as in front (about 340 units a second), every
   graph event was accepted, and reading the pose cost 4 to 6 microseconds a frame. **Walking failed** in front and
@@ -101,8 +106,9 @@ Waiting on the owner:
   also lists the bone names and how far he moved.
 
 **Next**
-- Owner runs the test (instructions in the chat): RP2 3 - Skyrim test, load a save, H, third person, U, watch 20 seconds,
-  then Alt+Tab away for 30 seconds, come back, send `ReadyPlayer2.log`. Then the research half of 5a.
+- Measure the cost: run `measure.cmd` while the U test runs with Skyrim in the background (risk 3), compared with the
+  10 fps cap. Then the research note `docs/research/avatar-rendering.md` (drawing a skinned body in Minecraft;
+  showing an externally posed body in Skyrim). Optional: pin him in place while walking.
 
 ### 2026-11-14 (late night, continued): step 5 plan
 
