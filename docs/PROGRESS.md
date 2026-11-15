@@ -17,12 +17,13 @@ Skyrim test copy: K places a stone block against the face in view, L removes the
 **Safe home: core passed** (step 2). Test key H sends the character to the holding cell and back to
 the exact spot, also after saving and loading. No time freeze (owner: the game is online).
 
-**Bridge: built, waiting for the owner's test** (step 3, master design section 12; `protocol/bridge.md`).
-Test: start `scripts/start-hub.cmd`, the Minecraft test client, and `scripts/start-skyrim-test.cmd`; in
-Minecraft type `/bridge`, `/bridge say hello`, `/bridge travel away`, `/bridge travel back`; press H in
-Skyrim. Left from step 2: followers and horses untested; the character's own timers while away (PROPOSED).
+**Bridge: passed** (step 3; owner tested November 14, 2026; `protocol/bridge.md`). Start everything with
+the numbered Desktop shortcuts (RP2 1 - Hub, RP2 2 - Minecraft test, RP2 3 - Skyrim test). Minecraft test
+commands: `/bridge`, `/bridge say <text>`, `/bridge travel away|back`. Left from step 2: followers and
+horses untested; the character's own timers while away (PROPOSED).
 
-**After that: step 4, the portal loop.**
+**Next step: step 4, the portal loop** (master design section 12): walk into a portal, the hub swaps which
+game is in front, the home game goes safely to the background, an item arrives through the ledger.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -58,7 +59,7 @@ Phase 1b (home-game feasibility, master design section 12):
 Steps after Phase 1b (master design section 12):
 - [x] 1. Steve-block feasibility test (NPC reactions not yet tested).
 - [x] 2. Safe home (followers and horses not yet tested).
-- [~] 3. The bridge: built; waiting for the owner's test.
+- [x] 3. The bridge: owner confirmed every test.
 - [ ] 4. The portal loop.
 
 Waiting on the owner:
@@ -80,8 +81,11 @@ Waiting on the owner:
 - Skyrim plugin 0.7: `Bridge.cpp` (IXWebSocket 12.1.0 from vcpkg, no TLS); notices in the top-left corner;
   `travel` runs the safe-home trip; every trip, also by H, is reported. Builds; copied into the test copy.
 
+- Owner tested in both games: connection status, `say`, `travel away` and `back` from Minecraft, and H in
+  Skyrim reported to Minecraft chat. All worked. Desktop shortcuts added (`scripts/make-desktop-shortcuts.ps1`).
+
 **Broken or unconfirmed**
-- Not yet tested in the games by the owner. IXWebSocket's license notice must ship with the plugin once it is
+- The JSON-instead-of-Protobuf choice is still PROPOSED (owner has not confirmed). IXWebSocket's license notice must ship with the plugin once it is
   distributed. Whether another program uses port 47682 is not checked (UNVERIFIED).
 
 **Next**

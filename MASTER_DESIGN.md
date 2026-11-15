@@ -393,7 +393,7 @@ Minecraft Java Edition (Fabric) and Skyrim Special Edition (SKSE) are expected t
 
 **Step 2 result (November 14, 2026): core passed.** The H test key (standing in for the portal) sends the character to the generated holding cell (dark room, 5 by 5 stone floor, walls three high) and back to the exact spot; the trip survives saving and loading (SKSE co-save). World time keeps running. Lessons: after a load the cell's persistent arrival marker is not in memory, so the plugin centers on the cell and then places the character on the arrival spot; blocks need object bounds and a BSFadeNode root to be drawn outdoors. Still to do: followers and horses (untested), the character's own timers while away (PROPOSED in 4.11), and tying travel to background mode once the portal exists (step 4).
 
-**Step 3 (November 14, 2026): built, awaiting the owner's test.** A .NET hub (`hub/ReadyPlayer2.Hub`, started with `scripts/start-hub.cmd`) passes JSON messages between the adapters over a local WebSocket (bridge protocol 0.1). Test commands: in Minecraft `/bridge`, `/bridge say <text>`, `/bridge travel away|back`; in the hub window `list`, `say`, `travel`, `bg`. Skyrim reports every trip (also from the H key) to the other games.
+**Step 3 result (November 14, 2026): passed (owner tested).** A .NET hub (`hub/ReadyPlayer2.Hub`, started with `scripts/start-hub.cmd`) passes JSON messages between the adapters over a local WebSocket (bridge protocol 0.1). Test commands: in Minecraft `/bridge`, `/bridge say <text>`, `/bridge travel away|back`; in the hub window `list`, `say`, `travel`, `bg`. Skyrim reports every trip (also from the H key) to the other games.
 
 The phase descriptions below are kept for their detail; where their order differs, this table wins.
 
