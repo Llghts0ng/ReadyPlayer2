@@ -78,6 +78,16 @@ Waiting on the owner:
   SKSE 2.3.1 supports 1.7.104 (only on Nexus). Decided: copy plugins straight into the game's
   `Data\SKSE\Plugins` and list every added file, rather than using Mod Organizer 2.
 
+- Skyrim 1.6.1170 test copy set up at `C:\Games\Skyrim RP2` (Steam depots; Steam install still
+  1.7.104), with SKSE 2.2.6, Address Library 13 (1.6.1170 files), and `ReadyPlayer2.dll`; every added
+  file is in `docs/skyrim-installed-files.md`. **The plugin loads in 1.6.1170** and logs the game data
+  loading and Skyrim moving to the background. Start it with `C:\Games\Skyrim RP2\skse64_loader.exe`.
+- 1.6.1170 quit silently at startup until `%LOCALAPPDATA%\Skyrim Special Edition\ContentCatalog.txt`
+  (written by 1.7) was moved aside (renamed `ContentCatalog.txt.moved-for-1.6.1170-test`; the original
+  is also backed up as `ContentCatalog.txt.rp2-backup-2026-11-14`). The file is shared with the Steam
+  1.7.104 install, which should rebuild its own; if 1.7 play has Creation Club problems, restore the
+  backup. Switching between the two versions will need this file swapped each time (the hub's job later).
+
 **Broken or unconfirmed**
 - Entering background mode shows "Loading terrain" for 30 seconds (Minecraft waits to draw the new
   area). To fix later.

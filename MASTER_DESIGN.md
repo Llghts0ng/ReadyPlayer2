@@ -484,7 +484,8 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 - Prototype 5: running Skyrim and Minecraft together needs roughly 32 GB of RAM without background mode (an unmeasured estimate).
 - ~~Prototype 5: Skyrim keeps running while unfocused when `bAlwaysActive=1` is set in its settings file.~~ *Confirmed November 14, 2026, with the setting in `Skyrim.ini` `[General]` (Phase 1b, step 2).*
 - Prototype 5: an SKSE plugin can skip Skyrim's 3D rendering, block its sound requests, and keep the menu layer, and Skyrim's physics and scripts tolerate a capped low frame rate.
-- The downgraded test copy at `C:\Games\Skyrim RP2` runs outside the Steam folder (with Steam running) and the Anniversary Edition content works in it after the downgrade.
+- ~~The downgraded test copy runs outside the Steam folder.~~ *Confirmed November 14, 2026: it runs from `C:\Games\Skyrim RP2` through `skse64_loader.exe` with Steam running, after moving the 1.7-format `ContentCatalog.txt` aside. Whether the 1.7-era Anniversary Edition content works in it is still UNVERIFIED.*
+- The two Skyrim versions share `%LOCALAPPDATA%\Skyrim Special Edition\ContentCatalog.txt`; switching versions needs it swapped, which the hub would do for players.
 - Prototype 5: Skyrim's avatar-only image and depth can be exported each frame through an SKSE renderer hook or a ReShade add-on, fast enough to composite into Minecraft without visible lag.
 - Universal Moder's `um win` tools need no admin rights, and its plugin hooks only put its tool on the PATH (code not yet read).
 - Prototype 5: a game's server (SkyMP, Minecraft) holds enough of a character's state to act as home authority; armor and perk calculations may need the running game.
