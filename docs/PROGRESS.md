@@ -29,7 +29,7 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. 5a go/no-go test **passed (GO)**. **Next: rest of 5a**: the research note `docs/research/avatar-rendering.md` (newest session entry).
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished** (GO; research in `docs/research/avatar-rendering.md`). **Next: owner reviews the research recommendations, then 5b** (newest session entry).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -72,7 +72,7 @@ Steps after Phase 1b (master design section 12):
   - [~] 4c. Stone from Minecraft arrives in Skyrim through the ledger: postponed by the owner.
     Fold in: Minecraft's background return spot is kept only in memory.
 - [ ] 5. Avatar rendering (pose streaming, PROPOSED).
-  - [~] 5a. Go/no-go test PASSED (owner, November 14, 2026). Cost measured. Still to do: the research note. Was: research and the Skyrim go/no-go test (parked Dragonborn keeps animating, driven from outside, pose read).
+  - [x] 5a. Go/no-go test PASSED (owner, November 14, 2026), cost measured, research note `docs/research/avatar-rendering.md`. Was: research and the Skyrim go/no-go test (parked Dragonborn keeps animating, driven from outside, pose read).
   - [ ] 5b. Steve in Skyrim, first look (sampled body, posed by Minecraft).
   - [ ] 5c. Steve moves like Steve.
   - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim).
@@ -109,9 +109,10 @@ Waiting on the owner:
   also lists the bone names and how far he moved.
 
 **Next**
-- Cost measured (done). Next: the research note `docs/research/avatar-rendering.md` (hard engineering, strongest model):
-  drawing a skinned body in Minecraft;
-  showing an externally posed body in Skyrim). Optional: pin him in place while walking.
+- Research note written (owner also asked for AI video overlays: rejected as the avatar method, kept as WATCH).
+  `docs/research/avatar-rendering.md`; recommendations PROPOSED, waiting for the owner. Next: 5b, Steve in Skyrim:
+  first check mc-gltf (Steve's parts on 26.3) and how hdtSMP64 writes node transforms. Hard engineering.
+- Optional: pin him in place while walking.
 
 ### 2026-11-14 (late night, continued): step 5 plan
 
