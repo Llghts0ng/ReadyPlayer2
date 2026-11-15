@@ -99,38 +99,11 @@ namespace
 		return foregroundProcess != ::GetCurrentProcessId();
 	}
 
-	// When another program (the hub, during a trip) brings Skyrim back from minimized, Skyrim does not
-	// hide and confine the Windows mouse pointer again, so the pointer drifts over the game while the
-	// camera turns (owner's report, step 4a). Do what Skyrim does on a normal switch: hide the pointer,
-	// keep it inside the window, and center it. Main thread: the pointer's hidden state is per thread.
-	void LockCursor(HWND window)
-	{
-		DWORD windowThread = ::GetWindowThreadProcessId(window, nullptr);
-		if (windowThread != ::GetCurrentThreadId())
-			SKSE::log::info("Cursor: the window belongs to thread {}, not the main thread {}; hiding may not apply", windowThread, ::GetCurrentThreadId());
-		int hidden = 0;
-		while (::ShowCursor(FALSE) >= 0 && ++hidden < 50) {}
-		RECT client{};
-		::GetClientRect(window, &client);
-		POINT topLeft{ client.left, client.top }, bottomRight{ client.right, client.bottom };
-		::ClientToScreen(window, &topLeft);
-		::ClientToScreen(window, &bottomRight);
-		RECT screen{ topLeft.x, topLeft.y, bottomRight.x, bottomRight.y };
-		::ClipCursor(&screen);
-		::SetCursorPos((screen.left + screen.right) / 2, (screen.top + screen.bottom) / 2);
-		SKSE::log::info("Cursor: hidden and kept inside the window");
-	}
-
 	void SetBackground(bool on)
 	{
 		gBackground = on;
 		// Audio engine calls run on Skyrim's main thread.
 		SKSE::GetTaskInterface()->AddTask([on] { SetAudioEngine(!on); });
-		if (on) {
-			::ClipCursor(nullptr);  // let the pointer go to the other game
-		} else if (HWND window = ::GetForegroundWindow()) {
-			SKSE::GetTaskInterface()->AddTask([window] { LockCursor(window); });
-		}
 		if (on) {
 			SKSE::log::info("Skyrim is now in the background: background mode on (audio engine stopped, frame cap {} fps)", kBackgroundFps);
 		} else {

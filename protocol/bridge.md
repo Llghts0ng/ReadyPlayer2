@@ -67,7 +67,8 @@ A trip moves the player from the game in front to another game on this PC:
    character back from the holding cell or sends them there. Arriving when already home, or departing
    when already away, does nothing.
 3. Half a second later (so Minecraft is in background mode before it loses focus and cannot pause a
-   single-player world), the hub brings the destination's window to the front and minimizes the other.
+   single-player world), the hub brings the destination's window to the front. The other game stays behind it, not minimized
+   (restoring a minimized borderless Skyrim left the Windows mouse pointer showing over the game).
    If the permission from step 1 is missing, the hub tries the usual workaround (a simulated Alt key).
 
 One trip runs at a time. A portal to a game that is not connected gets an `error` back.

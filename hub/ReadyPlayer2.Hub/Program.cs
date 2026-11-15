@@ -213,12 +213,10 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
             return;
         }
         var how = GameWindows.BringToFront(toWindow);
-        log.Write(how == null ? $"  could not bring {destination}'s window to the front (Windows refused)" : $"  {destination}'s window is in front ({how})");
-        if (processIds.TryGetValue(from, out var fromPid) && GameWindows.MainWindow(fromPid) is var fromWindow && fromWindow != IntPtr.Zero)
-        {
-            GameWindows.Minimize(fromWindow);
-            log.Write($"  {from}'s window is minimized");
-        }
+        log.Write(how == null ? $"  could not bring {destination}'s window to the front (Windows refused)" : $"  {destination}'s window is in front ({how}); {from} stays behind it");
+        // The game left behind is not minimized: restoring a minimized borderless Skyrim left the Windows
+        // pointer showing over the game (owner's 4a test). Staying behind is the same as an Alt-Tab, which
+        // both games handle themselves; their background modes already cut their cost.
     }
 
     private async Task SendToOthers(string except, JsonObject message)

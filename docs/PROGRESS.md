@@ -63,7 +63,7 @@ Steps after Phase 1b (master design section 12):
 - [x] 2. Safe home (followers and horses not yet tested).
 - [x] 3. The bridge: owner confirmed every test.
 - [ ] 4. The portal loop.
-  - [~] 4a. Trips and window swapping: owner confirmed trips work; Skyrim pointer fix to retest.
+  - [~] 4a. Trips and window swapping: owner confirmed trips work; pointer bug to retest (hub no longer minimizes).
   - [ ] 4b. Portals you walk into (both worlds).
   - [ ] 4c. Stone from Minecraft arrives in Skyrim through the ledger.
 
@@ -79,7 +79,7 @@ Waiting on the owner:
 - Bridge protocol 0.2 (PROPOSED): `hello` carries the game's process id; new `portal` (game to hub) and
   `trip` (hub to game, `leg` arrive or depart) messages. `protocol/bridge.md` "Trips".
 - Hub 0.2: runs one trip at a time (destination arrives first, the other game departs), then brings the
-  destination window to the front and minimizes the other (`GameWindows.cs`). Typed test: `portal <from> <to>`.
+  destination window to the front (the other stays behind) (`GameWindows.cs`). Typed test: `portal <from> <to>`.
   Claude checked the messages with two fake games; the window swap could not be checked without the real games.
 - Minecraft mod 0.3: `trip` turns background mode on or off; `/bridge portal skyrim`; grants Windows' foreground
   permission (JNA) before a portal; closes a pause menu when background mode changes. Fixed: `/rp2 background off`
@@ -89,19 +89,22 @@ Waiting on the owner:
 **Owner's test (4a)**
 1. Start RP2 1 - Hub, RP2 2 - Minecraft test (enter a world), RP2 3 - Skyrim test (load a save).
 2. In Skyrim, press O. Expected: Skyrim's character goes to the holding cell, Minecraft comes to the front, Skyrim
-   minimizes.
+   stays behind it.
 3. In Minecraft chat type `/bridge portal skyrim`. Expected: Minecraft goes to background mode (may show the known
    30-second loading screen), Skyrim comes to the front with the character back where they stood.
 4. Repeat 2 and 3 a few times. Report what happened, and send `%LOCALAPPDATA%\ReadyPlayer2\hub.log` if a window
    did not come to the front.
 
 **Owner tested 4a: every trip worked** (both directions, repeated). One bug: back in Skyrim, the Windows
-mouse pointer showed over the game and drifted while turning (Minecraft was fine). Fix in the plugin: on
-returning to the front, hide the pointer, keep it inside the window, and center it; release it when leaving.
-Built and copied; owner to retest.
+mouse pointer showed over the game and drifted while turning (Minecraft was fine). A first fix in the plugin
+(force-hide and confine the pointer) was dropped as a symptom patch at the owner's prompting; the plugin is back
+to how it was. Likely cause: the hub minimized Skyrim and restored it, a path borderless Skyrim handles badly.
+The hub now leaves the other game behind instead of minimizing it (same as an Alt-Tab).
 
 **Broken or unconfirmed**
-- Pointer fix not yet retested by the owner.
+- Pointer bug: retest with the hub that no longer minimizes (close the hub first so its shortcut rebuilds it).
+  If the pointer still shows, the cause is elsewhere (next suspect: the hub's Alt-key workaround; check hub.log).
+- Whether a game left behind costs the same as a minimized one is UNVERIFIED (measure with `scripts/measure.cmd`).
 - Minecraft's background return spot is kept only in memory: quitting Minecraft while in background mode loses it.
 - Skyrim's character starts at home: the first trip should begin in Skyrim (O), or Minecraft's arrival does nothing.
 

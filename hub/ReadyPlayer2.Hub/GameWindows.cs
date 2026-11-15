@@ -38,10 +38,7 @@ static class GameWindows
         return null;
     }
 
-    public static void Minimize(IntPtr window) => ShowWindow(window, SwMinimize);
-
     private const uint GwOwner = 4;
-    private const int SwMinimize = 6;
     private const int SwRestore = 9;
     private const byte VkMenu = 0x12;
     private const uint KeyeventfKeyup = 2;
