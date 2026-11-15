@@ -29,7 +29,7 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Next: Skyrim lighting on Steve, then 5d** (newest session entry).
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Next: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks; start with 5e-1, read SkyCraft's overlay and input code in the scratchpad copy or from GitHub). Then lighting, then 5d.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -79,6 +79,16 @@ Steps after Phase 1b (master design section 12):
     - [x] 5b-2. Skyrim draws Steve in place of the player's body (owner confirmed; Y key; simple lighting for now).
   - [x] 5c. Steve moves like Steve: walk, crouch, swim, head and body turning, attack swings, hotbar keys, first-person
     arm and item (owner confirmed November 15, 2026). Still to do in 5b: Skyrim lighting on Steve.
+  - [ ] 5e. Being Steve in Skyrim, exactly like Minecraft (owner, November 15, 2026; before 5d). Adapt SkyCraft (MIT).
+    - [ ] 5e-1. Input to Minecraft while Steve (keys, mouse, inventory key) and Minecraft's HUD and menus overlaid on
+      Skyrim, replacing Skyrim's HUD (SkyCraft: FrameExporter.java, Overlay.cpp, InputBridge.java, Input.cpp).
+    - [ ] 5e-2. Combat at Minecraft's pace: attacks decided in Minecraft (cooldown, crits, sweeps, item damage), applied
+      to Skyrim NPCs; hits taken go to Minecraft health, armour and shield (SkyCraft: ActorProxy, HitActor, PlayerHurt).
+    - [ ] 5e-3. Sounds: the Dragonborn's own sounds muted; Steve's own sounds from Minecraft (footsteps, hurt, eat, swing);
+      Minecraft's world sounds stay off, Skyrim's world sounds stay on.
+    - [ ] 5e-4. Minecraft movement (principle 5 changed): Skyrim's collision fed into Minecraft's, the Skyrim character
+      moved where Minecraft puts him (SkyCraft: CollisionField, PlayerPuppet, Collision.cpp, SkyCollision.java).
+    - [ ] 5e-5. The rest of Steve: hunger and eating, bows, shields, item use; then Skyrim lighting on Steve.
   - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim).
 
 Waiting on the owner:
@@ -148,7 +158,10 @@ Waiting on the owner:
 - Owner test 7 (November 15): **all confirmed** (quick attacks, keys 1-9, first-person arm and item, swimming).
 
 **Next**
-- 5b polish: Skyrim's lighting on Steve (sun, shadows, ambient, fog, point lights) by adapting SkyCraft's shader
+- Owner (November 15): before moving on, Steve must feel exactly like Minecraft's Steve in Skyrim: his whole inventory
+  and UI overlaid, Minecraft's attack pace, the Dragonborn's sounds muted, Steve behaving like Steve. Owner chose
+  Minecraft's movement (principle 5 changed, decision log). Plan: step 5e in Tasks (5e-1 to 5e-5).
+- Later 5b polish: Skyrim's lighting on Steve (sun, shadows, ambient, fog, point lights) by adapting SkyCraft's shader
   and frame constants (`WorldRender.cpp`); first-person hand field of view; Minecraft's 10 fps background cap while
   Steve is shown. Then 5d, the Dragonborn in Minecraft (pose streaming, ArmorStand research). Hard engineering.
   Claude reads both logs (Skyrim: ReadyPlayer2.log; Minecraft: adapters/minecraft/run/logs/latest.log).
