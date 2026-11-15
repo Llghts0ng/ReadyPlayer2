@@ -29,7 +29,7 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. **Now: 5b-1 and 5b-2 built, waiting for the owner's test** (Y key in Skyrim; newest session entry).
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Next: Skyrim lighting on Steve, then 5d** (newest session entry).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -74,10 +74,11 @@ Steps after Phase 1b (master design section 12):
     joining; saving the spot properly is still to do).
 - [ ] 5. Avatar rendering (pose streaming, PROPOSED).
   - [x] 5a. Go/no-go test PASSED (owner, November 14, 2026), cost measured, research note `docs/research/avatar-rendering.md`. Was: research and the Skyrim go/no-go test (parked Dragonborn keeps animating, driven from outside, pose read).
-  - [~] 5b. Steve in Skyrim, first look (geometry streaming adapted from SkyCraft).
-    - [~] 5b-1. Avatar link: Minecraft captures Steve every frame and sends him; Skyrim logs what arrives (built).
+  - [x] 5b. Steve in Skyrim, first look (geometry streaming adapted from SkyCraft; lighting polish still to do).
+    - [x] 5b-1. Avatar link (owner's test 1).
     - [x] 5b-2. Skyrim draws Steve in place of the player's body (owner confirmed; Y key; simple lighting for now).
-  - [~] 5c. Steve moves like Steve: walk, crouch, head and body turning confirmed by the owner; attack swing next.
+  - [x] 5c. Steve moves like Steve: walk, crouch, swim, head and body turning, attack swings, hotbar keys, first-person
+    arm and item (owner confirmed November 15, 2026). Still to do in 5b: Skyrim lighting on Steve.
   - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim).
 
 Waiting on the owner:
@@ -144,7 +145,12 @@ Waiting on the owner:
   slot (Skyrim's favourites on those keys still fire); first person hides the Dragonborn's first-person meshes and
   draws Minecraft's own first-person arm and held item (captured from FirstPersonHandsAndItemsRenderer, Minecraft view
   space on Skyrim's camera axes, drawn over everything); swimming and moving in Skyrim uses Minecraft's swim pose.
-- Owner test 7: quick attacks; keys 1-9; first person (arm, item, swing); swimming.
+- Owner test 7 (November 15): **all confirmed** (quick attacks, keys 1-9, first-person arm and item, swimming).
+
+**Next**
+- 5b polish: Skyrim's lighting on Steve (sun, shadows, ambient, fog, point lights) by adapting SkyCraft's shader
+  and frame constants (`WorldRender.cpp`); first-person hand field of view; Minecraft's 10 fps background cap while
+  Steve is shown. Then 5d, the Dragonborn in Minecraft (pose streaming, ArmorStand research). Hard engineering.
   Claude reads both logs (Skyrim: ReadyPlayer2.log; Minecraft: adapters/minecraft/run/logs/latest.log).
 - Then: fix what the test shows; Skyrim lighting from SkyCraft's shader; send the atlas (held items); lift Minecraft's
   10 fps background cap while Steve is shown.
