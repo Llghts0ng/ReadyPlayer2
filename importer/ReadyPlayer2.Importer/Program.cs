@@ -86,6 +86,7 @@ public static class Program
             if (jar == null) Console.WriteLine("No Minecraft game file found; blocks skipped.");
             else
             {
+                HoldingCell.CheckMarker(links);
                 Console.WriteLine($"Blocks from {Path.GetFileName(jar)} into {options.SkyrimPlayCopy}");
                 foreach (var f in BlockSampler.Build(jar, options.SkyrimPlayCopy)) Console.WriteLine($"  wrote {f}");
                 LoadOrder.EnsureListed(BlockSampler.PluginName);

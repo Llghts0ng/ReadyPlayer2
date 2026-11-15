@@ -140,6 +140,7 @@ namespace BlockTest
 			}
 			ref->SetAngle({ 0.0f, 0.0f, 0.0f });
 			ref->SetPosition(at);
+			ref->Update3DPosition(true);  // move the drawn block too (outdoors it stayed invisible until reload)
 			SKSE::log::info("Block test: placed stone {:08X} in cell ({}, {}, {}) {}", ref->GetFormID(), cell.i, cell.j, cell.k,
 				aim.before ? "against the block in view" : "two blocks ahead at foot level");
 		}

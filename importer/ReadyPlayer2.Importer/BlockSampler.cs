@@ -120,9 +120,11 @@ static class BlockSampler
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var version = NiVersion.GetSSE();
-        var nif = new NifFile(version, true);
-        var root = nif.GetRootNode();
-        root.Name = new NiStringRef("RP2Block");
+        // Skyrim's static meshes have a BSFadeNode as their root; outdoors, a plain NiNode root was not
+        // drawn until the save was reloaded (owner's test).
+        var nif = new NifFile(version, false);
+        var root = new BSFadeNode { Name = new NiStringRef("RP2Block") };
+        nif.AddBlock(root);
 
         // Cube centered on its origin, 70 units per side; 4 vertices per face so each face has its own UVs and normal.
         float h = BlockUnits / 2f;
@@ -177,6 +179,7 @@ static class BlockSampler
         int shaderIndex = nif.AddBlock(shader);
         shape.ShaderPropertyRef = new NiBlockRef<BSShaderProperty>(shaderIndex);
         int shapeIndex = nif.AddBlock(shape);
+        root.Children ??= new NiBlockRefArray<NiAVObject>();
         root.Children.AddBlockRef(shapeIndex);
 
         // Static box collision, so the player and NPCs bump into the block.
@@ -229,5 +232,11 @@ static class BlockSampler
         // Record how much vertex and triangle data the shape holds; without this the file saves an empty shape.
         shape.CalcDataSizes(version);
         nif.Save(path, new NifFileSaveOptions());
+
+        // Read the file back to check the root and that the shape is not empty.
+        using var stream = File.OpenRead(path);
+        var check = new NifFile(stream, new NifFileLoadOptions());
+        var checkRoot = check.GetRootNode();
+        Console.WriteLine($"  mesh check: root {checkRoot?.GetType().Name}, scale {checkRoot?.Scale}, {check.GetShapes().Count()} shape(s)");
     }
 }

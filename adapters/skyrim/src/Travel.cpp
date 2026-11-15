@@ -28,9 +28,32 @@ namespace Travel
 		RE::FormID gReturnMarker = 0;  // our marker where the character stood (0 = none yet)
 		bool       gAway = false;
 
+		constexpr RE::FormID kHoldingCellLocalId = 0x900;  // importer: HoldingCell.CellId
+
 		RE::TESObjectREFR* ArrivalMarker()
 		{
-			return RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESObjectREFR>(kArrivalMarkerLocalId, kPlugin);
+			auto* form = RE::TESDataHandler::GetSingleton()->LookupForm(kArrivalMarkerLocalId, kPlugin);
+			return form ? form->As<RE::TESObjectREFR>() : nullptr;
+		}
+
+		RE::TESObjectCELL* HoldingCell()
+		{
+			return RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESObjectCELL>(kHoldingCellLocalId, kPlugin);
+		}
+
+		// Sends the player into the holding cell: to its arrival marker when that is in memory, otherwise
+		// the way Skyrim's own "center on cell" does, which lands on the same marker (COCMarkerHeading).
+		// (Owner's test: after loading a save, the marker could no longer be looked up.)
+		bool GoToHoldingCell(RE::PlayerCharacter* player)
+		{
+			if (auto* arrival = ArrivalMarker()) {
+				player->MoveTo(arrival);
+				return true;
+			}
+			auto* cell = HoldingCell();
+			SKSE::log::info("Travel: arrival marker not in memory (form {:08X}); centering on the holding cell instead ({})",
+				RE::TESDataHandler::GetSingleton()->LookupFormID(kArrivalMarkerLocalId, kPlugin), cell ? "cell found" : "CELL NOT FOUND");
+			return cell && player->CenterOnCell(cell);
 		}
 
 		RE::TESObjectREFR* ReturnMarker() { return gReturnMarker ? RE::TESForm::LookupByID<RE::TESObjectREFR>(gReturnMarker) : nullptr; }
@@ -38,8 +61,7 @@ namespace Travel
 		void Depart()
 		{
 			auto* player = RE::PlayerCharacter::GetSingleton();
-			auto* arrival = ArrivalMarker();
-			if (!player || !arrival) {
+			if (!player || !HoldingCell()) {
 				SKSE::log::error("Travel: holding cell not found in {} (run the importer)", kPlugin);
 				return;
 			}
@@ -62,8 +84,8 @@ namespace Travel
 			auto* cell = player->GetParentCell();
 			SKSE::log::info("Travel: away. Return marker {:08X} at ({:.0f}, {:.0f}, {:.0f}) in {}", gReturnMarker, pos.x, pos.y, pos.z,
 				cell && cell->GetFullName() && *cell->GetFullName() ? cell->GetFullName() : "an unnamed cell");
-			gAway = true;
-			player->MoveTo(arrival);
+			gAway = GoToHoldingCell(player);
+			if (!gAway) SKSE::log::error("Travel: could not enter the holding cell; staying here");
 		}
 
 		void Return()
@@ -144,7 +166,7 @@ namespace Travel
 		if (auto* input = RE::BSInputDeviceManager::GetSingleton()) {
 			input->AddEventSink(&sink);
 			SKSE::log::info("Travel test ready: H sends the character to the holding cell and back ({})",
-				ArrivalMarker() ? "holding cell found" : "HOLDING CELL NOT FOUND");
+				HoldingCell() ? "holding cell found" : "HOLDING CELL NOT FOUND");
 		}
 	}
 }
