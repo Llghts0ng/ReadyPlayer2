@@ -54,9 +54,29 @@ namespace SteveCamera
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			auto* body = player ? player->Get3D(false) : nullptr;
 			if (!body) return;
-			auto*       root = a_camera->cameraRoot.get();
-			const auto& r = root->world.rotate;
-			const RE::NiPoint3 forward{ r.entry[0][0], r.entry[1][0], r.entry[2][0] };  // the camera looks along local X
+			auto* root = a_camera->cameraRoot.get();
+			auto* renderCamera = RE::Main::WorldRootCamera();
+			if (!renderCamera) return;
+			// The look direction comes from the render camera (the NiCamera under the camera root), which looks along
+			// its local X, as AvatarRender uses it. The root's own axes do not line up that way (SkyCraft found the
+			// same; owner's test 2: using the root's X put the camera off to the side, circling the player). Push this
+			// frame's rotation down to it first, so the direction is this frame's, not last frame's.
+			{
+				RE::NiUpdateData update{};
+				root->UpdateDownwardPass(update, 0);
+			}
+			const auto&        r = renderCamera->world.rotate;
+			const RE::NiPoint3 forward{ r.entry[0][0], r.entry[1][0], r.entry[2][0] };
+			static bool logged = false;
+			if (!logged) {
+				logged = true;
+				bool underRoot = false;
+				for (auto* p = renderCamera->parent; p; p = p->parent) underRoot |= p == root;
+				const auto& rr = root->world.rotate;
+				const float dot = forward.x * rr.entry[0][0] + forward.y * rr.entry[1][0] + forward.z * rr.entry[2][0];
+				SKSE::log::info("Steve camera: render camera {} the camera root; root X vs look direction {:.0f} degrees apart",
+					underRoot ? "is under" : "is NOT under", std::acos(std::clamp(dot, -1.0f, 1.0f)) * 57.29578f);
+			}
 			RE::NiPoint3       eye = body->world.translate;
 			eye.z += (player->IsSneaking() ? kSneakEyeBlocks : kEyeBlocks) * kUnitsPerBlock;
 			const RE::NiPoint3 wanted = eye - forward * (kDistanceBlocks * kUnitsPerBlock);

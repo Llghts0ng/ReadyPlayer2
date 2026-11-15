@@ -132,6 +132,10 @@ zoomed in than Minecraft's. Fix (built, untested): `SteveCamera.cpp` hooks after
 call-site method) and, in third person while Steve is shown, puts the camera 4 blocks straight back from his eyes
 (1.62 blocks up, 1.27 sneaking), no shoulder offset, pulled in by a ray against Skyrim's world (camera layer, 0.1
 block margin), keeping Skyrim's look direction.
+- Owner test 2: first person fine; third person broken (no Steve in view, the camera circled him when turning). Cause:
+  the look direction was read from the camera root's X axis, which is not its facing (SkyCraft saw the same). Fix
+  (built, untested): the direction comes from the render camera after pushing this frame's rotation down; a one-time
+  log line checks the camera layout.
 
 **Next**
 - Owner test of 5e-1 (both games through the RP2 shortcuts, Y in Skyrim): Minecraft's hotbar, hearts and hunger on
