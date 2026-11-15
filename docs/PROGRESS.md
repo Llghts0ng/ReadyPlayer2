@@ -83,6 +83,22 @@ Waiting on the owner:
 
 ## Sessions
 
+### 2026-11-14 (night 3): step 5a, the pose-streaming go/no-go test built
+
+**Done**
+- Skyrim plugin 0.9 with `src/PoseTest.cpp` (temporary test key U, built, not yet tested in game). A 60-second run lifts
+  the background frame cap, sends an action to the character's animation graph every 3 seconds (draw weapon, attack,
+  power attack, walk in place, stop and sheathe, idle), reads every skeleton bone after each update, and logs once a
+  second: updates per second, frames with a changed pose, hand and foot movement, bone count, read cost, and whether
+  Skyrim was in the background.
+
+**Broken or unknown**
+- Untested. Walking in place (graph "Speed" set from outside) may not move the legs (4.4 item 1a, risk 2).
+
+**Next**
+- Owner runs the test (instructions in the chat): RP2 3 - Skyrim test, load a save, H, third person, U, watch 20 seconds,
+  then Alt+Tab away for 30 seconds, come back, send `ReadyPlayer2.log`. Then the research half of 5a.
+
 ### 2026-11-14 (late night, continued): step 5 plan
 
 **Done**

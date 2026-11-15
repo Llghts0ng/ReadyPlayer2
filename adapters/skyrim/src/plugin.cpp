@@ -1,6 +1,6 @@
-// Ready Player-2 Skyrim adapter, version 0.8: background mode (Phase 1b), the Steve-block
-// feasibility test (BlockTest.cpp), safe home (Travel.cpp; both use temporary test keys), and the
-// bridge to the local hub (Bridge.cpp).
+// Ready Player-2 Skyrim adapter, version 0.9: background mode (Phase 1b), the Steve-block
+// feasibility test (BlockTest.cpp), safe home (Travel.cpp; both use temporary test keys), the
+// bridge to the local hub (Bridge.cpp), and the pose-streaming go/no-go test (PoseTest.cpp, U key).
 //
 // Background mode: while Skyrim is not the front window (unfocused or minimized), the plugin
 //  - stops Skyrim's XAudio2 audio engine, so no sound is decoded or mixed at all, and starts it again
@@ -17,6 +17,7 @@
 
 #include "BlockTest.h"
 #include "Bridge.h"
+#include "PoseTest.h"
 #include "Travel.h"
 
 namespace
@@ -59,7 +60,7 @@ namespace
 	long HookedPresent(void* swapChain, unsigned int syncInterval, unsigned int flags)
 	{
 		static auto lastFrame = std::chrono::steady_clock::now();
-		if (gBackground) {
+		if (gBackground && !PoseTest::WantsFullRate()) {
 			++gBackgroundFrames;
 			const auto period = std::chrono::duration<double>(1.0 / kBackgroundFps);
 			const auto due = lastFrame + std::chrono::duration_cast<std::chrono::steady_clock::duration>(period);
@@ -139,6 +140,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 			InstallFrameCap();
 			BlockTest::Install();
 			Travel::Install();
+			PoseTest::Install();
 			Bridge::Start();
 			SKSE::log::info("Game data loaded; background mode switches on whenever Skyrim is not the front window");
 			WatchFocus();
