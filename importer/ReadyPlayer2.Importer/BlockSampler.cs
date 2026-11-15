@@ -44,6 +44,7 @@ static class BlockSampler
         mod.ModHeader.Flags |= SkyrimModHeader.HeaderFlag.Small; // ESL (light plugin)
 
         using var jar = ZipFile.OpenRead(minecraftJar);
+        Static? stone = null;
         foreach (var block in Blocks)
         {
             string texRel = $@"readyplayer2\minecraft\block\{block}.dds";
@@ -66,7 +67,10 @@ static class BlockSampler
             var stat = mod.Statics.AddNew($"RP2_MC_{char.ToUpper(block[0])}{block[1..]}");
             stat.Model = new Model { File = meshRel };
             Console.WriteLine($"Block {block}: {stat.FormKey} -> {meshRel}");
+            if (block == "stone") stone = stat;
         }
+
+        HoldingCell.Add(mod, stone ?? throw new InvalidOperationException("The holding cell's floor needs the stone block"));
 
         mod.BeginWrite.ToPath(Path.Combine(dataFolder, PluginName)).WithNoLoadOrder().Write();
         written.Add(@"Data\" + PluginName);
