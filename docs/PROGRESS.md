@@ -29,7 +29,7 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. 5a go/no-go test **passed (GO)**. **Next: rest of 5a**: measure the cost of full-rate background Skyrim, then the research note (newest session entry).
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. 5a go/no-go test **passed (GO)**. **Next: rest of 5a**: the research note `docs/research/avatar-rendering.md` (newest session entry).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -72,7 +72,7 @@ Steps after Phase 1b (master design section 12):
   - [~] 4c. Stone from Minecraft arrives in Skyrim through the ledger: postponed by the owner.
     Fold in: Minecraft's background return spot is kept only in memory.
 - [ ] 5. Avatar rendering (pose streaming, PROPOSED).
-  - [~] 5a. Go/no-go test PASSED (owner, November 14, 2026). Still to do: cost measurement and research. Was: research and the Skyrim go/no-go test (parked Dragonborn keeps animating, driven from outside, pose read).
+  - [~] 5a. Go/no-go test PASSED (owner, November 14, 2026). Cost measured. Still to do: the research note. Was: research and the Skyrim go/no-go test (parked Dragonborn keeps animating, driven from outside, pose read).
   - [ ] 5b. Steve in Skyrim, first look (sampled body, posed by Minecraft).
   - [ ] 5c. Steve moves like Steve.
   - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim).
@@ -98,6 +98,9 @@ Waiting on the owner:
   background; against the wall the run animation continues while he barely moves. Skeleton read: 48 nodes, 30 "NPC"
   bones (spine, arms, hands, head, legs, feet; no fingers or toes; to check before 5d).
 - **Go/no-go: GO** for pose streaming in Skyrim (master design 4.4 item 1a, results recorded).
+- Cost (owner ran `measure.cmd`): streaming at full rate in the background, Skyrim uses 7.6% CPU, 7.1% GPU (about
+  normal play's CPU, half its GPU); with the 10 fps cap 1.3% CPU. The capped GPU reading (11.7%, before 2.3%) is odd;
+  recheck. Likely saving: stop Skyrim drawing frames while it streams (PROPOSED). Test run is now 189 seconds.
 - Owner's test 1 (log read by Claude): **core passed.** With Skyrim in the background and the cap lifted: 61 updates per
   second, the pose changed every frame, attacks moved the hand as much as in front (about 340 units a second), every
   graph event was accepted, and reading the pose cost 4 to 6 microseconds a frame. **Walking failed** in front and
@@ -106,8 +109,8 @@ Waiting on the owner:
   also lists the bone names and how far he moved.
 
 **Next**
-- Measure the cost: run `measure.cmd` while the U test runs with Skyrim in the background (risk 3), compared with the
-  10 fps cap. Then the research note `docs/research/avatar-rendering.md` (drawing a skinned body in Minecraft;
+- Cost measured (done). Next: the research note `docs/research/avatar-rendering.md` (hard engineering, strongest model):
+  drawing a skinned body in Minecraft;
   showing an externally posed body in Skyrim). Optional: pin him in place while walking.
 
 ### 2026-11-14 (late night, continued): step 5 plan
