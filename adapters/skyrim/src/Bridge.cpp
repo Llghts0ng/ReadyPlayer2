@@ -18,7 +18,7 @@ namespace Bridge
 	namespace
 	{
 		constexpr auto kHubUrl = "ws://127.0.0.1:47682/bridge";
-		constexpr auto kProtocol = "0.1";
+		constexpr auto kProtocol = "0.2";
 
 		using json = nlohmann::json;
 
@@ -89,6 +89,21 @@ namespace Bridge
 					return;
 				}
 				SKSE::GetTaskInterface()->AddTask([direction, from] { HandleTravel(direction, from); });
+			} else if (type == "trip") {
+				// Skyrim's safe home is the holding cell: depart = go there, arrive = come back.
+				const bool arrive = message.value("leg", "") == "arrive";
+				const auto other = Name(message.value("other", "another world"));
+				SKSE::GetTaskInterface()->AddTask([arrive, other] {
+					auto* player = RE::PlayerCharacter::GetSingleton();
+					if (!player || !player->GetParentCell()) {
+						SKSE::log::info("Bridge: trip leg ignored, no game is loaded");
+						return;
+					}
+					SKSE::log::info("Bridge: trip, {} {}", arrive ? "arriving from" : "leaving for", other);
+					if (arrive && Travel::IsAway()) Travel::Return();
+					else if (!arrive && !Travel::IsAway()) Travel::Depart();
+				});
+				Notify(arrive ? "Arriving from " + other + "." : "Leaving for " + other + ".");
 			} else if (type == "travel_state") {
 				Notify(Name(from) + ": the character is " + (message.value("state", "") == "away" ? "away." : "home."));
 			} else if (type == "background") {
@@ -109,7 +124,8 @@ namespace Bridge
 			case ix::WebSocketMessageType::Open:
 				gConnected = true;
 				saidWaiting = false;
-				Send({ { "type", "hello" }, { "game", "skyrim" }, { "adapter_version", SKSE::GetPluginVersion().string() }, { "protocol", kProtocol } });
+				Send({ { "type", "hello" }, { "game", "skyrim" }, { "adapter_version", SKSE::GetPluginVersion().string() }, { "protocol", kProtocol },
+					{ "pid", ::GetCurrentProcessId() } });  // lets the hub find this window for trips
 				SendTravelState(Travel::IsAway());
 				break;
 			case ix::WebSocketMessageType::Close:
@@ -154,5 +170,17 @@ namespace Bridge
 	void ReportTravelState(bool away)
 	{
 		SendTravelState(away);
+	}
+
+	void Portal(const std::string& destination)
+	{
+		if (!gConnected) {
+			RE::SendHUDMessage::ShowHUDMessage("[Bridge] Not connected to the hub.", nullptr, false);
+			return;
+		}
+		// Skyrim is in front now; Windows only lets the hub bring the destination forward with our permission.
+		if (!::AllowSetForegroundWindow(ASFW_ANY)) SKSE::log::info("Bridge: Windows did not grant foreground permission");
+		SKSE::log::info("Bridge: portal to {}", destination);
+		Send({ { "type", "portal" }, { "destination", destination } });
 	}
 }

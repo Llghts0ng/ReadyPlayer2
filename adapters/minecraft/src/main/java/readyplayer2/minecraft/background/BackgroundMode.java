@@ -46,6 +46,9 @@ public final class BackgroundMode {
 	public static void leave(ServerPlayer player) {
 		ServerPlayNetworking.send(player, new BackgroundPayload(false));
 		Spot spot = returnTo.remove(player.getUUID());
+		// Not in background mode (for example a trip arriving in Minecraft when the player never
+		// left): stay put. Only a player stuck in limbo without a return spot goes to spawn.
+		if (spot == null && !player.level().dimension().equals(LIMBO)) return;
 		ServerLevel level = spot == null ? player.level().getServer().overworld() : player.level().getServer().getLevel(spot.dimension());
 		if (level == null) level = player.level().getServer().overworld();
 		Vec3 at = spot == null ? Vec3.atBottomCenterOf(level.getRespawnData().pos()) : spot.position();

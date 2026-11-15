@@ -395,6 +395,8 @@ Minecraft Java Edition (Fabric) and Skyrim Special Edition (SKSE) are expected t
 
 **Step 3 result (November 14, 2026): passed (owner tested).** A .NET hub (`hub/ReadyPlayer2.Hub`, started with `scripts/start-hub.cmd`) passes JSON messages between the adapters over a local WebSocket (bridge protocol 0.1). Test commands: in Minecraft `/bridge`, `/bridge say <text>`, `/bridge travel away|back`; in the hub window `list`, `say`, `travel`, `bg`. Skyrim reports every trip (also from the H key) to the other games.
 
+**Step 4 plan (PROPOSED, November 14, 2026):** three pieces, each tested by the owner. **4a, trips and window swapping:** the game being left reports `portal`; the hub tells the destination to arrive and the other game to depart (each in its own way: Minecraft background mode, Skyrim holding cell), then brings the destination's window to the front and minimizes the other (bridge protocol 0.2). Test triggers stand in for portals: the O key in Skyrim, `/bridge portal skyrim` in Minecraft, `portal <from> <to>` in the hub. **4b, portals you walk into:** a portal in each world (original look, labeled placeholder until designed) that sends `portal`. **4c, an item through the ledger:** stone carried from Minecraft arrives in Skyrim as the generated stone block (4.9, item 9). *4a built; waiting for the owner's test.*
+
 The phase descriptions below are kept for their detail; where their order differs, this table wins.
 
 *These phases are the build plan. They are separate from the central server phases in section 5.*
@@ -597,6 +599,7 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | 2026-11-14 | Background frame cap applies only while nothing from that game is on screen; menus and composited avatars run at full frame rate | 4.11. Owner's requirement; rule PROPOSED |
 | 2026-11-14 | Bridge 0.1: local WebSocket hub (.NET), JSON messages, IXWebSocket in the Skyrim plugin, Java's built-in WebSocket in the Minecraft mod | 4.6, 11.3, `protocol/bridge.md`. PROPOSED by Claude. Owner tested it in both games: works |
 | 2026-11-14 | JSON, not Protobuf, for messages between the adapters and the local hub | 4.6, `protocol/bridge.md`. DECIDED (owner). Protobuf stays planned for hub to Nexus; the .NET hub and the WebSocket libraries stay PROPOSED |
+| 2026-11-14 | Step 4 split into 4a (trips and window swapping), 4b (walk-in portals), 4c (an item through the ledger); bridge 0.2 adds `portal` and `trip`, and each adapter decides how to arrive and depart | Section 12, `protocol/bridge.md`. PROPOSED by Claude |
 | 2026-11-13 | Two-game cap: each player runs only the visited world plus their own home game; other avatars sampled from the viewer's install | Principle 18. Resolves O20. Makes sampling models and animations required (4.4, 4.10) |
 | 2026-11-13 | Only easily moddable games, each with full support for being visited and being a home; criteria checklist added | Principle 19, 11.4. Two-role idea not adopted |
 | 2026-11-13 | Scaling rules: one adapter per game, common formats as hubs (glTF, Ogg, the common language), items described by traits with per-item rules as overrides | 4.13, section 9. Known limits recorded |

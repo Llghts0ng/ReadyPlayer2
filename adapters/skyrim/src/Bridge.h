@@ -6,4 +6,5 @@ namespace Bridge
 {
 	void Start();  // after game data loads
 	void ReportTravelState(bool away);  // tells the other games; safe to call from any thread
+	void Portal(const std::string& destination);  // the player walked into a portal (main thread)
 }

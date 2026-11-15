@@ -11,7 +11,8 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
  *   /bridge                       is the hub connected, and which games
  *   /bridge say <text>            show a message in every other connected game
  *   /bridge travel away|back      send the Skyrim character to the safe home, or back
- * The portal (step 4) replaces the travel command.
+ *   /bridge portal skyrim         a trip to Skyrim, as if walking into a portal (step 4a)
+ * Real portals (step 4b) replace the travel and portal commands.
  */
 public final class BridgeCommands {
 	private BridgeCommands() {}
@@ -30,6 +31,11 @@ public final class BridgeCommands {
 									JsonObject m = message("notice", "all");
 									m.addProperty("text", StringArgumentType.getString(ctx, "text"));
 									send(m, "Sent.");
+									return 1;
+								})))
+						.then(ClientCommands.literal("portal")
+								.then(ClientCommands.literal("skyrim").executes(ctx -> {
+									if (!BridgeClient.portal("skyrim")) BridgeClient.chat(BridgeClient.status());
 									return 1;
 								})))
 						.then(ClientCommands.literal("travel")

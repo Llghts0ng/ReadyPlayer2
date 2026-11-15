@@ -1,4 +1,4 @@
-// Ready Player-2 Skyrim adapter, version 0.7: background mode (Phase 1b), the Steve-block
+// Ready Player-2 Skyrim adapter, version 0.8: background mode (Phase 1b), the Steve-block
 // feasibility test (BlockTest.cpp), safe home (Travel.cpp; both use temporary test keys), and the
 // bridge to the local hub (Bridge.cpp).
 //

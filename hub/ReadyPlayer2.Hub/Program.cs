@@ -1,8 +1,11 @@
-// Ready Player-2 hub, version 0.1: the bridge (master design section 12, step 3; protocol/bridge.md).
+// Ready Player-2 hub, version 0.2: the bridge (master design section 12, step 3; protocol/bridge.md)
+// and trips between games (step 4a).
 //
 // Each game's adapter connects to ws://127.0.0.1:47682/bridge, says hello, and the hub passes its
-// messages on to the other games. The hub also takes typed test commands (type "help").
-// Only this PC can connect (the hub listens on 127.0.0.1 only).
+// messages on to the other games. When a game reports that the player walked into a portal, the hub
+// runs the trip: the destination game gets ready, the game being left goes to its safe home, and the
+// destination's window comes to the front (GameWindows.cs). The hub also takes typed test commands
+// (type "help"). Only this PC can connect (the hub listens on 127.0.0.1 only).
 
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
@@ -10,7 +13,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 
 const int Port = 47682;
-const string ProtocolVersion = "0.1";
+const string ProtocolVersion = "0.2";
 var hubVersion = typeof(Hub).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
 
 var logPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ReadyPlayer2", "hub.log");
@@ -73,6 +76,8 @@ return 0;
 sealed class Hub(Log log, string hubVersion, string protocolVersion)
 {
     private readonly ConcurrentDictionary<string, Connection> games = new();
+    private readonly ConcurrentDictionary<string, int> processIds = new();  // from hello, to find each game's window
+    private readonly SemaphoreSlim tripGate = new(1, 1);  // one trip at a time
 
     public async Task Serve(WebSocket socket, CancellationToken stop)
     {
@@ -101,6 +106,8 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
             }
             var peers = new JsonArray(games.Keys.Select(k => (JsonNode)k).ToArray());
             games[game] = connection;
+            if (hello["pid"] is JsonValue pidValue && pidValue.TryGetValue<int>(out var pid)) processIds[game] = pid;
+            else processIds.TryRemove(game, out _);
             log.Write($"CONNECTED: {game} (adapter {hello["adapter_version"]?.GetValue<string>() ?? "?"}). Games connected: {Names()}");
             await connection.Send(new JsonObject { ["type"] = "welcome", ["hub_version"] = hubVersion, ["peers"] = peers });
             await SendToOthers(game, new JsonObject { ["type"] = "peer", ["game"] = game, ["connected"] = true });
@@ -131,6 +138,12 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
         var type = message["type"]?.GetValue<string>();
         var to = message["to"]?.GetValue<string>();
         if (type == "hello") return;
+        if (type == "portal")
+        {
+            if (message["destination"]?.GetValue<string>() is { Length: > 0 } destination) await Trip(from, destination);
+            else log.Write($"  (portal from {from} has no destination)");
+            return;
+        }
         if (to == null)
         {
             log.Write($"  (message from {from} has no \"to\"; nothing to pass on)");
@@ -149,6 +162,62 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
         {
             log.Write($"  ({to} is not connected; told {from})");
             await sender.Send(new JsonObject { ["type"] = "error", ["text"] = $"{to} is not connected to the hub" });
+        }
+    }
+
+    /// <summary>
+    /// The player walked into a portal in <paramref name="from"/> leading to <paramref name="destination"/>
+    /// (protocol/bridge.md, "Trips"). Each game decides for itself how to arrive and how to depart.
+    /// </summary>
+    private async Task Trip(string from, string destination)
+    {
+        if (from == destination)
+        {
+            log.Write($"  TRIP refused: {from} is already the destination");
+            return;
+        }
+        if (!games.TryGetValue(destination, out var target))
+        {
+            log.Write($"  TRIP {from} -> {destination} refused: {destination} is not connected");
+            if (games.TryGetValue(from, out var sender))
+                await sender.Send(new JsonObject { ["type"] = "error", ["text"] = $"The portal leads to {destination}, which is not running or not connected to the hub" });
+            return;
+        }
+        await tripGate.WaitAsync();
+        try
+        {
+            log.Write($"TRIP {from} -> {destination}");
+            // The destination gets ready first, so the player never arrives in a game still in background mode.
+            await target.Send(new JsonObject { ["type"] = "trip", ["from"] = "hub", ["leg"] = "arrive", ["other"] = from });
+            if (games.TryGetValue(from, out var source))
+                await source.Send(new JsonObject { ["type"] = "trip", ["from"] = "hub", ["leg"] = "depart", ["other"] = destination });
+            // Give the game being left a moment to enter background mode before it loses focus, so
+            // Minecraft does not open its pause menu (which would pause a single-player world).
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+            SwapWindows(from, destination);
+        }
+        finally { tripGate.Release(); }
+    }
+
+    private void SwapWindows(string from, string destination)
+    {
+        if (!processIds.TryGetValue(destination, out var toPid))
+        {
+            log.Write($"  {destination} did not send its process id, so its window cannot be brought to the front");
+            return;
+        }
+        var toWindow = GameWindows.MainWindow(toPid);
+        if (toWindow == IntPtr.Zero)
+        {
+            log.Write($"  could not find {destination}'s window (process {toPid})");
+            return;
+        }
+        var how = GameWindows.BringToFront(toWindow);
+        log.Write(how == null ? $"  could not bring {destination}'s window to the front (Windows refused)" : $"  {destination}'s window is in front ({how})");
+        if (processIds.TryGetValue(from, out var fromPid) && GameWindows.MainWindow(fromPid) is var fromWindow && fromWindow != IntPtr.Zero)
+        {
+            GameWindows.Minimize(fromWindow);
+            log.Write($"  {from}'s window is minimized");
         }
     }
 
@@ -179,6 +248,10 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
             case "travel" when parts.Length == 3 && parts[2] is "away" or "back":
                 message = new JsonObject { ["type"] = "travel", ["to"] = parts[1], ["direction"] = parts[2] };
                 break;
+            case "portal" when parts.Length == 3:
+                log.Write($"hub: as if the player walked into a portal in {parts[1]} leading to {parts[2]}");
+                await Trip(parts[1], parts[2]);
+                return true;
             case "bg" when parts.Length == 3 && parts[2] is "on" or "off":
                 message = new JsonObject { ["type"] = "background", ["to"] = parts[1], ["on"] = parts[2] == "on" };
                 break;
@@ -188,6 +261,7 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
                 log.Write("  say <game|all> <text>         show a message in a game (games: minecraft, skyrim)");
                 log.Write("  travel <game> away|back       send the character to the safe home, or back");
                 log.Write("  bg <game> on|off              background mode on or off");
+                log.Write("  portal <from> <to>            a trip, as if the player walked into a portal in <from>");
                 log.Write("  quit                          stop the hub");
                 return true;
         }

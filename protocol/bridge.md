@@ -1,6 +1,7 @@
-# Bridge messages, version 0.1
+# Bridge messages, version 0.2
 
-*Status: JSON format DECIDED (owner, November 14, 2026); message set PROPOSED (master design section 12, step 3; transport in 4.6). Machine-checkable version:
+*Status: JSON format DECIDED (owner, November 14, 2026); message set PROPOSED (master design section 12, steps 3 and 4; transport in 4.6).
+Version 0.2 adds `pid` to `hello` and the `portal` and `trip` messages (step 4a). Machine-checkable version:
 [bridge.schema.json](bridge.schema.json).*
 
 The **bridge** is how the game adapters on one PC talk to each other: each adapter connects to the
@@ -38,7 +39,9 @@ second connection with the same name replaces the first.
 
 | Type | Direction | Fields | Meaning |
 | --- | --- | --- | --- |
-| `hello` | adapter to hub | `game`, `adapter_version`, `protocol` (`"0.1"`) | "This is the Skyrim adapter, version 0.7." |
+| `hello` | adapter to hub | `game`, `adapter_version`, `protocol` (`"0.2"`), `pid` (the game's process id, optional) | "This is the Skyrim adapter, version 0.8." The hub uses `pid` to find the game's window |
+| `portal` | adapter to hub | `destination` (a game) | The player walked into a portal leading to that game; the hub runs the trip (below) |
+| `trip` | hub to a game | `leg`: `arrive` or `depart`; `other` (the game on the other end) | Arrive: get the character ready to play. Depart: send the character to the safe home |
 | `welcome` | hub to adapter | `hub_version`, `peers` (list of games already connected) | The hub accepted the connection |
 | `peer` | hub to adapters | `game`, `connected` (true or false) | Another game connected or disconnected |
 | `notice` | any to any | `text` | Show this short text to the player (a test and status message) |
@@ -52,10 +55,27 @@ Unknown types and unknown fields are ignored (and logged), so newer adapters can
 **Skyrim and `background`:** in version 0.1, Skyrim's background mode follows the window on its own
 (on whenever Skyrim is not the front window), so the Skyrim adapter only logs this message.
 
+## Trips (version 0.2, PROPOSED)
+
+A trip moves the player from the game in front to another game on this PC:
+
+1. The game the player is leaving is in front, so it calls Windows' `AllowSetForegroundWindow`
+   (Windows only lets another program take the front with the front program's permission), then
+   sends `portal`.
+2. The hub sends `trip` with `leg: arrive` to the destination first, then `leg: depart` to the game
+   being left. Each adapter decides how: Minecraft turns background mode off or on; Skyrim brings the
+   character back from the holding cell or sends them there. Arriving when already home, or departing
+   when already away, does nothing.
+3. Half a second later (so Minecraft is in background mode before it loses focus and cannot pause a
+   single-player world), the hub brings the destination's window to the front and minimizes the other.
+   If the permission from step 1 is missing, the hub tries the usual workaround (a simulated Alt key).
+
+One trip runs at a time. A portal to a game that is not connected gets an `error` back.
+
 ## Example
 
 ```json
-{"type":"hello","game":"skyrim","adapter_version":"0.7.0","protocol":"0.1"}
+{"type":"hello","game":"skyrim","adapter_version":"0.8.0","protocol":"0.2","pid":12345}
 {"type":"welcome","hub_version":"0.1.0","peers":["minecraft"]}
 {"type":"travel","to":"skyrim","direction":"away"}
 {"type":"travel_state","from":"skyrim","to":"all","state":"away"}

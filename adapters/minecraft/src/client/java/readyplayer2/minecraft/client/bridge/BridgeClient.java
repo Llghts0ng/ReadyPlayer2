@@ -27,7 +27,7 @@ import readyplayer2.minecraft.ReadyPlayer2;
  * normal commands (for example "/rp2 background on"), so the server stays in charge.
  */
 public final class BridgeClient {
-	public static final String PROTOCOL = "0.1";
+	public static final String PROTOCOL = "0.2";
 	private static final URI HUB = URI.create("ws://127.0.0.1:47682/bridge");
 	private static final ScheduledExecutorService retry = Executors.newSingleThreadScheduledExecutor(r -> {
 		Thread t = new Thread(r, "rp2-bridge");
@@ -66,6 +66,20 @@ public final class BridgeClient {
 			ws.sendText(message.toString(), true).join();
 		}
 		return true;
+	}
+
+	/**
+	 * The player walked into a portal leading to another game (master design section 12, step 4).
+	 * Minecraft is in front now, so it first lets the hub bring the destination's window forward
+	 * (Windows only allows that with the front program's permission).
+	 */
+	public static boolean portal(String destination) {
+		if (!connected) return false;
+		ForegroundPermission.allowAny();
+		JsonObject m = new JsonObject();
+		m.addProperty("type", "portal");
+		m.addProperty("destination", destination);
+		return send(m);
 	}
 
 	private static void connect() {
@@ -107,6 +121,7 @@ public final class BridgeClient {
 			hello.addProperty("adapter_version", FabricLoader.getInstance().getModContainer(ReadyPlayer2.MOD_ID)
 					.map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("?"));
 			hello.addProperty("protocol", PROTOCOL);
+			hello.addProperty("pid", ProcessHandle.current().pid());  // lets the hub find this window for trips
 			send(hello);
 			ws.request(1);
 		}
@@ -161,6 +176,13 @@ public final class BridgeClient {
 			case "notice" -> chat(name(from) + ": " + message.get("text").getAsString());
 			case "travel_state" -> chat(name(from) + ": the character is " + ("away".equals(message.get("state").getAsString())
 					? "away, safe in the holding cell." : "home."));
+			case "trip" -> {
+				// Minecraft's safe home is background mode (limbo dimension, no drawing, no sound).
+				boolean arrive = "arrive".equals(message.get("leg").getAsString());
+				String other = message.has("other") ? name(message.get("other").getAsString()) : "another world";
+				runCommand("rp2 background " + (arrive ? "off" : "on"));
+				chat(arrive ? "Arriving from " + other + "." : "Leaving for " + other + ".");
+			}
 			case "background" -> runCommand("rp2 background " + (message.get("on").getAsBoolean() ? "on" : "off"));
 			case "travel" -> chat(name(from) + " asked Minecraft to travel; Minecraft has no safe home yet (background mode stands in: /rp2 background on).");
 			case "error" -> chat("Hub: " + message.get("text").getAsString());

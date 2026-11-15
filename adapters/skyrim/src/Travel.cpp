@@ -7,8 +7,10 @@
 // XMarker from Skyrim.esm, placed by us) is left where they stood. The marker and the "away" state are
 // kept in the save (SKSE co-save), so the trip survives saving, loading, and crashes.
 //
-// TEMPORARY SCAFFOLDING: the H key stands in for the portal (step 4). It sends the character away, or
-// brings them back when away. The bridge (Bridge.cpp) can ask for the same trips.
+// TEMPORARY SCAFFOLDING until real portals (step 4b): the H key sends the character away, or brings
+// them back when away, without switching games. The O key is a whole trip to Minecraft through the hub:
+// the hub tells Skyrim to depart (H's trip) and brings Minecraft's window to the front. The bridge
+// (Bridge.cpp) can ask for the same trips.
 
 #include <future>
 
@@ -20,6 +22,7 @@ namespace Travel
 	namespace
 	{
 		constexpr std::uint32_t    kTravelKey = 0x23;  // H (DirectInput scan code)
+		constexpr std::uint32_t    kPortalKey = 0x18;  // O: a trip to Minecraft through the hub (step 4a)
 		constexpr std::string_view kPlugin = "ReadyPlayer2.esl";
 		constexpr RE::FormID       kArrivalMarkerLocalId = 0x901;  // importer: HoldingCell.ArrivalMarkerId
 		constexpr RE::FormID       kXMarker = 0x3B;                // Skyrim.esm XMarker
@@ -98,8 +101,11 @@ namespace Travel
 				if (ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME))) return RE::BSEventNotifyControl::kContinue;
 				for (auto* e = *events; e; e = e->next) {
 					auto* button = e->AsButtonEvent();
-					if (button && button->GetDevice() == RE::INPUT_DEVICE::kKeyboard && button->IsDown() && button->GetIDCode() == kTravelKey) {
+					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown()) continue;
+					if (button->GetIDCode() == kTravelKey) {
 						gAway ? Return() : Depart();
+					} else if (button->GetIDCode() == kPortalKey && !gAway) {
+						Bridge::Portal("minecraft");
 					}
 				}
 				return RE::BSEventNotifyControl::kContinue;

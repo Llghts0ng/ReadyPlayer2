@@ -22,8 +22,10 @@ the numbered Desktop shortcuts (RP2 1 - Hub, RP2 2 - Minecraft test, RP2 3 - Sky
 commands: `/bridge`, `/bridge say <text>`, `/bridge travel away|back`. Left from step 2: followers and
 horses untested; the character's own timers while away (PROPOSED).
 
-**Next step: step 4, the portal loop** (master design section 12): walk into a portal, the hub swaps which
-game is in front, the home game goes safely to the background, an item arrives through the ledger.
+**Now: step 4, the portal loop** (master design section 12), split into 4a (trips and window swapping),
+4b (walk-in portals), 4c (an item through the ledger). **4a is built; the owner tests it next** (test steps
+in the newest session entry). Test triggers: O in Skyrim (trip to Minecraft), `/bridge portal skyrim` in
+Minecraft, `portal <from> <to>` in the hub window.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -61,12 +63,45 @@ Steps after Phase 1b (master design section 12):
 - [x] 2. Safe home (followers and horses not yet tested).
 - [x] 3. The bridge: owner confirmed every test.
 - [ ] 4. The portal loop.
+  - [~] 4a. Trips and window swapping: built, owner to test.
+  - [ ] 4b. Portals you walk into (both worlds).
+  - [ ] 4c. Stone from Minecraft arrives in Skyrim through the ledger.
 
 Waiting on the owner:
 - [ ] Confirm master design 8.1 setup choices (PROPOSED).
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
 ## Sessions
+
+### 2026-11-14 (late night): portal loop, step 4a (trips)
+
+**Done**
+- Bridge protocol 0.2 (PROPOSED): `hello` carries the game's process id; new `portal` (game to hub) and
+  `trip` (hub to game, `leg` arrive or depart) messages. `protocol/bridge.md` "Trips".
+- Hub 0.2: runs one trip at a time (destination arrives first, the other game departs), then brings the
+  destination window to the front and minimizes the other (`GameWindows.cs`). Typed test: `portal <from> <to>`.
+  Claude checked the messages with two fake games; the window swap could not be checked without the real games.
+- Minecraft mod 0.3: `trip` turns background mode on or off; `/bridge portal skyrim`; grants Windows' foreground
+  permission (JNA) before a portal; closes a pause menu when background mode changes. Fixed: `/rp2 background off`
+  when not in background mode used to teleport the player to spawn.
+- Skyrim plugin 0.8: `trip` uses the holding cell; O key = trip to Minecraft. Copied into the test copy.
+
+**Owner's test (4a)**
+1. Start RP2 1 - Hub, RP2 2 - Minecraft test (enter a world), RP2 3 - Skyrim test (load a save).
+2. In Skyrim, press O. Expected: Skyrim's character goes to the holding cell, Minecraft comes to the front, Skyrim
+   minimizes.
+3. In Minecraft chat type `/bridge portal skyrim`. Expected: Minecraft goes to background mode (may show the known
+   30-second loading screen), Skyrim comes to the front with the character back where they stood.
+4. Repeat 2 and 3 a few times. Report what happened, and send `%LOCALAPPDATA%\ReadyPlayer2\hub.log` if a window
+   did not come to the front.
+
+**Broken or unconfirmed**
+- Window swapping untested (UNVERIFIED that Windows allows it; an Alt-key workaround is the fallback).
+- Minecraft's background return spot is kept only in memory: quitting Minecraft while in background mode loses it.
+- Skyrim's character starts at home: the first trip should begin in Skyrim (O), or Minecraft's arrival does nothing.
+
+**Next**
+- Owner tests 4a; then 4b, portals you walk into.
 
 ### 2026-11-14 (night): the bridge
 

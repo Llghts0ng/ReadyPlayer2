@@ -1,19 +1,19 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://readyplayer2.invalid/protocol/bridge.schema.json",
-  "title": "Ready Player-2 bridge message, version 0.1 (PROPOSED)",
+  "title": "Ready Player-2 bridge message, version 0.2 (PROPOSED)",
   "description": "One message between a game adapter and the local hub. See bridge.md.",
   "type": "object",
   "required": ["type"],
   "properties": {
-    "type": { "enum": ["hello", "welcome", "peer", "notice", "travel", "travel_state", "background", "error"] },
+    "type": { "enum": ["hello", "welcome", "peer", "notice", "travel", "travel_state", "background", "error", "portal", "trip"] },
     "to": { "$ref": "#/$defs/target" },
     "from": { "$ref": "#/$defs/game" }
   },
   "allOf": [
     { "if": { "properties": { "type": { "const": "hello" } } },
       "then": { "required": ["game", "adapter_version", "protocol"],
-        "properties": { "game": { "$ref": "#/$defs/game" }, "adapter_version": { "type": "string" }, "protocol": { "const": "0.1" } } } },
+        "properties": { "game": { "$ref": "#/$defs/game" }, "adapter_version": { "type": "string" }, "protocol": { "const": "0.2" }, "pid": { "type": "integer", "minimum": 1 } } } },
     { "if": { "properties": { "type": { "const": "welcome" } } },
       "then": { "required": ["hub_version", "peers"],
         "properties": { "hub_version": { "type": "string" }, "peers": { "type": "array", "items": { "$ref": "#/$defs/game" } } } } },
@@ -27,7 +27,11 @@
     { "if": { "properties": { "type": { "const": "travel_state" } } },
       "then": { "required": ["state"], "properties": { "state": { "enum": ["away", "home"] } } } },
     { "if": { "properties": { "type": { "const": "background" } } },
-      "then": { "required": ["to", "on"], "properties": { "on": { "type": "boolean" } } } }
+      "then": { "required": ["to", "on"], "properties": { "on": { "type": "boolean" } } } },
+    { "if": { "properties": { "type": { "const": "portal" } } },
+      "then": { "required": ["destination"], "properties": { "destination": { "$ref": "#/$defs/game" } } } },
+    { "if": { "properties": { "type": { "const": "trip" } } },
+      "then": { "required": ["leg", "other"], "properties": { "leg": { "enum": ["arrive", "depart"] }, "other": { "$ref": "#/$defs/game" } } } }
   ],
   "$defs": {
     "game": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },

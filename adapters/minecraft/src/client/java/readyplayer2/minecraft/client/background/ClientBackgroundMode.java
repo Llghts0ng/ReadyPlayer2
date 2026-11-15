@@ -3,6 +3,7 @@ package readyplayer2.minecraft.client.background;
 import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import net.minecraft.client.gui.screens.PauseScreen;
 import readyplayer2.minecraft.ReadyPlayer2;
 
 /**
@@ -24,6 +25,9 @@ public final class ClientBackgroundMode {
 	}
 
 	public static void set(Minecraft client, boolean on) {
+		// A pause menu opened while the window was losing focus (during a trip) would pause a
+		// single-player world, and would greet the player on arrival; close it either way.
+		if (client.gui.screen() instanceof PauseScreen) client.gui.setScreen(null);
 		if (on == active) return;
 		Options options = client.options;
 		if (on) {
