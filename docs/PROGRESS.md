@@ -14,9 +14,12 @@ Phase 1 (prototype 1) is finished and tagged `prototype-1`.
 **Steve-block feasibility test: passed** (step 1; NPC reactions not yet tested). Test keys in the
 Skyrim test copy: K places a stone block against the face in view, L removes the block in view.
 
-**Next step: safe home** (step 2, master design section 12): holding cell, frozen time, protection,
-no world rendering while Skyrim is in the background, exact return. Fixes the known follow-ups:
-Skyrim's background mode still renders the world at 10 fps and parks the character nowhere safe.
+**Safe home: core passed** (step 2). Test key H sends the character to the holding cell and back to
+the exact spot, also after saving and loading. No time freeze (owner: the game is online).
+
+**Next step: the bridge** (step 3, master design section 12): a minimal hub and a local connection
+between the Minecraft mod and the Skyrim plugin, in the common language. Left from step 2: followers
+and horses untested; the character's own timers while away (PROPOSED).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -71,6 +74,24 @@ Waiting on the owner:
 
 **Next**
 - Step 2: safe home.
+
+### 2026-11-14 (evening, continued): safe home
+
+**Done**
+- Owner: no time freeze, because the game is online; recorded in master design 4.11 and the decision log.
+- Importer generates the holding cell RP2_HoldingCell (0x900) into `ReadyPlayer2.esl`: dark interior,
+  5 by 5 stone floor, walls three high, arrival marker (COCMarkerHeading base, checked against Skyrim.esm).
+- Plugin 0.6 (`Travel.cpp`): H sends the character away and back; return marker and "away" state in
+  the SKSE co-save. Owner confirmed: leave, return, save and load in the room, and leave again all work.
+- Fixed from the owner's tests: J opened the journal (now H); falling off the floor (walls); blocks
+  invisible outdoors (object bounds, BSFadeNode root, redraw on place); after a load, the arrival
+  marker is not in memory (center on the cell, then place on the arrival spot).
+
+**Broken or unconfirmed**
+- Followers and horses not tested. The character's needs and effects still run down while away.
+
+**Next**
+- Step 3: the bridge.
 
 ### 2026-11-14
 

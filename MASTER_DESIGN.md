@@ -387,6 +387,8 @@ Minecraft Java Edition (Fabric) and Skyrim Special Edition (SKSE) are expected t
 
 **Step 1 result (November 14, 2026): passed.** Generated stone blocks (sampled texture, box collision, BSX flag 2) appear in Skyrim, stack on every face, have collision, and persist through save and load (owner tested). NPC reactions not yet tested. Owner's note: it does not yet feel like Minecraft building; that feel needs Steve's input, hotbar, block outline, sampled place/break sounds, break progress, and the avatar (steps 3 to 5).
 
+**Step 2 result (November 14, 2026): core passed.** The H test key (standing in for the portal) sends the character to the generated holding cell (dark room, 5 by 5 stone floor, walls three high) and back to the exact spot; the trip survives saving and loading (SKSE co-save). World time keeps running. Lessons: after a load the cell's persistent arrival marker is not in memory, so the plugin centers on the cell and then places the character on the arrival spot; blocks need object bounds and a BSFadeNode root to be drawn outdoors. Still to do: followers and horses (untested), the character's own timers while away (PROPOSED in 4.11), and tying travel to background mode once the portal exists (step 4).
+
 The phase descriptions below are kept for their detail; where their order differs, this table wins.
 
 *These phases are the build plan. They are separate from the central server phases in section 5.*
