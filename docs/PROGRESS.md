@@ -27,8 +27,9 @@ through the ledger) are postponed by the owner ("the concept is working"). Test 
 (trip to Minecraft), `/bridge portal skyrim` in Minecraft, `portal <from> <to>` in the hub window.
 The RP2 3 - Skyrim test shortcut installs the newest built plugin before starting Skyrim.
 
-**Now: step 5, avatar rendering** (master design section 12 and 4.4). Plan PROPOSED, waiting on the owner's
-choice of which avatar goes first (newest session entry).
+**Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
+(the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. **Next: 5a** (newest session entry).
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -70,7 +71,11 @@ Steps after Phase 1b (master design section 12):
   - [~] 4b. Portals you walk into (both worlds): postponed by the owner.
   - [~] 4c. Stone from Minecraft arrives in Skyrim through the ledger: postponed by the owner.
     Fold in: Minecraft's background return spot is kept only in memory.
-- [ ] 5. Avatar rendering: plan PROPOSED, owner to choose the first avatar.
+- [ ] 5. Avatar rendering (pose streaming, PROPOSED).
+  - [ ] 5a. Research and the Skyrim go/no-go test (parked Dragonborn keeps animating, driven from outside, pose read).
+  - [ ] 5b. Steve in Skyrim, first look (sampled body, posed by Minecraft).
+  - [ ] 5c. Steve moves like Steve.
+  - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim).
 
 Waiting on the owner:
 - [ ] Confirm master design 8.1 setup choices (PROPOSED).
@@ -85,22 +90,29 @@ Waiting on the owner:
 - Claude proposed a step 5 plan (below, PROPOSED). Route (b), sampling, first: it is required anyway for other
   players' avatars (principle 18). Compositing (route a, O21) is measured later as an option for your own avatar.
 
+- Owner's requirement (DECIDED): avatars move exactly as in their home game, all animations working. From the
+  owner's claude.ai discussion, the method changed to **pose streaming** (PROPOSED; master design 4.4, item 1a):
+  the home game animates the parked character and streams its skeleton pose; the visited world draws the sampled
+  body. No animation files are converted. Compositing becomes optional. Steve still goes first.
+- Claude's review: a sound plan, better than converting animations. Concerns recorded as UNVERIFIED in 4.4 item 1a:
+  Skyrim's walk may need the parked character to actually move; the home game must run at full rate while the avatar
+  is shown (cost to measure); one or two frames of delay; foot sliding. Correction to the discussion: Skyrim Together
+  (UNVERIFIED) syncs animation actions, not bone poses; full poses are still right here, because viewers do not run
+  the avatar's home game.
+
 **Step 5 plan (PROPOSED)**
-- 5a. Research (Claude only): which tools convert Skyrim character models and animations (PyNifly and Havok
-  animation files), how Minecraft can draw a sampled animated model, and how Skyrim can show a different body on
-  the player. Result: `docs/research/avatar-rendering.md`.
-- 5b. Steve in Skyrim, first look: the Minecraft mod reads the player's model shapes and skin from the running game
-  into the local cache; the importer builds a Skyrim model from them; the plugin shows it as the player's body in
-  third person, its parts attached to Skyrim's skeleton (so it moves with Skyrim's walk for now).
-- 5c. Steve moves like Steve (Minecraft-style arm and leg swing).
-- 5d. Dragonborn in Minecraft: the player's Skyrim character (body, armor, head) converted and drawn in Minecraft,
-  standing still first; 5e adds animations.
-- Claude recommends Steve first: a simple model (boxes and one skin image) read exactly from the running game, so the
-  whole sample, convert, and show pipeline is proven cheaply. The Dragonborn is much harder (skinned meshes,
-  generated faces, Havok animations).
+- 5a. Research (Claude) plus the go/no-go test in Skyrim, since it decides the whole method: a test key makes the
+  parked character in the holding cell play its animations while Skyrim draws nothing, and the plugin logs his bone
+  positions each frame. Also research: drawing a skinned model in Minecraft, and showing an externally posed body in
+  Skyrim. Result: `docs/research/avatar-rendering.md`.
+- 5b. Steve in Skyrim, first look: the Minecraft mod reads Steve's model shapes and skin from the running game; the
+  importer builds a Skyrim model; Skyrim shows it as the player's body in third person, posed by background Minecraft.
+- 5c. Steve moves like Steve (limb swing streamed from Minecraft, speed matched to movement).
+- 5d. Dragonborn in Minecraft: his body (read from the running Skyrim or sampled) drawn in Minecraft, posed by
+  background Skyrim.
 
 **Next**
-- Owner chooses which avatar goes first; then 5a.
+- 5a. Hard engineering: stay on the strongest model.
 
 ### 2026-11-14 (late night): portal loop, step 4a (trips)
 
