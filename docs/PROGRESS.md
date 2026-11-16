@@ -130,7 +130,8 @@ named in brackets has the full instructions. Tick a line when the owner has repo
    on flat-ish ground, Steve not shown, press J: walk through the lone control block, up the four steps (jump if walking
    fails), onto the platform, around the pillar, into the wall, down the hole; J again removes them. Send what works and
    the Skyrim log ("Block physics test" lines). Do not save with the blocks in place. [Session 2026-11-16, 5d-0]
-2. [ ] **5d-2, the Dragonborn's body in Minecraft (`/dragonborn`).** Only Minecraft (RP2 2 shortcut; the hub and Skyrim
+2. [x] **5d-2, the Dragonborn's body in Minecraft (`/dragonborn`).** Owner, November 16: "it worked; he looks oddly small, but
+   does need to fit through a normal Minecraft door" (size check against a door asked for, see the session entry). Only Minecraft (RP2 2 shortcut; the hub and Skyrim
    are not needed). Open a world, type `/dragonborn` in chat, press F5 to see yourself. Expected: a chat line "Dragonborn
    body loaded ... 5928 vertices ..." and the Dragonborn (Nord, underwear, default face and hair) standing in place of
    Steve with arms slightly out, textured, lit like the world, turning when you turn. He does not animate yet (walking
