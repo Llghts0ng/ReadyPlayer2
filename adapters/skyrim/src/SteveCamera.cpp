@@ -49,8 +49,42 @@ namespace SteveCamera
 			return std::max(0.0f, pick.rayOutput.hitFraction * full - kWallMarginUnits);
 		}
 
+		// Moves the camera root to a_pos (SkyCraft's way: the root's translation, local too when its parent is the world
+		// origin, Skyrim's cached camera position, then the transform pushed down to the render camera).
+		void MoveRoot(RE::PlayerCamera* a_camera, RE::NiNode* a_root, const RE::NiPoint3& a_pos)
+		{
+			if (!a_root->parent || a_root->parent->world.translate.Length() < 0.001f) a_root->local.translate = a_pos;
+			a_root->world.translate = a_pos;
+			a_camera->GetRuntimeData2().pos = a_pos;
+			RE::NiUpdateData update{};
+			a_root->UpdateDownwardPass(update, 0);
+		}
+
+		// Step 5e-4 (owner's test: jumping in first person bobbed the view wrongly). While Minecraft moves Steve, Skyrim
+		// still animates its hidden body (jumping, falling), and its first-person camera rides that body's head. As in
+		// Minecraft, the view now rides at Steve's eye height above Minecraft's feet instead; the eye height eases when he
+		// crouches or stands up, as Minecraft's camera does (half the gap each tick).
+		void PlaceFirstPerson(RE::PlayerCamera* a_camera)
+		{
+			static float eye = kEyeBlocks;
+			static auto  last = std::chrono::steady_clock::now();
+			const auto   now = std::chrono::steady_clock::now();
+			const float  dt = std::min(0.1f, std::chrono::duration<float>(now - last).count());
+			last = now;
+			RE::NiPoint3 feet;
+			if (!AvatarRender::SteveShown() || !a_camera->cameraRoot || !a_camera->IsInFirstPerson() || !StevePuppet::Feet(feet)) {
+				eye = kEyeBlocks;
+				return;
+			}
+			const float target = StevePuppet::McSneaking() ? kSneakEyeBlocks : kEyeBlocks;
+			eye += (target - eye) * std::min(1.0f, 1.0f - std::pow(0.5f, dt * 20.0f));
+			feet.z += eye * kUnitsPerBlock;
+			MoveRoot(a_camera, a_camera->cameraRoot.get(), feet);
+		}
+
 		void Place(RE::PlayerCamera* a_camera)
 		{
+			PlaceFirstPerson(a_camera);
 			if (!AvatarRender::SteveShown() || !a_camera->cameraRoot || !a_camera->IsInThirdPerson()) return;
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			auto* body = player ? player->Get3D(false) : nullptr;
@@ -84,13 +118,7 @@ namespace SteveCamera
 			eye.z += (sneaking ? kSneakEyeBlocks : kEyeBlocks) * kUnitsPerBlock;
 			const RE::NiPoint3 wanted = eye - forward * (kDistanceBlocks * kUnitsPerBlock);
 			const RE::NiPoint3 pos = eye - forward * FreeDistance(player, eye, wanted);
-			// SkyCraft's way of moving the camera: the root's translation (local too when its parent is the world
-			// origin), Skyrim's cached camera position, then the transform pushed down to the render camera.
-			if (!root->parent || root->parent->world.translate.Length() < 0.001f) root->local.translate = pos;
-			root->world.translate = pos;
-			a_camera->GetRuntimeData2().pos = pos;
-			RE::NiUpdateData update{};
-			root->UpdateDownwardPass(update, 0);
+			MoveRoot(a_camera, root, pos);
 		}
 
 		struct PlayerCameraUpdateHook

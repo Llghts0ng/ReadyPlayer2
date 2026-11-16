@@ -143,9 +143,13 @@ log pile sinks him into it a little before he is pushed out: SkyCraft's collider
 circle at the centre of his feet, so with half his feet over a rounded top he sinks until the walls push him out
 (known, low priority). (4) Water no longer swims (owner): since Minecraft moves him, Skyrim's water is unknown to
 Minecraft; SkyCraft's water grid is next.
+- Owner, also from test 1: (5) dying in Skyrim as Steve gave Skyrim's death and reload of the last save: expected until
+  5e-2 (hits still go to Skyrim's health). (6) Jumping in first person bobbed the view wrongly: Skyrim still animates
+  its hidden body (jump, fall) and its first-person camera rode that body's head. Built (untested): in first person the
+  camera sits at Steve's eye height above Minecraft's feet (`SteveCamera.cpp`), easing when he crouches, as in Minecraft.
 - The owner's claude.ai scaling review is recorded in MASTER_DESIGN.md (Decision Log; 11.4 criteria 8 to 13; 4.8 item 4).
 
-**Next:** owner retest of sprint (the Minecraft log's "Steve visit: in 10 s" lines), then water (SkyCraft's water grid),
+**Next:** owner retest of sprint (the Minecraft log's "Steve visit: in 10 s" lines) and of jumping in first person, then water (SkyCraft's water grid),
 then the grabbed-object bug and 5e-2.
 
 **Next: owner test of 5e-4.** Start everything with the RP2 shortcuts, travel to Skyrim (`/bridge portal skyrim` in
