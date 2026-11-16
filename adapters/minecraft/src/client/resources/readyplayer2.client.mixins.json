@@ -20,7 +20,8 @@
 		"HudVignetteMixin",
 		"KeyMappingAccessor",
 		"EntityCollideMixin",
-		"WaitingForPlayerChunkMixin"
+		"WaitingForPlayerChunkMixin",
+		"PauseWhileAwayMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

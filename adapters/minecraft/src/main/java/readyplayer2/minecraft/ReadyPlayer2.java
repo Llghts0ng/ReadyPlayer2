@@ -82,7 +82,12 @@ public class ReadyPlayer2 implements ModInitializer {
 						// "/rp2 background on|off": Phase 1b test of running Minecraft behind another game.
 						.then(Commands.literal("background")
 								.then(Commands.literal("on").executes(ctx -> {
-									BackgroundMode.enter(ctx.getSource().getPlayerOrException());
+									try {
+										BackgroundMode.enter(ctx.getSource().getPlayerOrException());
+									} catch (RuntimeException e) {
+										LOGGER.error("/rp2 background on failed", e);  // Minecraft itself only says "an unexpected error"
+										throw e;
+									}
 									return 1;
 								}))
 								.then(Commands.literal("off").executes(ctx -> {

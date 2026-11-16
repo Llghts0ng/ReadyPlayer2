@@ -44,8 +44,13 @@ public final class BackgroundMode {
 		if (!returnTo.containsKey(player.getUUID())) {
 			returnTo.put(player.getUUID(), new Spot(player.level().dimension(), player.position(), player.getYRot(), player.getXRot()));
 		}
-		// The limbo floor is one barrier layer at the bottom of the world.
-		player.teleportTo(limbo, 0.5, limbo.getMinY() + 1, 0.5, Set.of(), player.getYRot(), player.getXRot(), true);
+		// The floor is one barrier layer at the bottom of the world. A failure here once ended the trip half done with no
+		// error in the log (owner's test, November 15, 2026): log it in full, and still switch the client over.
+		try {
+			player.teleportTo(limbo, 0.5, limbo.getMinY() + 1, 0.5, Set.of(), player.getYRot(), player.getXRot(), true);
+		} catch (RuntimeException e) {
+			ReadyPlayer2.LOGGER.error("Background mode: moving {} to the away dimension failed", player.getName().getString(), e);
+		}
 		ServerPlayNetworking.send(player, new BackgroundPayload(true));
 		ReadyPlayer2.LOGGER.info("Background mode on for {}", player.getName().getString());
 	}

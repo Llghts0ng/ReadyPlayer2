@@ -147,6 +147,14 @@ Minecraft; SkyCraft's water grid is next.
   5e-2 (hits still go to Skyrim's health). (6) Jumping in first person bobbed the view wrongly: Skyrim still animates
   its hidden body (jump, fall) and its first-person camera rode that body's head. Built (untested): in first person the
   camera sits at Steve's eye height above Minecraft's feet (`SteveCamera.cpp`), easing when he crouches, as in Minecraft.
+- Owner, next run: Minecraft started at 9 fps and the trip got stuck on "Loading terrain" without swapping to Skyrim.
+  Causes (from the logs): (a) background mode changed the player's own settings (frame cap 10, no pause on lost focus) and
+  only put them back at the end of a trip; the previous session closed mid-trip, so `options.txt` kept `maxFps:10`
+  (a Phase 1b bug, first seen now). Fixed (untested): the cap and the no-pause rule are applied by mixins
+  (`FramerateLimitMixin`, new `PauseWhileAwayMixin`); settings are never changed. (b) `/rp2 background on` failed after
+  moving the player ("an unexpected error", no stack trace in the log), so the client never entered background mode, the
+  loading screen waited its 30 seconds and the hub did not swap. Cause unknown: the command and the move now log the full
+  error, and the client is switched over even if the move fails. The owner's `options.txt` needs `maxFps` put back.
 - The owner's claude.ai scaling review is recorded in MASTER_DESIGN.md (Decision Log; 11.4 criteria 8 to 13; 4.8 item 4).
 
 **Next:** owner retest of sprint (the Minecraft log's "Steve visit: in 10 s" lines) and of jumping in first person, then water (SkyCraft's water grid),
