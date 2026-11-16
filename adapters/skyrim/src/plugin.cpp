@@ -22,6 +22,7 @@
 #include "Bridge.h"
 #include "PoseTest.h"
 #include "SteveCamera.h"
+#include "SteveCombat.h"
 #include "SteveControls.h"
 #include "StevePuppet.h"
 #include "Travel.h"
@@ -158,6 +159,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 			SteveControls::Install();
 			SteveCamera::Install();
 			StevePuppet::Install();  // step 5e-4: Minecraft movement
+			SteveCombat::Install();  // step 5e-2: Minecraft combat
 			SKSE::log::info("Game data loaded; background mode switches on whenever Skyrim is not the front window");
 			WatchFocus();
 		}

@@ -6,7 +6,8 @@
 		"PlayerEdgeMixin",
 		"MinecraftServerFlightMixin",
 		"EntityFluidInteractionMixin",
-		"EntitySwimMixin"
+		"EntitySwimMixin",
+		"ServerPlayerCritMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

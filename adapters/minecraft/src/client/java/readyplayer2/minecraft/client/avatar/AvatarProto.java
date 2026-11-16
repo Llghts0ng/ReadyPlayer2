@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 11;
+	public static final int VERSION = 12;
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -51,6 +51,7 @@ public final class AvatarProto {
 	public static final int IN_CURSOR = 4;        // a, b: cursor position in overlay pixels
 	public static final int IN_TEXT = 5;          // a: Unicode code point
 	public static final int IN_RELEASE_ALL = 6;   // let go of every key and button
+	public static final int IN_HURT = 7;          // Skyrim hit Steve (5e-2): code: HURT_* kind; a: Skyrim damage x 100; b: attacker form id; c: HURT_FLAG_*
 	public static final int IN_OPEN_MENU = 8;     // open Minecraft's pause menu
 
 	// HUD overlay (step 5e-1; SkyCraft's triple buffer): control word at OFF_OVERLAY_CTL (bits 0-1: the middle slot,
@@ -82,7 +83,21 @@ public final class AvatarProto {
 	public static final long CR_HEAD = 0x00, CR_TAIL = 0x40, CR_DATA = 0x80, CR_DATA_BYTES = COLLISION_RING_BYTES - CR_DATA;
 	public static final int COL_PAD = 0, COL_CLEAR = 1, COL_TRIS = 3;  // COL_TRIS: region header (32 bytes) + 40-byte triangles
 	public static final int TRI_STAIR_HELPER = 1;
-	public static final long MAPPING_BYTES = OFF_COLLISION_RING + COLLISION_RING_BYTES;
+	// Step 5e-2, combat (SkyCraft's actor table and event ring). Actor table (Skyrim produces; same sequence rule): u32 seq,
+	// u32 count, then from +0x40 up to MAX_ACTORS records of 64 bytes {u32 formId, flags (ACTOR_*); float x, y, z (feet),
+	// yaw (Minecraft degrees), width, height (blocks), healthFrac; u16 level, pad; char name[24] (UTF-8, NUL-ended)}.
+	public static final long OFF_ACTOR_TABLE = OFF_COLLISION_RING + COLLISION_RING_BYTES;
+	public static final long ACTOR_TABLE_BYTES = 0x4000, AT_COUNT = 4, AT_RECORDS = 0x40, ACTOR_RECORD_BYTES = 64;
+	public static final int MAX_ACTORS = 128;
+	public static final int ACTOR_HOSTILE = 1, ACTOR_DEAD = 2, ACTOR_ESSENTIAL = 4, ACTOR_IN_COMBAT = 8;
+	// Event ring (Minecraft produces): head (u64) at +0, tail at +0x40, EVENT_ENTRIES events of 32 bytes from +0x80:
+	// {u32 type, formId; float a, b, c, d; u32 flags, weapon}.
+	public static final long OFF_EVENT_RING = OFF_ACTOR_TABLE + ACTOR_TABLE_BYTES;
+	public static final long EVENT_RING_BYTES = 0x3000, ER_HEAD = 0x00, ER_TAIL = 0x40, ER_DATA = 0x80, EVENT_BYTES = 32;
+	public static final int EVENT_ENTRIES = 256;
+	public static final int EV_HIT_ACTOR = 1;      // formId; a: Minecraft damage; b, c: push direction x, z; d: push strength; flags, weapon
+	public static final int EV_VISITOR_DIED = 2;   // formId: who killed Steve (0: no one)
+	public static final long MAPPING_BYTES = OFF_EVENT_RING + EVENT_RING_BYTES;
 
 	public static final int REN_PAD = 0;
 	public static final int REN_ATLAS = 1;    // u32 width, height + RGBA8 pixels (not sent yet)

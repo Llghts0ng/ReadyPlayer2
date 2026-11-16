@@ -52,6 +52,7 @@ public final class SkyrimControls {
 		if (minecraft.options.getCameraType() != wantCamera) minecraft.options.setCameraType(wantCamera);
 		SkyrimInput.drain(minecraft);
 		readyplayer2.minecraft.client.visit.SteveVisit.beginFrame(minecraft);  // step 5e-4: he looks where Skyrim's camera looks
+		readyplayer2.minecraft.client.visit.SkyrimPeople.frame(minecraft);  // step 5e-2: Skyrim's people where Skyrim has them
 	}
 
 	/**

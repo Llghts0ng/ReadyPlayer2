@@ -26,10 +26,10 @@ public final class SkyrimInput {
 	}
 
 	static void drain(Minecraft minecraft) {
-		AvatarLink.drainInput((type, code, a, b, c) -> dispatch(minecraft, type, code, a, b));
+		AvatarLink.drainInput((type, code, a, b, c) -> dispatch(minecraft, type, code, a, b, c));
 	}
 
-	private static void dispatch(Minecraft minecraft, int type, int code, int a, int b) {
+	private static void dispatch(Minecraft minecraft, int type, int code, int a, int b, int c) {
 		long handle = minecraft.getWindow().handle();
 		switch (type) {
 			case AvatarProto.IN_KEY -> key(minecraft, handle, code, a != 0);
@@ -49,6 +49,7 @@ public final class SkyrimInput {
 				if (minecraft.gui.screen() != null) minecraft.keyboardHandler.textInput(handle, new String(Character.toChars(a)));
 			}
 			case AvatarProto.IN_RELEASE_ALL -> releaseAll(minecraft);
+			case AvatarProto.IN_HURT -> readyplayer2.minecraft.client.visit.SkyrimPeople.hurt(code, a / 100.0F, b, c);  // step 5e-2
 			case AvatarProto.IN_OPEN_MENU -> {
 				if (minecraft.gui.screen() == null && minecraft.player != null) {
 					releaseAll(minecraft);

@@ -320,6 +320,63 @@ public final class AvatarLink {
 		return null;
 	}
 
+	// --- Step 5e-2: combat (adapted from SkyCraft's SkyLink actor table and event ring) ---------------------------------
+
+	/** Skyrim's people near Steve into {@code out}; false (and {@code out} empty) if none were written or a read tore. */
+	public static boolean readActors(java.util.List<readyplayer2.minecraft.combat.SkyrimActor> out) {
+		out.clear();
+		MemorySegment s = shm;
+		if (s == null || !active()) return false;
+		long b = OFF_ACTOR_TABLE;
+		for (int attempt = 0; attempt < 4; attempt++) {
+			int seq1 = (int) INT.getAcquire(s, b);
+			if (seq1 == 0) return false;  // Skyrim has not written one yet
+			if ((seq1 & 1) != 0) continue;
+			int count = Math.clamp(s.get(JAVA_INT, b + AT_COUNT), 0, MAX_ACTORS);
+			for (int i = 0; i < count; i++) {
+				long r = b + AT_RECORDS + i * ACTOR_RECORD_BYTES;
+				out.add(new readyplayer2.minecraft.combat.SkyrimActor(s.get(JAVA_INT, r), s.get(JAVA_INT, r + 4),
+					s.get(JAVA_FLOAT, r + 8), s.get(JAVA_FLOAT, r + 12), s.get(JAVA_FLOAT, r + 16), s.get(JAVA_FLOAT, r + 20),
+					s.get(JAVA_FLOAT, r + 24), s.get(JAVA_FLOAT, r + 28), readName(s, r + 40, 24)));
+			}
+			java.lang.invoke.VarHandle.loadLoadFence();
+			if ((int) INT.getAcquire(s, b) == seq1) return true;
+			out.clear();
+		}
+		return false;
+	}
+
+	private static String readName(MemorySegment s, long off, int max) {
+		byte[] bytes = new byte[max];
+		int n = 0;
+		while (n < max) {
+			byte c = s.get(JAVA_BYTE, off + n);
+			if (c == 0) break;
+			bytes[n++] = c;
+		}
+		return new String(bytes, 0, n, StandardCharsets.UTF_8);
+	}
+
+	/** Queues an event for Skyrim (EV_*); dropped if Skyrim is a whole ring behind. */
+	public static synchronized void pushEvent(int type, int formId, float a, float b, float c, float d, int flags, int weapon) {
+		MemorySegment s = shm;
+		if (s == null) return;
+		long base = OFF_EVENT_RING;
+		long head = s.get(JAVA_LONG, base + ER_HEAD);
+		long tail = (long) LONG.getAcquire(s, base + ER_TAIL);
+		if (head - tail >= EVENT_ENTRIES) return;
+		long e = base + ER_DATA + (head & (EVENT_ENTRIES - 1)) * EVENT_BYTES;
+		s.set(JAVA_INT, e, type);
+		s.set(JAVA_INT, e + 4, formId);
+		s.set(JAVA_FLOAT, e + 8, a);
+		s.set(JAVA_FLOAT, e + 12, b);
+		s.set(JAVA_FLOAT, e + 16, c);
+		s.set(JAVA_FLOAT, e + 20, d);
+		s.set(JAVA_INT, e + 24, flags);
+		s.set(JAVA_INT, e + 28, weapon);
+		LONG.setRelease(s, base + ER_HEAD, head + 1);
+	}
+
 	/** Tells Skyrim about Steve's latest physics tick (feet before and after it, with its time on Skyrim's clock). */
 	public static void writeMcVisit(int flags, int teleportAck, long tickQpc, double px, double py, double pz, double cx, double cy, double cz, float tickMs, float fovDeg) {
 		MemorySegment s = shm;

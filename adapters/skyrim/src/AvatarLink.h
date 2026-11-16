@@ -48,7 +48,7 @@ namespace AvatarLink
 	std::uint32_t McFlags();     // what Minecraft shows (0 while it is not driven by Skyrim)
 	std::uint32_t McGuiScale();  // Minecraft's GUI scale (pixels per GUI pixel)
 	// Input for Minecraft (SkyCraft's event types; Minecraft plays them into its own input handlers).
-	enum class InputType : std::uint16_t { kKey = 1, kMouseButton = 2, kScroll = 3, kCursor = 4, kText = 5, kReleaseAll = 6, kOpenMenu = 8 };
+	enum class InputType : std::uint16_t { kKey = 1, kMouseButton = 2, kScroll = 3, kCursor = 4, kText = 5, kReleaseAll = 6, kHurt = 7, kOpenMenu = 8 };
 	void PushInput(InputType a_type, std::uint16_t a_code = 0, std::int32_t a_a = 0, std::int32_t a_b = 0, std::int32_t a_c = 0);
 	// Minecraft's HUD picture: RGBA8, premultiplied alpha, at most kMaxOverlayW x kMaxOverlayH.
 	constexpr std::uint32_t kMaxOverlayW = 3840, kMaxOverlayH = 2160;
@@ -110,6 +110,44 @@ namespace AvatarLink
 	// Collision ring (Skyrim -> Minecraft): SkyCraft's ColType messages. False: the ring is full right now.
 	enum ColType : std::uint32_t { kColPad = 0, kColClear = 1, kColTris = 3 };
 	bool WriteCollision(ColType a_type, const void* a_payload, std::uint32_t a_bytes);
+
+	// --- Step 5e-2: combat (SkyCraft's ActorRecord and McEvent) ---
+	// Skyrim's people near Steve, so Minecraft can place a hittable stand-in for each.
+	constexpr std::uint32_t kMaxActors = 128;
+	enum ActorFlag : std::uint32_t { kActorHostile = 1, kActorDead = 2, kActorEssential = 4, kActorInCombat = 8 };
+	struct ActorRecord
+	{
+		std::uint32_t formId;
+		std::uint32_t flags;          // ActorFlag
+		float         x, y, z;        // feet, Minecraft coordinates
+		float         yaw;            // Minecraft degrees
+		float         width, height;  // blocks
+		float         healthFrac;     // 0..1
+		std::uint16_t level, pad;
+		char          name[24];  // display name, UTF-8, NUL-terminated (cut short if longer)
+	};
+	static_assert(sizeof(ActorRecord) == 64);
+	void WriteActors(const ActorRecord* a_records, std::uint32_t a_count);
+	// What Minecraft's combat did (Minecraft -> Skyrim).
+	enum McEventType : std::uint32_t
+	{
+		kEvHitActor = 1,     // formId was hit: a = Minecraft damage after all its rules, b, c = push direction x, z (Minecraft),
+		                     // d = push strength, flags = HitFlag, weapon = HitWeapon
+		kEvVisitorDied = 2,  // Steve's Minecraft health ran out while in Skyrim: formId = who killed him (0: no one)
+	};
+	enum HitFlag : std::uint32_t { kHitCritical = 1, kHitProjectile = 2, kHitSweep = 4, kHitFire = 8 };
+	enum HitWeapon : std::uint32_t { kWeaponUnarmed = 0, kWeaponBlade = 1, kWeaponAxe = 2, kWeaponBlunt = 3, kWeaponPierce = 4, kWeaponArrow = 5 };
+	struct McEvent
+	{
+		std::uint32_t type, formId;
+		float         a, b, c, d;
+		std::uint32_t flags, weapon;
+	};
+	static_assert(sizeof(McEvent) == 32);
+	bool PopEvent(McEvent& a_out);  // false: nothing waiting
+	// Skyrim hit Steve: PushInput(kHurt, HurtKind, Skyrim damage x 100, attacker form id, HurtFlag bits).
+	enum HurtKind : std::uint16_t { kHurtMelee = 0, kHurtProjectile = 1, kHurtMagic = 2, kHurtOther = 3 };
+	enum HurtFlag : std::int32_t { kHurtBlockedInSkyrim = 1, kHurtPowerAttack = 2 };
 
 	// Steve's first-person hand this frame (Minecraft view space), under the link's lock.
 	void WithHand(const std::function<void(const std::vector<Batch>&, const std::vector<Vertex>&,

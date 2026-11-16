@@ -129,7 +129,7 @@ namespace SteveControls
 				auto& slot = gMouseOwner[code & 0x0F];
 				if (button->IsDown()) {
 					if (gScreenOpen) slot = Owner::kMinecraft;
-					else if (code == 0) slot = Owner::kSkyrim;  // left: attack (Minecraft's combat is step 5e-2)
+					else if (code == 0) slot = gMinecraftMoves ? Owner::kMinecraft : Owner::kSkyrim;  // left: attack (Minecraft's own once it moves him, 5e-2)
 					else if (code == 1) slot = Owner::kSkyrim;  // right: Minecraft's "use", as Skyrim's Activate (PassToSkyrim)
 					else slot = Owner::kMinecraft;              // middle (pick block) and the side buttons
 				}

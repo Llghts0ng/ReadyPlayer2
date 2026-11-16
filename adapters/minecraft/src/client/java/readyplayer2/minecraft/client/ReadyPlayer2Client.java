@@ -37,6 +37,7 @@ public class ReadyPlayer2Client implements ClientModInitializer {
 		// The bridge to the local hub (master design section 12, step 3).
 		BridgeCommands.register();
 		BridgeClient.start();
+		readyplayer2.minecraft.client.visit.SkyrimPeople.init();  // step 5e-2
 
 		ClientPlayNetworking.registerGlobalReceiver(BackgroundPayload.TYPE,
 				(payload, context) -> ClientBackgroundMode.set(context.client(), payload.on()));
@@ -54,6 +55,7 @@ public class ReadyPlayer2Client implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			readyplayer2.minecraft.client.visit.SteveVisit.endTick(client);  // step 5e-4: Minecraft movement for Steve in Skyrim
+			readyplayer2.minecraft.client.visit.SkyrimPeople.endTick(client);  // step 5e-2: Skyrim's people, for Minecraft's combat
 			while (shoutKey.consumeClick()) {
 				// Clicks are not used; the held state below is what matters.
 			}

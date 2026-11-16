@@ -29,7 +29,7 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed by the owner, on land and in water.** Grabbed-object bug: fixed (owner confirmed). **Next: 5e-2 (combat).** Then lighting, then 5d.
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed by the owner, on land and in water.** Grabbed-object bug: fixed (owner confirmed). **Now: 5e-2 (combat), built, waiting for the owner's test.** Then lighting, then 5d.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -84,6 +84,7 @@ Steps after Phase 1b (master design section 12):
       Skyrim, replacing Skyrim's HUD (SkyCraft: FrameExporter.java, Overlay.cpp, InputBridge.java, Input.cpp).
     - [ ] 5e-2. Combat at Minecraft's pace: attacks decided in Minecraft (cooldown, crits, sweeps, item damage), applied
       to Skyrim NPCs; hits taken go to Minecraft health, armour and shield (SkyCraft: ActorProxy, HitActor, PlayerHurt).
+      Built November 15 (untested). Shields wait for 5e-5 (right click is still Skyrim's Activate).
     - [ ] 5e-3. Sounds: the Dragonborn's own sounds muted; Steve's own sounds from Minecraft (footsteps, hurt, eat, swing);
       Minecraft's world sounds stay off, Skyrim's world sounds stay on.
     - [x] Bug (owner, November 15): an object grabbed with right click floats in place instead of following Steve (third person).
@@ -98,6 +99,41 @@ Waiting on the owner:
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
 ## Sessions
+
+### 2026-11-15 (late night, 2): step 5e-2, combat at Minecraft's pace (built, untested)
+
+**Done**
+- Adapted SkyCraft's combat (`third_party/skycraft.md`). Avatar link version 12 adds an actor table (Skyrim's people within
+  48 blocks of Steve) and an event ring (Minecraft to Skyrim).
+- Skyrim plugin 0.13, new `src/SteveCombat.cpp`, active while Minecraft moves Steve: lists nearby people; lands Minecraft's
+  hits through Skyrim's own melee hit code (stagger on crits and sprint hits, blood, pain sounds, crime, the person fights
+  back); refunds every hit on Skyrim's player and sends it to Minecraft; keeps the player essential (Skyrim cannot kill him);
+  holds Skyrim's under-water timer at 0 so only Minecraft's air drowns him. The left mouse button now goes to Minecraft
+  while it moves Steve (`SteveControls.cpp`).
+- Minecraft: `combat/SkyrimCombat` and `SkyrimActorEntity` (server side: an invisible, hittable stand-in per person, owned
+  by that visitor), `CombatPayloads` (messages through the server, so a real server works too), `ServerPlayerCritMixin`,
+  client `visit/SkyrimPeople` (passes the list, places the stand-ins exactly each frame, passes hits and death on).
+- Damage as a share of standard health (20 and 100): a Minecraft hit counts 5 times in Skyrim, a Skyrim hit a fifth in
+  Minecraft. Death while visiting: Minecraft's death is skipped (health restored, Minecraft's death message, items kept) and
+  Skyrim moves him back to where Minecraft first moved him this visit. Master design 4.12 item 8, PROPOSED (SkyCraft instead
+  kills the Skyrim player, which reloads the Dragonborn's save).
+- Both build. The new mixin is only checked when Minecraft starts.
+
+**Broken or unknown**
+- Untested. UNVERIFIED: the hidden Dragonborn's own armour and Skyrim's difficulty still shrink hits before they are measured
+  and sent to Steve (the log shows Skyrim damage per hit); `underWaterTimer` being Skyrim's breath clock; the return move
+  working in exteriors (`MoveTo_Impl` with the remembered cell).
+- Minecraft can hit people through Skyrim's walls (its crosshair does not see Skyrim's collision; SkyCraft's SkyClip, later).
+- Not yet: shields (right click is Skyrim's Activate), the defense cap (4.12 item 3), bows hitting Skyrim's ground, lava,
+  explosions, Skyrim items lost on death. If the owner saves Skyrim while Steve is shown, the "essential" flag may be saved.
+
+**Next: owner test of 5e-2.** Start everything with the RP2 shortcuts, travel to Skyrim (`/bridge portal skyrim`), press Y,
+find someone hostile (a bandit camp, or a wolf near Riverwood), and fight with a Minecraft sword. Expected: Minecraft's
+attack-cooldown bar, swing and crits; the enemy flinches, bleeds, staggers on crits and sprint hits, fights back; their hits
+take Minecraft hearts (less with Minecraft armour); dying shows Minecraft's death message and puts Steve back where he
+arrived, with no Skyrim death or reload. Send what differs and both logs (Skyrim: Documents\My Games\Skyrim Special
+Edition\SKSE\ReadyPlayer2.log; Minecraft: adapters\minecraft\run\logs\latest.log). Lines start "Steve combat" (Skyrim) and
+"Skyrim combat" (Minecraft).
 
 ### 2026-11-15 (late night): the floating grabbed-object bug (owner confirmed)
 

@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 11;
+		constexpr std::uint32_t kVersion = 12;
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -66,7 +66,18 @@ namespace AvatarLink
 		constexpr std::uint64_t kCollisionBytes = 32ull << 20;
 		constexpr std::uint64_t kColHead = 0x00, kColTail = 0x40, kColData = 0x80;
 		constexpr std::uint64_t kColDataBytes = kCollisionBytes - kColData;
-		constexpr std::uint64_t kMappingBytes = kOffCollision + kCollisionBytes;
+		// Step 5e-2, combat (SkyCraft's actor table and event ring): Skyrim's people near Steve (Skyrim -> Minecraft: u32
+		// sequence number as above, u32 count, records from +0x40), and what Minecraft's combat did (Minecraft -> Skyrim:
+		// head, tail, 32-byte events).
+		constexpr std::uint64_t kOffActors = kOffCollision + kCollisionBytes;
+		constexpr std::uint64_t kActorTableBytes = 0x4000;
+		constexpr std::uint64_t kOffEvents = kOffActors + kActorTableBytes;
+		constexpr std::uint64_t kEventHead = 0x00, kEventTail = 0x40, kEventData = 0x80;
+		constexpr std::uint32_t kEventEntries = 256;
+		constexpr std::uint64_t kEventRingBytes = 0x3000;
+		static_assert(0x40 + sizeof(ActorRecord) * kMaxActors <= kActorTableBytes);
+		static_assert(kEventData + sizeof(McEvent) * kEventEntries <= kEventRingBytes);
+		constexpr std::uint64_t kMappingBytes = kOffEvents + kEventRingBytes;
 		struct InputEntry
 		{
 			std::uint16_t type, code;
@@ -494,6 +505,38 @@ namespace AvatarLink
 		std::memcpy(data + pos, header, 8);
 		std::memcpy(data + pos + 8, a_payload, a_bytes);
 		headRef.store(head + msgBytes, std::memory_order_release);
+		return true;
+	}
+
+	// --- Step 5e-2: combat ---
+	void WriteActors(const ActorRecord* a_records, std::uint32_t a_count)
+	{
+		if (!gView) return;
+		a_count = std::min(a_count, kMaxActors);
+		auto       seq = std::atomic_ref<std::uint32_t>(*reinterpret_cast<std::uint32_t*>(gView + kOffActors));
+		const auto s = seq.load(std::memory_order_relaxed);
+		seq.store(s + 1, std::memory_order_relaxed);  // odd: being written
+		std::atomic_thread_fence(std::memory_order_release);
+		std::memcpy(gView + kOffActors + 4, &a_count, 4);
+		if (a_count) std::memcpy(gView + kOffActors + 0x40, a_records, sizeof(ActorRecord) * a_count);
+		seq.store(s + 2, std::memory_order_release);
+	}
+
+	bool PopEvent(McEvent& a_out)
+	{
+		if (!gView) return false;
+		auto*      ring = gView + kOffEvents;
+		auto       headRef = std::atomic_ref<std::uint64_t>(*reinterpret_cast<std::uint64_t*>(ring + kEventHead));
+		auto       tailRef = std::atomic_ref<std::uint64_t>(*reinterpret_cast<std::uint64_t*>(ring + kEventTail));
+		const auto tail = tailRef.load(std::memory_order_relaxed);
+		const auto head = headRef.load(std::memory_order_acquire);
+		if (head == tail) return false;
+		if (head - tail > kEventEntries) {  // cannot happen while Minecraft checks the tail; start over rather than read junk
+			tailRef.store(head, std::memory_order_release);
+			return false;
+		}
+		a_out = reinterpret_cast<const McEvent*>(ring + kEventData)[tail & (kEventEntries - 1)];
+		tailRef.store(tail + 1, std::memory_order_release);
 		return true;
 	}
 }
