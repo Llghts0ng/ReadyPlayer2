@@ -18,6 +18,7 @@
 #include "McSpace.h"
 #include "SkyrimCollision.h"
 #include "SteveCombat.h"
+#include "SteveSounds.h"
 #include "SteveGrab.h"
 
 namespace StevePuppet
@@ -385,6 +386,7 @@ namespace StevePuppet
 				try {
 					PerFrame(a_this, a_delta);
 					SteveCombat::Update(a_this, a_delta);
+					SteveSounds::Update();
 					SteveGrab::Update(false);
 				} catch (const std::exception& e) {
 					SKSE::log::error("Steve puppet: {}", e.what());

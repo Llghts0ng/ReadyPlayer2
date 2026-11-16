@@ -29,8 +29,9 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed by the owner, on land and in water.** Grabbed-object bug: fixed (owner confirmed). **5e-2 (combat): confirmed by the owner** (three knockback details noted for later). Next: see the order review in
-the latest session entry.
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed by the owner, on land and in water.** Grabbed-object bug: fixed (owner confirmed). **5e-2 (combat): confirmed by the owner** (three knockback details noted for later). **Order (DECIDED by the owner,
+November 15):** 5e-3 (sounds, built, waiting for the owner's test), then 5d (the Dragonborn in Minecraft, starting with
+its go/no-go test); the rest of 5e-5 waits; then the Skyrim multiplayer layer.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -93,19 +94,43 @@ Steps after Phase 1b (master design section 12):
       - [ ] Show Minecraft's knockback hop and its fast-then-slowing flight (now an even slide along the ground).
       - [ ] No red flash on hits landing during Minecraft's hurt cooldown (Minecraft shows none; knockback already matches).
     - [ ] 5e-3. Sounds: the Dragonborn's own sounds muted; Steve's own sounds from Minecraft (footsteps, hurt, eat, swing);
-      Minecraft's world sounds stay off, Skyrim's world sounds stay on.
+      Minecraft's world sounds stay off, Skyrim's world sounds stay on. Built November 15 (untested).
     - [x] Bug (owner, November 15): an object grabbed with right click floats in place instead of following Steve (third person).
       Fixed (`adapters/skyrim/src/SteveGrab.cpp`), owner confirmed November 15.
     - [x] 5e-4 (owner confirmed November 15, on land and in water; left, low priority: sinking a little into rounded tops such as log piles). Minecraft movement (principle 5 changed): Skyrim's collision fed into Minecraft's, the Skyrim character
       moved where Minecraft puts him (SkyCraft: CollisionField, PlayerPuppet, Collision.cpp, SkyCollision.java).
     - [ ] 5e-5. The rest of Steve: hunger and eating, bows, shields, item use; then Skyrim lighting on Steve.
-  - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim).
+  - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim). Next after 5e-3 (owner). Starts with the go/no-go
+    test in the Decision Log (November 15): Minecraft blocks as collision in Skyrim's Havok physics for his movement.
 
 Waiting on the owner:
 - [ ] Confirm master design 8.1 setup choices (PROPOSED).
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
 ## Sessions
+
+### 2026-11-15 (late night, 5): step 5e-3, sounds (built, untested)
+
+**Done**
+- Owner's order decision recorded (5e-3, then 5d; Decision Log).
+- Skyrim plugin 0.14, new `src/SteveSounds.cpp`: while Steve is shown, every sound Skyrim attaches to the player's body
+  (`BSSoundHandle::SetObjectToFollow`, intercepted with Detours) is turned down to silence: the Dragonborn's footsteps,
+  grunts and pain voice, armour, splashes. Sounds placed in the world stay. Log: "Steve sounds: N sounds of the
+  Dragonborn's body muted in 10 s".
+- Minecraft, `SoundManagerMixin`: while Steve is in Skyrim, Minecraft plays only its "Players" sounds (Steve's
+  footsteps, hurt, eating, swings, hits, splashes, pick-ups, armour) and menu clicks; music, weather, ambience, blocks and
+  creatures stay off. Its listener already follows Steve's camera every frame (Camera.update runs outside world drawing).
+- Both build.
+
+**Broken or unknown**
+- Untested. UNVERIFIED: that all of the Dragonborn's body sounds are attached to his body (footsteps might be placed at
+  the foot instead; then the log count stays low and they are still heard); that `SetVolume(0)` is not raised again later.
+- Minecraft's volume sliders apply to Steve's sounds; Skyrim's apply to the world.
+
+**Next: owner test of 5e-3.** RP2 shortcuts, trip to Skyrim, Y. Walk, sprint, jump, swim, take a hit, eat, swing and hit
+something, open the inventory. Expected: Minecraft's footsteps and sounds for Steve, none of the Dragonborn's footsteps,
+grunts or armour clinks; Skyrim's world (wind, water, birds, enemies' weapons and voices) still heard; no Minecraft music
+or rain. Send what differs and the Skyrim log. Then 5d.
 
 ### 2026-11-15 (late night, 4): 5e-2 confirmed; order review
 

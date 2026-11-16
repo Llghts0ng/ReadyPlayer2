@@ -24,6 +24,7 @@
 #include "SteveCamera.h"
 #include "SteveCombat.h"
 #include "SteveControls.h"
+#include "SteveSounds.h"
 #include "StevePuppet.h"
 #include "Travel.h"
 
@@ -160,6 +161,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 			SteveCamera::Install();
 			StevePuppet::Install();  // step 5e-4: Minecraft movement
 			SteveCombat::Install();  // step 5e-2: Minecraft combat
+			SteveSounds::Install();  // step 5e-3: the Dragonborn's own sounds muted while Steve is shown
 			SKSE::log::info("Game data loaded; background mode switches on whenever Skyrim is not the front window");
 			WatchFocus();
 		}
