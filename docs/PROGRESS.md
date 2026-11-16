@@ -32,7 +32,8 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed by the owner, on land and in water.** Grabbed-object bug: fixed (owner confirmed). **5e-2 (combat): confirmed by the owner** (three knockback details noted for later). **Order (DECIDED by the owner,
 November 15):** 5e-3 (sounds: confirmed except footsteps, whose fix the owner tests later), then 5d (the Dragonborn in
 Minecraft); the rest of 5e-5 waits; then the Skyrim multiplayer layer. **Now: 5d-0, the go/no-go test (J key), built,
-waiting for the owner.**
+waiting for the owner.** Meanwhile (owner away, November 16): 5d-1 done (his body as glTF), 5d-2 built (`/dragonborn` in
+Minecraft), waiting for the owner; next 5d-3 (his pose from Skyrim). Tests to run: "Tests waiting for the owner".
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
