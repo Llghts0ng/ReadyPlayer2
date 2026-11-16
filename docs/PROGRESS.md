@@ -30,8 +30,9 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
 body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed by the owner, on land and in water.** Grabbed-object bug: fixed (owner confirmed). **5e-2 (combat): confirmed by the owner** (three knockback details noted for later). **Order (DECIDED by the owner,
-November 15):** 5e-3 (sounds, built, waiting for the owner's test), then 5d (the Dragonborn in Minecraft, starting with
-its go/no-go test); the rest of 5e-5 waits; then the Skyrim multiplayer layer.
+November 15):** 5e-3 (sounds: confirmed except footsteps, whose fix the owner tests later), then 5d (the Dragonborn in
+Minecraft); the rest of 5e-5 waits; then the Skyrim multiplayer layer. **Now: 5d-0, the go/no-go test (J key), built,
+waiting for the owner.**
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -94,7 +95,8 @@ Steps after Phase 1b (master design section 12):
       - [ ] Show Minecraft's knockback hop and its fast-then-slowing flight (now an even slide along the ground).
       - [ ] No red flash on hits landing during Minecraft's hurt cooldown (Minecraft shows none; knockback already matches).
     - [ ] 5e-3. Sounds: the Dragonborn's own sounds muted; Steve's own sounds from Minecraft (footsteps, hurt, eat, swing);
-      Minecraft's world sounds stay off, Skyrim's world sounds stay on. Built November 15 (untested).
+      Minecraft's world sounds stay off, Skyrim's world sounds stay on. Owner confirmed November 15 except Steve's
+      footsteps; footsteps fix built (Skyrim's ground material), owner will test later.
     - [x] Bug (owner, November 15): an object grabbed with right click floats in place instead of following Steve (third person).
       Fixed (`adapters/skyrim/src/SteveGrab.cpp`), owner confirmed November 15.
     - [x] 5e-4 (owner confirmed November 15, on land and in water; left, low priority: sinking a little into rounded tops such as log piles). Minecraft movement (principle 5 changed): Skyrim's collision fed into Minecraft's, the Skyrim character
@@ -102,12 +104,43 @@ Steps after Phase 1b (master design section 12):
     - [ ] 5e-5. The rest of Steve: hunger and eating, bows, shields, item use; then Skyrim lighting on Steve.
   - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim). Next after 5e-3 (owner). Starts with the go/no-go
     test in the Decision Log (November 15): Minecraft blocks as collision in Skyrim's Havok physics for his movement.
+    - [ ] 5d-0. Go/no-go test built November 16 (J key in Skyrim, `src/McBlockCollision.cpp`), waiting for the owner.
 
 Waiting on the owner:
 - [ ] Confirm master design 8.1 setup choices (PROPOSED).
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
 ## Sessions
+
+### 2026-11-16: step 5d-0, go/no-go test of Minecraft blocks in Skyrim's physics (built, untested)
+
+**Done**
+- Owner: footsteps fix to be tested later; move on to 5d.
+- How 5d moves the Dragonborn (principle 5, mirror of 5e-4): Skyrim's own movement runs, and Minecraft's solid blocks
+  around his place in Minecraft are surfaces in Skyrim's character physics. Adapted SkyCraft's DigPhysics method
+  (`third_party/skycraft.md`): every character's Havok proxy calls its listener's ProcessConstraintsCallback each update;
+  nearby solid blocks are added there as the planes Havok would make for them. It hooks the function table (CommonLib
+  resolves it per version), so SkyCraft's 1.7.104 addresses do not matter on our 1.6.1170. Only nearby blocks are
+  looked at, so a whole Minecraft landscape costs the same as a few blocks, given a fast "is this block solid" lookup.
+- Skyrim plugin 0.15, new `src/McBlockCollision.cpp` with a TEMPORARY test: J builds invisible test blocks in front of
+  the player (four one-block steps, 3 wide, up to a floating 13 x 13 platform with a 2 x 2 hole, a 3-high pillar and a
+  2-high wall at the far edge), J again removes them. Every 5 seconds (while input arrives) the log reports physics
+  updates, planes added, the time taken, and the player's feet against the platform top ("standing" or "in the air").
+- Builds.
+
+**Broken or unknown**
+- Untested. Open questions the test answers: can Skyrim's movement step up a one-block (70 unit) step, or must he jump
+  (Minecraft terrain is full of them; if he must jump, that is Skyrim's rule, but it changes how 5d feels); does he stand,
+  walk and jump on the platform without shaking; do the hole, pillar and wall work; the cost per update.
+- Not covered by the test: the camera (it can pass through the blocks), Skyrim's land rescue (characters below Skyrim's
+  land are lifted onto it; the test platform floats above it), NPCs also stand on the blocks.
+
+**Next: owner test of 5d-0.** Only Skyrim is needed (RP2 3 - Skyrim test shortcut installs the new plugin). Outdoors on
+open, flat-ish ground, with Steve not shown, press J. Walk forward: try to walk up the four steps (then jump up them if
+walking does not work), walk out onto the platform past where the ground falls away, walk around the pillar, into the
+wall, and drop through the hole (2 by 2, in the middle of the platform). Press J again to remove it. Report what works
+and what does not, and send the Skyrim log ("Block physics test" lines). Pass: he stands, walks and jumps on blocks he
+cannot see, bumps into the pillar and wall, falls through the hole, with no shaking or crash.
 
 ### 2026-11-15 (late night, 6): 5e-3 owner test 1, Steve's footsteps (fix built, untested)
 

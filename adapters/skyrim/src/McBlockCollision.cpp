@@ -1,0 +1,279 @@
+// Step 5d, the Dragonborn in Minecraft (master design principle 5: the visited world sets the terrain, the avatar keeps
+// its home game's movement). Skyrim's own movement must walk him over Minecraft's terrain, so Minecraft's solid blocks
+// have to be surfaces in Skyrim's character physics. Adapted from SkyCraft's skse/src/DigPhysics.cpp
+// (https://github.com/chasmlol/SkyCraft), Copyright (c) 2026 chasmlol, MIT License; see third_party/skycraft.md.
+// Changes for Ready Player-2 are GPL-3.0-or-later.
+//
+// Every Skyrim character moves with a Havok character proxy, which gathers the surfaces it touches as planes and solves
+// its movement against them; each update it calls its listener's ProcessConstraintsCallback (bhkCharProxyController,
+// vtable entry 1), which may add planes of its own (up to the proxy's userPlanes). Minecraft's solid blocks near the
+// proxy are added there as the planes Havok would make for them, so characters stand on them, bump into them and fall
+// off their edges, like any Skyrim surface. No Skyrim objects are created and nothing is drawn. The hook goes through
+// the function table, not a fixed address, so it does not depend on SkyCraft's game version (1.7.104; ours 1.6.1170).
+//
+// GO/NO-GO TEST (TEMPORARY, step 5d-0): the J key builds a test structure of invisible "blocks" in front of the player,
+// or removes it: four one-block steps up to a floating 13 x 13 platform with a 2 x 2 hole, a pillar and a wall. Later the
+// blocks come from Minecraft (around the Dragonborn's place in Minecraft).
+
+#include "McBlockCollision.h"
+
+#include "McSpace.h"
+#include "SteveControls.h"
+
+namespace McBlockCollision
+{
+	namespace
+	{
+		constexpr std::uint32_t kTestKey = 0x24;  // J (DirectInput scan code)
+		constexpr float         kPlaneReach = 0.6f;   // Havok units: blocks this close to the proxy become planes
+		constexpr int           kWantUserPlanes = 16;  // planes each proxy may take (Havok's default: 4)
+
+		// A box of Minecraft block cells, solid or not. Never changed once published (readers are Havok's threads).
+		struct Blocks
+		{
+			int                       x0 = 0, y0 = 0, z0 = 0, sx = 0, sy = 0, sz = 0;
+			std::vector<std::uint8_t> solid;
+			int                       platformTop = 0;  // test only: Minecraft y of the platform's top
+			bool At(int a_x, int a_y, int a_z) const
+			{
+				const int x = a_x - x0, y = a_y - y0, z = a_z - z0;
+				if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) return false;
+				return solid[(std::size_t(y) * sz + z) * sx + x] != 0;
+			}
+		};
+		std::atomic<std::shared_ptr<const Blocks>> gBlocks;
+
+		// What the hook did, for the log (every 5 seconds while blocks exist).
+		std::atomic<std::uint64_t> gCalls{ 0 }, gPlanes{ 0 }, gNanos{ 0 }, gMaxNanos{ 0 }, gFull{ 0 };
+
+		float BlocksPerHavok() { return RE::bhkWorld::GetWorldScaleInverse() / static_cast<float>(McSpace::kUnitsPerBlock); }
+
+		struct Plane
+		{
+			float n[3];
+			float d;  // gap between the proxy and the block (negative: overlapping)
+		};
+
+		// Minecraft's solid blocks around a proxy, as the planes Havok would make for them. A vertical capsule stands in
+		// for the proxy's shape (its box). SkyCraft's BlockPlanes.
+		void BlockPlanes(const Blocks& a_blocks, const RE::hkAabb& a_box, std::vector<Plane>& a_out)
+		{
+			alignas(16) float lo[4], hi[4];
+			_mm_store_ps(lo, a_box.min.quad);
+			_mm_store_ps(hi, a_box.max.quad);
+			const float cx = (lo[0] + hi[0]) * 0.5f, cy = (lo[1] + hi[1]) * 0.5f;
+			const float r = std::max(0.05f, std::min(hi[0] - lo[0], hi[1] - lo[1]) * 0.5f);
+			float       zBot = lo[2] + r, zTop = hi[2] - r;
+			if (zTop < zBot) zBot = zTop = (lo[2] + hi[2]) * 0.5f;
+			const float k = BlocksPerHavok();
+			// Havok box -> Minecraft blocks: x = hx, y = hz, z = -hy.
+			const int x0 = int(std::floor((lo[0] - kPlaneReach) * k)), x1 = int(std::floor((hi[0] + kPlaneReach) * k));
+			const int y0 = int(std::floor((lo[2] - kPlaneReach) * k)), y1 = int(std::floor((hi[2] + kPlaneReach) * k));
+			const int z0 = int(std::floor(-(hi[1] + kPlaneReach) * k)), z1 = int(std::floor(-(lo[1] - kPlaneReach) * k));
+			if ((x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > 512) return;  // something huge (a dragon): not worth it
+			auto solid = [&](int a_x, int a_y, int a_z) { return a_blocks.At(a_x, a_y, a_z); };
+			for (int by = y0; by <= y1; ++by) {
+				for (int bz = z0; bz <= z1; ++bz) {
+					for (int bx = x0; bx <= x1; ++bx) {
+						if (!solid(bx, by, bz)) continue;
+						// The block in Havok space.
+						const float bxl = bx / k, bxh = (bx + 1) / k;
+						const float byl = -(bz + 1) / k, byh = -bz / k;
+						const float bzl = by / k, bzh = (by + 1) / k;
+						float d[3];
+						d[0] = cx - std::clamp(cx, bxl, bxh);
+						d[1] = cy - std::clamp(cy, byl, byh);
+						d[2] = zTop < bzl ? zTop - bzl : (zBot > bzh ? zBot - bzh : 0.0f);
+						// Faces shared with another solid block are inside the wall: no edge planes at the seams, or walking
+						// over a block floor would snag.
+						if (d[0] > 0 && solid(bx + 1, by, bz)) d[0] = 0;
+						if (d[0] < 0 && solid(bx - 1, by, bz)) d[0] = 0;
+						if (d[1] > 0 && solid(bx, by, bz - 1)) d[1] = 0;
+						if (d[1] < 0 && solid(bx, by, bz + 1)) d[1] = 0;
+						if (d[2] > 0 && solid(bx, by + 1, bz)) d[2] = 0;
+						if (d[2] < 0 && solid(bx, by - 1, bz)) d[2] = 0;
+						const float len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+						Plane       plane;
+						if (len > 1e-5f) {
+							plane = { { d[0] / len, d[1] / len, d[2] / len }, len - r };
+						} else {
+							// The capsule's core is inside the block: out through the top if the feet are near it, else the
+							// nearest side.
+							const float up = bzh - (zBot - r);
+							const float side[4] = { cx - bxl, bxh - cx, cy - byl, byh - cy };
+							const float nearest = std::min({ side[0], side[1], side[2], side[3] });
+							if (up <= nearest + 0.25f || (!solid(bx, by + 1, bz) && up < 0.6f)) plane = { { 0, 0, 1 }, -up };
+							else if (nearest == side[0]) plane = { { -1, 0, 0 }, -(side[0] + r) };
+							else if (nearest == side[1]) plane = { { 1, 0, 0 }, -(side[1] + r) };
+							else if (nearest == side[2]) plane = { { 0, -1, 0 }, -(side[2] + r) };
+							else plane = { { 0, 1, 0 }, -(side[3] + r) };
+						}
+						if (plane.d > kPlaneReach) continue;
+						bool duplicate = false;
+						for (const auto& other : a_out) {
+							if (std::fabs(other.d - plane.d) < 1e-3f && other.n[0] * plane.n[0] + other.n[1] * plane.n[1] + other.n[2] * plane.n[2] > 0.9999f) {
+								duplicate = true;
+								break;
+							}
+						}
+						if (!duplicate) a_out.push_back(plane);
+					}
+				}
+			}
+		}
+
+		struct ProcessConstraintsHook
+		{
+			static void thunk(RE::bhkCharProxyController* a_this, RE::hkpCharacterProxy* a_proxy, const RE::hkArray<RE::hkpRootCdPoint>& a_manifold,
+				RE::hkpSimplexSolverInput& a_input)
+			{
+				const int before = a_input.numConstraints;
+				func(a_this, a_proxy, a_manifold, a_input);
+				const auto blocks = gBlocks.load(std::memory_order_acquire);
+				if (!blocks || !a_proxy || !a_proxy->shapePhantom || !a_input.constraints) return;
+				const auto start = std::chrono::steady_clock::now();
+				// Room for our planes: what Havok set aside, minus what Skyrim's own callback just used.
+				const int room = a_proxy->userPlanes - (a_input.numConstraints - before);
+				if (a_proxy->userPlanes < kWantUserPlanes) a_proxy->userPlanes = kWantUserPlanes;  // bigger arrays from the next update on
+				const auto* shape = a_proxy->shapePhantom->collidable.shape;
+				if (!shape) return;
+				RE::hkAabb box;
+				shape->GetAabbImpl(a_proxy->shapePhantom->motionState.transform, 0.0f, box);
+				static thread_local std::vector<Plane> planes;
+				planes.clear();
+				BlockPlanes(*blocks, box, planes);
+				if (!planes.empty()) {
+					if (room <= 0) {
+						++gFull;
+					} else {
+						std::ranges::sort(planes, {}, &Plane::d);
+						const int count = std::min<int>(room, static_cast<int>(planes.size()));
+						for (int i = 0; i < count; ++i) {
+							const auto& p = planes[i];
+							auto&       c = a_input.constraints[a_input.numConstraints++];
+							float       w = p.d - a_proxy->keepDistance;
+							float       v[3] = { 0, 0, 0 };
+							if (w < 0.0f) {  // overlapping: push out at Havok's penetration recovery speed, as Skyrim's own planes do
+								const float push = -w * a_proxy->penetrationRecoverySpeed;
+								v[0] = p.n[0] * push, v[1] = p.n[1] * push, v[2] = p.n[2] * push;
+								w = 0.0f;
+							}
+							c.plane = RE::hkVector4(p.n[0], p.n[1], p.n[2], w);
+							c.velocity = RE::hkVector4(v[0], v[1], v[2], 0.0f);
+							c.staticFriction = a_proxy->staticFriction;
+							c.extraUpStaticFriction = a_proxy->extraUpStaticFriction;
+							c.extraDownStaticFriction = a_proxy->extraDownStaticFriction;
+							c.dynamicFriction = a_proxy->dynamicFriction;
+							c.priority = 0;
+						}
+						gPlanes += count;
+					}
+				}
+				const auto nanos = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count());
+				++gCalls;
+				gNanos += nanos;
+				for (auto m = gMaxNanos.load(); nanos > m && !gMaxNanos.compare_exchange_weak(m, nanos);) {}
+			}
+			static inline REL::Relocation<decltype(thunk)> func;
+		};
+
+		// ---- TEMPORARY go/no-go test structure (J key) --------------------------------------------------------------
+		void BuildTest(RE::PlayerCharacter* a_player)
+		{
+			const auto feet = McSpace::SkyToMc(a_player->GetPosition());
+			const int  fx = int(std::floor(feet.x)), fy = int(std::floor(feet.y + 0.01)), fz = int(std::floor(feet.z));
+			// The way he faces, snapped to a Minecraft axis. Skyrim heading h: forward (sin h, cos h) -> Minecraft (sin h, -cos h).
+			const float h = a_player->data.angle.z;
+			const float fwdX = std::sin(h), fwdZ = -std::cos(h);
+			int         dx = 0, dz = 0;
+			if (std::fabs(fwdX) > std::fabs(fwdZ)) dx = fwdX > 0 ? 1 : -1;
+			else dz = fwdZ > 0 ? 1 : -1;
+			const int lx = -dz, lz = dx;  // sideways
+
+			constexpr int kDepth = 18, kHalfWidth = 6, kHeight = 7;
+			auto          blocks = std::make_shared<Blocks>();
+			const int     ax = fx + dx * kDepth + lx * kHalfWidth, bx = fx - lx * kHalfWidth;
+			const int     az = fz + dz * kDepth + lz * kHalfWidth, bz = fz - lz * kHalfWidth;
+			blocks->x0 = std::min({ fx, ax, bx, fx + dx * kDepth - lx * kHalfWidth });
+			blocks->z0 = std::min({ fz, az, bz, fz + dz * kDepth - lz * kHalfWidth });
+			blocks->y0 = fy;
+			blocks->sx = std::abs(dx) * kDepth + std::abs(lx) * 2 * kHalfWidth + 1;
+			blocks->sz = std::abs(dz) * kDepth + std::abs(lz) * 2 * kHalfWidth + 1;
+			blocks->sy = kHeight;
+			blocks->solid.assign(std::size_t(blocks->sx) * blocks->sy * blocks->sz, 0);
+			blocks->platformTop = fy + 4;
+			auto set = [&](int a_f, int a_l, int a_y, bool a_solid) {
+				const int x = fx + dx * a_f + lx * a_l - blocks->x0, z = fz + dz * a_f + lz * a_l - blocks->z0, y = a_y - blocks->y0;
+				if (x < 0 || y < 0 || z < 0 || x >= blocks->sx || y >= blocks->sy || z >= blocks->sz) return;
+				blocks->solid[(std::size_t(y) * blocks->sz + z) * blocks->sx + x] = a_solid ? 1 : 0;
+			};
+			for (int i = 1; i <= 4; ++i)  // four steps, one block each, three wide
+				for (int l = -1; l <= 1; ++l)
+					for (int y = fy; y < fy + i; ++y) set(i, l, y, true);
+			for (int f = 5; f <= 17; ++f)  // the platform, one block thick, top at fy + 4
+				for (int l = -6; l <= 6; ++l) set(f, l, fy + 3, true);
+			for (int f = 10; f <= 11; ++f)  // a 2 x 2 hole
+				for (int l = 0; l <= 1; ++l) set(f, l, fy + 3, false);
+			for (int y = fy + 4; y <= fy + 6; ++y) set(8, -4, y, true);  // a pillar, 3 high
+			for (int l = -6; l <= 6; ++l)                                // a wall at the far edge, 2 high
+				for (int y = fy + 4; y <= fy + 5; ++y) set(17, l, y, true);
+			gBlocks.store(blocks, std::memory_order_release);
+			gCalls = gPlanes = gNanos = gMaxNanos = gFull = 0;
+			SKSE::log::info("Block physics test: invisible test blocks built at Minecraft ({}, {}, {}), facing ({}, {}): steps up to a platform "
+							"(top at y {}) with a hole, a pillar and a wall",
+				fx, fy, fz, dx, dz, blocks->platformTop);
+		}
+
+		void Report()
+		{
+			static auto next = std::chrono::steady_clock::now();
+			const auto  now = std::chrono::steady_clock::now();
+			if (now < next) return;
+			next = now + std::chrono::seconds(5);
+			const auto blocks = gBlocks.load();
+			auto*      player = RE::PlayerCharacter::GetSingleton();
+			if (!blocks || !player) return;
+			const auto calls = gCalls.exchange(0), planes = gPlanes.exchange(0), nanos = gNanos.exchange(0), maxNanos = gMaxNanos.exchange(0), full = gFull.exchange(0);
+			const auto feet = McSpace::SkyToMc(player->GetPosition());
+			auto*      controller = player->GetCharController();
+			const bool onGround = controller && controller->flags.any(RE::CHARACTER_FLAGS::kSupport);
+			SKSE::log::info("Block physics test, last 5 s: {} physics updates, {} block planes added, {} with no room, {:.1f} us average, {:.1f} us worst | "
+							"player feet at y {:.2f} ({:+.2f} from the platform top), {}",
+				calls, planes, full, calls ? nanos / 1000.0 / calls : 0.0, maxNanos / 1000.0, feet.y, feet.y - blocks->platformTop, onGround ? "standing" : "in the air");
+		}
+
+		class KeySink : public RE::BSTEventSink<RE::InputEvent*>
+		{
+		public:
+			RE::BSEventNotifyControl ProcessEvent(RE::InputEvent* const* a_events, RE::BSTEventSource<RE::InputEvent*>*) override
+			{
+				Report();
+				if (!a_events) return RE::BSEventNotifyControl::kContinue;
+				auto* ui = RE::UI::GetSingleton();
+				if (ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME))) return RE::BSEventNotifyControl::kContinue;
+				for (auto* e = *a_events; e; e = e->next) {
+					auto* button = e->AsButtonEvent();
+					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || button->GetIDCode() != kTestKey ||
+						!SteveControls::ForSkyrim(button))
+						continue;
+					if (gBlocks.load()) {
+						gBlocks.store(nullptr);
+						SKSE::log::info("Block physics test: test blocks removed");
+					} else if (auto* player = RE::PlayerCharacter::GetSingleton()) {
+						BuildTest(player);
+					}
+				}
+				return RE::BSEventNotifyControl::kContinue;
+			}
+		};
+	}
+
+	void Install()
+	{
+		REL::Relocation<std::uintptr_t> controller{ RE::VTABLE_bhkCharProxyController[0] };
+		ProcessConstraintsHook::func = controller.write_vfunc(0x1, ProcessConstraintsHook::thunk);
+		static KeySink sink;
+		if (auto* input = RE::BSInputDeviceManager::GetSingleton()) input->AddEventSink(&sink);
+		SKSE::log::info("Block physics ready: Minecraft blocks can be surfaces for Skyrim's characters (test: J builds or removes invisible test blocks)");
+	}
+}
