@@ -161,7 +161,8 @@ avatar, master design 4.4, UNVERIFIED).
 ## 10. Moving to this method
 
 1. **Dragonborn in Minecraft (step 5d-3):** Skyrim's pose sender and Minecraft's drawer speak this format first.
-2. **Risk test: can the importer build Steve from the Minecraft install without running the game?** Minecraft's player
+2. **Risk test: can the importer build Steve from the Minecraft install without running the game? PASSED (November 16,
+   2026; `importer/minecraft-models/ModelDump.java`, all 358 entity models of Minecraft 26.2 in 0.15 s).** Minecraft's player
    and armour shapes live in its program code, not in files. Plan: a small Java tool loads the player's own Minecraft
    jar and asks Minecraft's own model code for the shapes (UNVERIFIED). Needed for other players' Steves; your own Steve
    comes from the live exporter anyway.

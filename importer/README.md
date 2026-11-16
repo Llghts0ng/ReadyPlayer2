@@ -21,3 +21,17 @@ the load order with Mutagen and NiflySharp. It writes:
   must be 0).
 
 Not yet sampled: worn armour, the player's own face and skin tone, the real body weight (default 50), normal maps.
+
+## Steve and every Minecraft entity model (step 5d-4)
+
+`run-importer.cmd --only steve` builds Minecraft characters from the player's own Minecraft install without starting the
+game. Minecraft's models live in its program code, so `minecraft-models/ModelDump.java` is run with the player's
+Minecraft game file and its libraries on the class path (built from the version's `.json`, as the launcher does). It asks
+Minecraft's own model list (`LayerDefinitions.createRoots`) for every entity model, and the player renderer for its
+0.9375 resize. It writes:
+- `cache/minecraft/models/entity_models.json`: every entity model's parts, pivots and faces (358 models in 26.2);
+- `cache/minecraft/avatar/steve.glb`: the player model as glTF, one bone per model part (named by path, such as
+  `right_arm/right_sleeve`), the default Steve skin from the game file, nearest filtering. Axes as the Dragonborn's.
+
+For now the project's portable JDK (`Tools\`) runs the tool from source; for players it becomes a compiled jar run with
+the Java that Minecraft's launcher installs.

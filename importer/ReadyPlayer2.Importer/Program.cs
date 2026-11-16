@@ -29,6 +29,9 @@ public static class Program
         Console.WriteLine($"Skyrim: {options.SkyrimFolder}");
         Console.WriteLine($"Cache:  {options.CacheFolder}");
 
+        // Step 5d-4: only Steve, from the Minecraft install (--only steve); Skyrim is not needed.
+        if (options.Only == "steve") return MinecraftModelSampler.Build(options);
+
         var dataFolder = Path.Combine(options.SkyrimFolder, "Data");
         using var env = GameEnvironment.Typical.Builder<ISkyrimMod, ISkyrimModGetter>(GameRelease.SkyrimSE)
             .WithTargetDataFolder(dataFolder)

@@ -115,7 +115,8 @@ Steps after Phase 1b (master design section 12):
         follow it.
       - [ ] 5d-3. Skyrim's pose sender and Minecraft's drawer in the shared pose format (section 6); he moves as in Skyrim.
         Built November 16 (Skyrim plugin 0.16, link version 13); waiting for the owner (test 1 in the queue).
-      - [ ] 5d-4. Risk test: the importer builds Steve's shapes from the Minecraft install without running the game.
+      - [x] 5d-4. Risk test PASSED (checked by Claude Code, November 16): the importer builds Steve (and all 358 entity
+        models) from the Minecraft install without running the game (`--only steve`).
       - [ ] 5d-5. Steve on the shared method (Minecraft exporter and pose sender, Skyrim drawer); triangle streaming
         stays until the new Steve looks identical.
       - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls.
@@ -142,11 +143,15 @@ named in brackets has the full instructions. Tick a line when the owner has repo
    well under 45)" and "head at ... (expected about 1.7)". Send: a screenshot or two of him mid-animation (ideally both
    windows), that chat line, anything that looks twisted, mirrored or delayed, and both logs (Skyrim's "Pose sender"
    lines; Minecraft's "Dragonborn" lines in `adapters\minecraft\run\logs\latest.log`). [Session 2026-11-16 (5)]
-2. [ ] **5d-0, Minecraft blocks in Skyrim's physics (J key; go/no-go for 5d).** Only Skyrim (RP2 3 shortcut). Outdoors
+2. [ ] **5d-4 extra, one drawer for every character (`/dragonborn steve`).** Quick, only Minecraft. In a world:
+   `/dragonborn steve`, F5. Expected: Steve exactly as Minecraft draws him (default skin), but built by the importer from
+   the Minecraft install and drawn by the Dragonborn's drawer; standing in place with arms straight down. `/dragonborn`
+   switches to the Dragonborn, `/dragonborn steve` again switches off. Send a screenshot of each. [Session 2026-11-16 (6)]
+3. [ ] **5d-0, Minecraft blocks in Skyrim's physics (J key; go/no-go for 5d).** Only Skyrim (RP2 3 shortcut). Outdoors
    on flat-ish ground, Steve not shown, press J: walk through the lone control block, up the four steps (jump if walking
    fails), onto the platform, around the pillar, into the wall, down the hole; J again removes them. Send what works and
    the Skyrim log ("Block physics test" lines). Do not save with the blocks in place. [Session 2026-11-16, 5d-0]
-3. [x] **5d-2, the Dragonborn's body in Minecraft (`/dragonborn`).** Owner, November 16: "it worked; he looks oddly small, but
+4. [x] **5d-2, the Dragonborn's body in Minecraft (`/dragonborn`).** Owner, November 16: "it worked; he looks oddly small, but
    does need to fit through a normal Minecraft door" Screenshot in a desert village doorway: the top of his head
    is just under the 2-block door, so he is his true size (1.90 blocks, Steve 1.8); he looks small only beside Minecraft's
    big-headed proportions. Faces the right way, textured and lit. Only Minecraft (RP2 2 shortcut; the hub and Skyrim
@@ -156,16 +161,42 @@ named in brackets has the full instructions. Tick a line when the owner has repo
    slides him along; that is step 5d-3). Also try: get hurt (red flash), stand in a dark cave and in daylight, look from
    the front and back. `/dragonborn` again switches back to Steve. Send a screenshot or two, and the log line "Dragonborn
    drawn N times in 10 s, X microseconds each" (in `adapters\minecraft\run\logs\latest.log`). [Session 2026-11-16 (3)]
-4. [ ] **5e-3, Steve's footsteps.** RP2 shortcuts, trip to Skyrim, Y. Walk on grass, a road, snow, a wooden floor
+5. [ ] **5e-3, Steve's footsteps.** RP2 shortcuts, trip to Skyrim, Y. Walk on grass, a road, snow, a wooden floor
    indoors, stone. Expected: matching Minecraft footsteps. Send what differs and the Skyrim log ("Steve ground" lines).
    [Session 2026-11-15 late night 6]
-5. [ ] **Steve-block test, NPC reactions** (step 1 leftover). K places a block near an NPC: do they walk around it, or
+6. [ ] **Steve-block test, NPC reactions** (step 1 leftover). K places a block near an NPC: do they walk around it, or
    through it? Low priority.
-6. [ ] **Safe home with a follower and a horse** (step 2 leftover). H with a follower nearby, and while riding. Low priority.
-7. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test). Send the Skyrim log if
+7. [ ] **Safe home with a follower and a horse** (step 2 leftover). H with a follower nearby, and while riding. Low priority.
+8. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test). Send the Skyrim log if
    Steve stutters or the controls briefly return to the Dragonborn.
 
 ## Sessions
+
+### 2026-11-16 (6): 5d-4, Steve from the Minecraft install (risk test passed)
+
+**Done**
+- `importer/minecraft-models/ModelDump.java`: run with the player's Minecraft game file and its libraries (class path built
+  from the version's `.json`), it starts Minecraft's registries (as its data tools do) and asks Minecraft's own model list
+  for every entity model: 358 models of 26.2 in 0.15 s, none failed. It also asks the player renderer for its resize
+  (0.9375), by calling the renderer's scale method on an object made without its setup (UNVERIFIED that this keeps
+  working in later versions; the live exporter of 5d-5 does not need it).
+- Importer `MinecraftModelSampler.cs` (`run-importer.cmd --only steve`): builds `cache/minecraft/avatar/steve.glb` from
+  "minecraft:player#main": 13 bones (one per model part, named by path), 72 faces, the default skin from the game file
+  with nearest filtering.
+- Checked by Claude Code without the game: valid glTF; 1.875 blocks plus the hat layer; textured preview is exactly Steve;
+  bending the arm, head and leg turns them at the shoulder, neck and hip with the outer layers following.
+- Found and fixed on the way: Minecraft's 1.501-block model shift had cancelled out of the bone positions, putting every
+  pivot at the feet (rest pose still looked right).
+- Minecraft's drawer: `/dragonborn steve` (TEMPORARY) draws the sampled Steve with the same drawer as the Dragonborn;
+  each body gets its own texture names.
+
+**Broken or unknown**
+- The launcher install here has Minecraft 26.2; the mod runs 26.3 (from Loom). The tool takes whichever is installed;
+  the player's own skin is not sampled (it is the player's data: sent by the live exporter, 5d-5).
+- The tool runs from source with the project's JDK; for players it must become a compiled jar using the launcher's Java.
+
+**Next: 5d-5**, Steve on the shared method: Minecraft's live exporter and pose sender, and Skyrim's drawer (CPU skinning
+into the triangle drawing it already has). Today's Steve stays until the new one looks identical.
 
 ### 2026-11-16 (5): 5d-3, the Dragonborn's pose from Skyrim (built, untested)
 

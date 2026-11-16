@@ -16,6 +16,7 @@ import readyplayer2.minecraft.client.avatar.AvatarLink;
 import readyplayer2.minecraft.sampling.SampleCache;
 
 import java.util.ArrayList;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +33,8 @@ public final class DragonbornMode {
 	private static final Logger LOG = LoggerFactory.getLogger("ReadyPlayer2/Dragonborn");
 	private static boolean on;
 	private static DragonbornRenderer renderer;
+	private static String shown = "";
+	private static final Map<String, DragonbornRenderer> loaded = new HashMap<>();
 	private static long drawNanos;
 	private static int draws;
 	private static long lastReport;
@@ -40,37 +43,55 @@ public final class DragonbornMode {
 
 	public static void register() {
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> dispatcher.register(
-				ClientCommands.literal("dragonborn").executes(ctx -> {
-					toggle(Minecraft.getInstance());
-					return 1;
-				})));
+				ClientCommands.literal("dragonborn")
+						.executes(ctx -> {
+							toggle(Minecraft.getInstance(), "dragonborn");
+							return 1;
+						})
+						// TEMPORARY (step 5d-4): the same drawer shows Steve as sampled from the Minecraft install, to show
+						// that one drawer draws every character (protocol/avatar-link.md section 1).
+						.then(ClientCommands.literal("steve").executes(ctx -> {
+							toggle(Minecraft.getInstance(), "steve");
+							return 1;
+						}))));
 	}
 
-	private static void toggle(Minecraft client) {
-		if (on) {
+	private static Path file(String which) {
+		return which.equals("steve")
+				? SampleCache.root().resolve("minecraft").resolve("avatar").resolve("steve.glb")
+				: SampleCache.root().resolve("skyrim").resolve("avatar").resolve("dragonborn.glb");
+	}
+
+	private static void toggle(Minecraft client, String which) {
+		if (on && which.equals(shown)) {
 			on = false;
 			AvatarLink.setWantPose(false);
-			say(client, "Dragonborn body off.");
+			say(client, "Avatar body off.");
 			return;
 		}
-		if (renderer == null) {
+		DragonbornRenderer next = loaded.get(which);
+		if (next == null) {
 			try {
 				long start = System.nanoTime();
-				DragonbornModel model = DragonbornModel.load(SampleCache.root().resolve("skyrim").resolve("avatar").resolve("dragonborn.glb"));
-				renderer = new DragonbornRenderer(model);
-				String loaded = String.format("Dragonborn body loaded in %d ms: %d parts, %d vertices, %d triangles, %d bones.",
+				DragonbornModel model = DragonbornModel.load(file(which), which);
+				next = new DragonbornRenderer(model);
+				loaded.put(which, next);
+				String text = String.format("Body \"%s\" loaded in %d ms: %d parts, %d vertices, %d triangles, %d bones.", which,
 						(System.nanoTime() - start) / 1_000_000, model.parts.size(), model.vertexCount, model.triangleCount,
 						model.jointNames.length);
-				LOG.info(loaded);
-				say(client, loaded);
+				LOG.info(text);
+				say(client, text);
 			} catch (Exception e) {
-				LOG.error("Dragonborn body could not be loaded", e);
-				say(client, "Dragonborn body could not be loaded: " + e.getMessage());
+				LOG.error("Body {} could not be loaded", which, e);
+				say(client, "Body \"" + which + "\" could not be loaded: " + e.getMessage());
 				return;
 			}
 		}
+		renderer = next;
+		shown = which;
+		mappedVersion = -1;  // match the pose stream's bones to this body's joints again
 		on = true;
-		say(client, "Dragonborn body on. Press F5 to see yourself.");
+		say(client, "Body \"" + which + "\" on. Press F5 to see yourself.");
 	}
 
 	private static void say(Minecraft client, String text) {

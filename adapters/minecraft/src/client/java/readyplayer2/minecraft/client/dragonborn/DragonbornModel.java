@@ -61,7 +61,7 @@ public final class DragonbornModel {
 	}
 
 	/** Loads the model and uploads its textures. Call on the render thread. */
-	public static DragonbornModel load(Path glb) throws IOException {
+	public static DragonbornModel load(Path glb, String textureName) throws IOException {
 		if (!Files.isRegularFile(glb)) throw new IOException("not found: " + glb + " (run importer\\run-importer.cmd --only body)");
 		GltfModel gltf = new GltfModelReader().read(glb);
 		if (gltf.getSkinModels().isEmpty() || gltf.getMeshModels().isEmpty()) throw new IOException("no skinned mesh in " + glb);
@@ -94,13 +94,13 @@ public final class DragonbornModel {
 				int n = positions.length / 3;
 				if (normals == null) normals = new float[n * 3];
 				if (uvs == null) uvs = new float[n * 2];
-				parts.add(new Part(texture(primitive, textures), positions, normals, uvs, jointIds, weights, triangles));
+				parts.add(new Part(texture(primitive, textures, textureName), positions, normals, uvs, jointIds, weights, triangles));
 			}
 		}
 		return new DragonbornModel(parts, names, inverseBind, rest);
 	}
 
-	private static Identifier texture(MeshPrimitiveModel primitive, Map<TextureModel, Identifier> textures) throws IOException {
+	private static Identifier texture(MeshPrimitiveModel primitive, Map<TextureModel, Identifier> textures, String textureName) throws IOException {
 		if (!(primitive.getMaterialModel() instanceof MaterialModelV2 material) || material.getBaseColorTexture() == null) {
 			return Identifier.withDefaultNamespace("textures/misc/white.png");
 		}
@@ -111,8 +111,8 @@ public final class DragonbornModel {
 		byte[] bytes = new byte[data.remaining()];
 		data.duplicate().get(bytes);
 		NativeImage image = NativeImage.read(bytes);
-		Identifier id = ReadyPlayer2.id("dragonborn/texture_" + textures.size());
-		Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "Dragonborn " + id, image));
+		Identifier id = ReadyPlayer2.id("avatar/" + textureName + "/texture_" + textures.size());
+		Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "Avatar " + id, image));
 		textures.put(texture, id);
 		return id;
 	}
