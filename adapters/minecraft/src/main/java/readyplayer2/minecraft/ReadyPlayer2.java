@@ -58,6 +58,7 @@ public class ReadyPlayer2 implements ModInitializer {
 			}
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> shout.ifPresent(s -> s.tick(server)));
+		ServerTickEvents.END_SERVER_TICK.register(BackgroundMode::tick);
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> BackgroundMode.rescueIfStranded(handler.getPlayer()));
 
 		// "/rp2 shout [words]" shouts that many words as if the key were held; "/rp2 cooldown" clears your cooldown.

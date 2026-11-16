@@ -120,6 +120,13 @@ Waiting on the owner:
 - On a real (not single-player) server Steve swims but does not drown yet (the server has no Skyrim link).
 - Left out: placed Minecraft water flowing over Skyrim's ground (SkyCraft's FlowingFluidMixin), the log-pile sinking.
 
+- Owner, first water run: stuck on "Loading terrain" again (Minecraft came to the front when tabbing to Skyrim). The full
+  error was in the log this time: the previous session had ended mid-trip, so the player joined inside the away dimension,
+  and the rescue moved them to spawn *during* the join. That left the server's chunk tracking broken, and the trip's
+  move then failed ("chunkPlayers is null" in DistanceManager.removePlayer). This is also the earlier unexplained
+  `/rp2 background on` failure. Fixed (untested): the rescue now waits 5 ticks after joining (`BackgroundMode.tick`).
+  Still to do: save the return spot properly (task 4c note), so a closed trip brings the player back to where they were.
+
 **Next: owner test of water.** Start with the RP2 shortcuts, travel to Skyrim (`/bridge portal skyrim`), press Y, walk
 into a lake or river. Expected: Steve slows and floats as in Minecraft water; Space swims up; sprinting under water
 sprint-swims; air bubbles appear on Minecraft's HUD and he takes drowning damage when they run out; he climbs out at the

@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -56,14 +57,41 @@ public final class BackgroundMode {
 	}
 
 	/**
-	 * A player who joins inside limbo with no return spot in memory was left there by an earlier session
-	 * (the return spot is kept only in memory, so it is lost when Minecraft closes; owner's test, November 15,
-	 * 2026: the world looked like a grey void). Send them to the world spawn. Called on join.
+	 * A player who joins inside the away dimension (or the old limbo) with no return spot in memory was left there by an
+	 * earlier session (the return spot is kept only in memory, so it is lost when Minecraft closes; owner's test, November
+	 * 15, 2026: the world looked like a grey void). Send them to the world spawn. Called on join, but the move waits a few
+	 * ticks: moving a player to another dimension while they are still joining left the server's chunk tracking broken, so
+	 * the next trip's move failed ("chunkPlayers is null") and Minecraft hung on "Loading terrain" (owner's test, November 15).
 	 */
 	public static void rescueIfStranded(ServerPlayer player) {
 		if (!isParked(player) || returnTo.containsKey(player.getUUID())) return;
-		ReadyPlayer2.LOGGER.info("Background mode: {} joined inside limbo without a way back; sending them to spawn", player.getName().getString());
-		leave(player);
+		pendingRescue.put(player.getUUID(), RESCUE_DELAY_TICKS);
+	}
+
+	private static final int RESCUE_DELAY_TICKS = 5;
+	private static final Map<UUID, Integer> pendingRescue = new HashMap<>();
+
+	/** End of each server tick: carries out rescues whose wait is over. */
+	public static void tick(MinecraftServer server) {
+		if (pendingRescue.isEmpty()) return;
+		var it = pendingRescue.entrySet().iterator();
+		while (it.hasNext()) {
+			var entry = it.next();
+			if (entry.getValue() > 1) {
+				entry.setValue(entry.getValue() - 1);
+				continue;
+			}
+			it.remove();
+			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+			if (player == null || player.hasDisconnected() || !isParked(player) || returnTo.containsKey(player.getUUID())) continue;
+			ReadyPlayer2.LOGGER.info("Background mode: {} joined inside {} without a way back; sending them to spawn", player.getName().getString(),
+				player.level().dimension().identifier());
+			try {
+				leave(player);
+			} catch (RuntimeException e) {
+				ReadyPlayer2.LOGGER.error("Background mode: sending {} to spawn failed", player.getName().getString(), e);
+			}
+		}
 	}
 
 	private static boolean isParked(ServerPlayer player) {
