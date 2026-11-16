@@ -109,10 +109,15 @@ Steps after Phase 1b (master design section 12):
     - Drawing him in Minecraft (independent of 5d-0's result; plan PROPOSED in `docs/research/avatar-rendering.md` 3.1):
       - [x] 5d-1. Importer samples his base body into `cache/skyrim/avatar/dragonborn.glb` (`--only body`). Checked by
         Claude Code without the game (valid glTF, right size, bends correctly); nothing for the owner to test.
-      - [ ] 5d-2. Minecraft draws the .glb in place of the player's body, skinned on the CPU (`/dragonborn`, TEMPORARY).
-        Built November 16; checked offline (loads, skins correctly, Minecraft starts with the hook); waiting for the owner.
-      - [ ] 5d-3. Skyrim streams his pose over the avatar link; Minecraft poses him with it.
-      - [ ] 5d-4. Appearance description: worn armour, weight, skin tone, hair from the running Skyrim.
+      - [x] 5d-2. Minecraft draws the .glb in place of the player's body, skinned on the CPU (`/dragonborn`, TEMPORARY).
+        Owner confirmed November 16 (true size: just under a 2-block door).
+      - [x] 5d-G. One method for every character (owner DECIDED November 16): `protocol/avatar-link.md`. All next steps
+        follow it.
+      - [ ] 5d-3. Skyrim's pose sender and Minecraft's drawer in the shared pose format (section 6); he moves as in Skyrim.
+      - [ ] 5d-4. Risk test: the importer builds Steve's shapes from the Minecraft install without running the game.
+      - [ ] 5d-5. Steve on the shared method (Minecraft exporter and pose sender, Skyrim drawer); triangle streaming
+        stays until the new Steve looks identical.
+      - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls.
       - [ ] Later: the player's own face (OPEN), normal maps and Skyrim-like shading.
 
 Waiting on the owner:
@@ -150,6 +155,22 @@ named in brackets has the full instructions. Tick a line when the owner has repo
    Steve stutters or the controls briefly return to the Dragonborn.
 
 ## Sessions
+
+### 2026-11-16 (4): 5d-2 confirmed; one method for every character (DECIDED)
+
+- Owner test of 5d-2: works; "he looks oddly small". Screenshot in a doorway: the top of his head is just under the
+  2-block door, his true size (1.90 blocks; Steve is 1.8). He only looks small beside Minecraft's big-headed shapes.
+- Owner's decisions: build for many games from the start (no redone work); 3D games only for now.
+- Owner's concern: two ways of carrying characters (triangles for Steve, skeleton poses for the Dragonborn). Decided
+  (owner, "sounds good go ahead"): one method for every character, `protocol/avatar-link.md` version 0.1: appearance
+  file (glTF) plus appearance description (the game's own item IDs, so thousands of armours need no lists) plus pose
+  stream. Your own avatar is exported live by your home game (keeps the exact Steve); others are built by each viewer's
+  sampler. One drawer per visited game. Master design 4.4 item 1b; O21 resolved; Decision Log.
+- Task list reordered (5d-3 to 5d-6). Today's Steve keeps working until the new method matches him.
+
+**Next: 5d-3**, the Dragonborn moving in Minecraft with Skyrim's pose in the shared format. Hard engineering: stay on
+the strongest model. The importer's .glb needs two small changes to match the spec (material flags in `extras.rp2`,
+body and head parts as separate files), done with 5d-3 or 5d-6.
 
 ### 2026-11-16 (3): 5d-2, the Dragonborn drawn in Minecraft (built, untested)
 

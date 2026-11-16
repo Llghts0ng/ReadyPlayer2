@@ -4,4 +4,5 @@ The common language every game adapter speaks: the effect vocabulary, item and a
 
 - [ability.md](ability.md): the ability format, version 0.1 (one multi-word shout), with neutral units. [ability.schema.json](ability.schema.json) is the machine-checkable version.
 - [bridge.md](bridge.md): bridge messages, version 0.1 (PROPOSED): how the game adapters and the local hub talk. [bridge.schema.json](bridge.schema.json) is the machine-checkable version.
-- Still to come: item, avatar, and world-manifest formats, and the Protobuf messages between running programs.
+- [avatar-link.md](avatar-link.md): avatar link, version 0.1: how any character appears and moves in any other game (method DECIDED, formats PROPOSED).
+- Still to come: item and world-manifest formats, and the Protobuf messages between running programs.

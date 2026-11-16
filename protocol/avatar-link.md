@@ -1,0 +1,178 @@
+# Avatar link, version 0.1
+
+How a character from one game appears and moves in another. One method for every character and every 3D game,
+so adding a game never means writing code for each pair of games or each item.
+
+Status: the method is DECIDED (owner, November 16, 2026; master design 4.4 item 1b). Formats and field details are
+PROPOSED until the first two directions run on them (step 5d-3 for the Dragonborn, then Steve).
+
+## 1. The method
+
+Every 3D game draws a character the same way: a **skeleton** (a tree of bones), **meshes** attached to the bones, and
+**textures** on the meshes; each frame it moves the bones. So every character travels as three things:
+
+| What | Content | Size | How often |
+| --- | --- | --- | --- |
+| **Appearance file** | glTF 2.0 binary (`.glb`): skeleton, skinned meshes, textures, material flags (section 4) | megabytes | built once, cached; rebuilt only when the look changes |
+| **Appearance description** | Short JSON naming the body and every worn or held item by the home game's own IDs, plus a few numbers (section 5) | under 2 KB | when the look changes |
+| **Pose stream** | Each bone's position and turn, plus morph weights (section 6) | about 2 KB a frame | every frame |
+
+**Where the appearance file comes from (two sources, one format):**
+- **Your own avatar:** your home game is always running in the background (principle 17), so **it exports the meshes
+  itself** whenever the look changes. The result is exactly the home game's own model (modded items too) with no
+  sampling work. Then only the pose stream flows.
+- **Everyone else's avatar:** your PC does not run their home game, and game files are never sent between players
+  (4.10, principle 18). Your own install builds the file from their appearance description: each game's **sampler**
+  turns item IDs into meshes the way the game itself does (for Skyrim: armour record, armour addon for the race and sex,
+  mesh, textures). No per-item lists: every vanilla and modded item works, given the session's matching data packages
+  (4.9 item 9). Things that are not in game files travel as numbers (body weight, face sliders, dye colours) or, when
+  the player made them, as data (a custom Minecraft skin).
+- The two sources check each other: the sampler's build of your own avatar must match your home game's export.
+
+**Drawing:** each visited game has **one drawer** that draws any appearance file posed by any pose stream. It never
+needs to know which game the character came from.
+
+Rejected as the general method: streaming finished triangles every frame (how Steve reached Skyrim in steps 5b to 5e,
+adapted from SkyCraft). It is exact and simple between two games on one PC, but it is about 1,000 times the data, cannot
+cross the internet to other players, and would send one game's models to players who must sample their own.
+
+## 2. What each game provides
+
+Three character pieces per game, each written once and working with every other game:
+
+| Piece | Role | Job | First one built |
+| --- | --- | --- | --- |
+| **Exporter** | home | Writes the live character's appearance file and description when the look changes | Minecraft (Steve), to build |
+| **Pose sender** | home | Reads the live skeleton every frame and sends it in this format | Skyrim (5a read; 5d-3 sends) |
+| **Sampler** | viewer | Builds appearance files from a description, from the viewer's own install (importer) | Skyrim (5d-1) |
+| **Drawer** | visited | Draws any appearance file with any pose stream | Minecraft (5d-2) |
+
+Plus the parts that let a visitor move in the world, already listed as game criteria 8 to 13 (master design 11.4):
+collision export, outside collision, injected input, overlay, hiding the HUD, a puppet player. Their shared vocabulary
+is in section 8.
+
+## 3. Space and units
+
+- Appearance files and pose streams use glTF's convention: **Y up, metres, front +Z**, right-handed.
+  **1 metre = 1 Minecraft block = 70 Skyrim units** (the scale every game is measured against).
+- Each game's world manifest (to come, `protocol/world-manifest.md`) states its own scale and axes, so the sender and the
+  drawer convert at the edge. Skyrim: 70 units per metre, Z up; Skyrim (x, y, z) becomes glTF (-x, z, y).
+- A character's bones are given in the character's **model space**: relative to the point between its feet, facing +Z.
+  Where the character stands and which way it faces in the world is the visited world's business (its movement rules
+  and puppet), not the pose stream's.
+
+## 4. Appearance file
+
+A glTF 2.0 binary file (`.glb`), checked with a glTF validator in tests.
+
+1. **One skeleton per character**, one glTF skin. Joint names are the home game's own bone names (Skyrim
+   `NPC L Forearm [LLar]`, Minecraft model part paths such as `body/right_arm`). The order of `skin.joints` is the
+   bone order of the pose stream.
+2. **Bind pose = the skeleton's rest pose.** Each joint has one inverse bind matrix, the inverse of its rest matrix in
+   model space; meshes bound in another pose are moved into the rest pose when the file is built (Skyrim's hair and
+   eyes are, see `importer/ReadyPlayer2.Importer/BodySampler.cs`).
+3. **Up to 4 bone weights per vertex** (`JOINTS_0`, `WEIGHTS_0`), summing to 1. Rigid parts (Steve's boxes, a held sword)
+   are weight 1 on one bone.
+4. **Items are parts.** Each worn or held item is its own `.glb` part file, skinned to the same skeleton, and cached by
+   its key (section 5). The drawer draws the body and every part with the same pose. Held items are rigid on the hand
+   bone (or the game's item bone).
+5. **Materials:** a base colour texture (PNG), and the shared flags in the material's `extras.rp2` (section 7).
+6. **Morph targets** (glTF) for shapes that bones do not move, for example faces; the pose stream carries their weights.
+7. The asset's `extras.rp2` records `{"game": "skyrim", "skeleton": "<skeleton key>", "built_by": "sampler|exporter"}`.
+
+## 5. Appearance description
+
+JSON, sent to the hub and on to other players; small, and made only of IDs and numbers.
+
+```json
+{
+  "avatar": "dragonborn-1",
+  "game": "skyrim",
+  "revision": 7,
+  "skeleton": "skyrim:Meshes/Actors/Character/Character Assets/skeleton.nif",
+  "body": { "race": "skyrim:Skyrim.esm:00013746", "sex": "male", "weight": 50 },
+  "parts": [
+    { "slot": "body", "item": "skyrim:Skyrim.esm:00012E49" },
+    { "slot": "hand_right", "item": "skyrim:Skyrim.esm:00012EB7" }
+  ],
+  "numbers": { "skin_tone": "#c8a088", "hair_colour": "#3b2a1a" },
+  "morphs": {},
+  "player_data": {}
+}
+```
+
+- The form IDs above are examples written from memory (Nord race, iron cuirass, iron sword; UNVERIFIED).
+- **IDs are the home game's own**, namespaced as in the item ledger (4.9 item 9): `skyrim:<plugin>:<form ID>`,
+  `minecraft:diamond_chestplate`. The sampler follows the game's own rules from the ID to the mesh; nobody lists items.
+- `revision` goes up whenever the look changes; viewers rebuild only the parts that changed.
+- `player_data` carries things the player made, never game files (a custom Minecraft skin image, by hash, sent once).
+- **Part cache key:** game, item ID, the body it is fitted to (race and sex, or the skeleton key), and any numbers that
+  change its shape. Built parts live in `cache/<game>/parts/`.
+
+## 6. Pose stream
+
+One frame message per character per drawn frame (locally) or at a fixed rate with interpolation (network, later):
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `avatar` | u32 | the character, as known on this link |
+| `revision` | u32 | the appearance revision this pose belongs to |
+| `frame` | u32 | counts up; a drawer keeps the newest |
+| `time` | f64 | seconds, the sender's clock |
+| `boneCount` | u16 | as in the skeleton |
+| `bones` | boneCount x (translation f32 x 3, rotation quaternion f32 x 4, scale f32) | model space, section 3; 32 bytes a bone |
+| `morphCount` | u16 | |
+| `morphs` | morphCount x f32 | weights, in the appearance file's morph order |
+| `hidden` | bit set, one bit per part | parts not drawn this frame (a sheathed weapon drawn separately, and so on) |
+
+Skyrim's 99-node skeleton is about 3 KB a frame; network compression comes later (estimate 10 to 20 KB per second per
+avatar, master design 4.4, UNVERIFIED).
+
+## 7. Shared material flags
+
+`extras.rp2` on a glTF material. Each drawer maps every flag to its game's nearest effect.
+
+| Flag | Values | Example |
+| --- | --- | --- |
+| `alpha` | `opaque`, `cutout` (with `cutoff`), `blend` | Skyrim hair: cutout; Minecraft glass: blend |
+| `double_sided` | true or false | |
+| `emissive` | true or false | Minecraft spider eyes |
+| `glint` | true or false | Minecraft enchantment shimmer |
+| `tint` | `skin`, `hair`, `dye0` ... | colour from the description's numbers |
+
+## 8. Shared vocabularies for moving in another world (PROPOSED)
+
+- **Controls:** move (x, y), look (yaw, pitch), jump, sneak, sprint, attack, use, inventory, menu, hotbar 1 to 9.
+  Each game maps its own keys to these (controls follow the character, principle 20).
+- **Surfaces** (what the feet touch, for footsteps and similar): grass, dirt, stone, wood, metal, sand, gravel, snow,
+  ice, mud, water, cloth, glass. Each game maps its materials to and from this list once (replaces the direct Skyrim to
+  Minecraft table in `src/SteveGround.cpp`).
+- **Damage:** a share of standard health plus a type (master design 4.12).
+
+## 9. Transport
+
+- **On one PC:** shared memory, one ring per direction, as the current Minecraft-Skyrim link (`AvatarProto.java`,
+  `AvatarLink.cpp`). Appearance files are written to the cache folder and announced by path; pose frames go through the
+  ring.
+- **Between players:** through the nexus (later): descriptions and pose frames only, never appearance files.
+
+## 10. Moving to this method
+
+1. **Dragonborn in Minecraft (step 5d-3):** Skyrim's pose sender and Minecraft's drawer speak this format first.
+2. **Risk test: can the importer build Steve from the Minecraft install without running the game?** Minecraft's player
+   and armour shapes live in its program code, not in files. Plan: a small Java tool loads the player's own Minecraft
+   jar and asks Minecraft's own model code for the shapes (UNVERIFIED). Needed for other players' Steves; your own Steve
+   comes from the live exporter anyway.
+3. **Steve in Skyrim on this method:** Minecraft's exporter (per model part, live) and pose sender; Skyrim's drawer
+   skins the appearance file on the CPU and hands the triangles to the drawing code it already has. Today's
+   triangle streaming stays until the new Steve looks identical, so nothing confirmed by the owner breaks meanwhile.
+4. Then the description and sampler for worn items (Skyrim armour first), and the surfaces and controls vocabularies.
+
+## 11. Open questions
+
+- The player's own Skyrim face: send the face sliders and rebuild with FaceGen's morph files, or treat the shaped head as
+  the player's own creation (OPEN; master design and `docs/research/avatar-rendering.md` 3.1).
+- Effects that are not part of a body (spell glows, particles, Minecraft's held-item animations that are not bones):
+  later, as their own format.
+- Skeletons of non-human characters (a Skyrim werewolf, a Minecraft horse): the method holds (any skeleton), not yet
+  tried.
