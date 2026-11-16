@@ -29,7 +29,7 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed by the owner, on land and in water.** Grabbed-object bug: fix built, owner test next; then 5e-2 (combat). Then lighting, then 5d.
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed by the owner, on land and in water.** Grabbed-object bug: fixed (owner confirmed). **Next: 5e-2 (combat).** Then lighting, then 5d.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -86,8 +86,8 @@ Steps after Phase 1b (master design section 12):
       to Skyrim NPCs; hits taken go to Minecraft health, armour and shield (SkyCraft: ActorProxy, HitActor, PlayerHurt).
     - [ ] 5e-3. Sounds: the Dragonborn's own sounds muted; Steve's own sounds from Minecraft (footsteps, hurt, eat, swing);
       Minecraft's world sounds stay off, Skyrim's world sounds stay on.
-    - [ ] Bug (owner, November 15): an object grabbed with right click floats in place instead of following Steve (third person).
-      Fix built (`adapters/skyrim/src/SteveGrab.cpp`), waiting for the owner's test.
+    - [x] Bug (owner, November 15): an object grabbed with right click floats in place instead of following Steve (third person).
+      Fixed (`adapters/skyrim/src/SteveGrab.cpp`), owner confirmed November 15.
     - [x] 5e-4 (owner confirmed November 15, on land and in water; left, low priority: sinking a little into rounded tops such as log piles). Minecraft movement (principle 5 changed): Skyrim's collision fed into Minecraft's, the Skyrim character
       moved where Minecraft puts him (SkyCraft: CollisionField, PlayerPuppet, Collision.cpp, SkyCollision.java).
     - [ ] 5e-5. The rest of Steve: hunger and eating, bows, shields, item use; then Skyrim lighting on Steve.
@@ -99,7 +99,7 @@ Waiting on the owner:
 
 ## Sessions
 
-### 2026-11-15 (late night): the floating grabbed-object bug (fix built, untested)
+### 2026-11-15 (late night): the floating grabbed-object bug (owner confirmed)
 
 **Done**
 - New `adapters/skyrim/src/SteveGrab.cpp`. Skyrim holds a grabbed object with "mouse springs" (Havok pulls that drag a
@@ -114,7 +114,14 @@ Waiting on the owner:
 **Broken or unknown**
 - Untested. If the object still does not follow, the "Steve grab" lines say whether the code ran at all.
 
-**Next: owner test.** Start with the RP2 shortcuts, travel to Skyrim, press Y, hold right click on a small object (a
+**Owner test (November 15): "all worked well". Bug fixed.** Log: four grabs, held 1.9 to 2.2 blocks in front of Steve,
+no errors. The once-a-second "Skyrim aimed" reading was always within 0.1 block of Steve's target, which only means it
+read back our own previous write (Skyrim's aim is rewritten before or inside the camera update, which we then
+override); the original cause stays UNVERIFIED, but it no longer matters.
+
+**Next:** 5e-2, combat at Minecraft's pace (read SkyCraft's ActorProxy, HitActor, PlayerHurt first).
+
+**Was: owner test.** Start with the RP2 shortcuts, travel to Skyrim, press Y, hold right click on a small object (a
 plate, a basket), then turn and walk, in third person and in first person. Expected: the object stays in front of Steve
 where he looks, and drops when you let go. Send what differs and the Skyrim log (Documents\My Games\Skyrim Special
 Edition\SKSE\ReadyPlayer2.log). Then 5e-2 (combat).
