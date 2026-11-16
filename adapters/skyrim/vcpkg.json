@@ -49,6 +49,12 @@
       "name": "detours"
     },
     {
+      "name": "cgltf"
+    },
+    {
+      "name": "stb"
+    },
+    {
       "name": "ixwebsocket",
       "default-features": false
     }

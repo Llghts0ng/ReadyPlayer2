@@ -372,6 +372,7 @@ Use existing tools when they genuinely help, as long as they keep to our rules. 
 | PyNifly (with Blender) | GPL-3.0 (UNVERIFIED) | Converting Skyrim meshes to glTF | Not needed: replaced by NiflySharp plus SharpGLTF in the importer (November 16, 2026) |
 | Universal Moder | MIT | Reference: playbooks, field notes, compositing example | Not installed; read on GitHub when needed |
 | CustomMCglTF | MIT | glTF renderer for Minecraft | WATCH: 1.20.1 only. ArmorStand (LGPL-3.0) rejected for 5d: archived, 1.21.8 only, unstable API (`docs/research/avatar-rendering.md` 3.1) |
+| cgltf 1.15 and stb_image (stb 2024-07-29) | MIT; stb MIT or public domain | Reading avatar files (glTF, PNG) in the Skyrim plugin | In use from step 5d-5; from vcpkg, header-only, compiled into the plugin (keep their notices with it) |
 | SkyCraft | MIT | Steve in Skyrim: capture of Minecraft's posed player, shared-memory ring; drawing in Skyrim's pass next | USE (step 5b; `third_party/skycraft.md`) |
 | IXWebSocket 12.1.0 | BSD-3-Clause | WebSocket client in the Skyrim plugin, for the bridge to the hub | In use from step 3 (November 14, 2026); from vcpkg, built without TLS; compiled into the plugin, so its license notice must ship with it |
 | ASP.NET Core (with .NET 10) | MIT | WebSocket server in the hub | In use from step 3; comes with the .NET SDK |

@@ -19,6 +19,7 @@
 
 #include "AvatarLink.h"
 #include "AvatarRender.h"
+#include "GltfAvatar.h"
 #include "SteveControls.h"
 #include "StevePuppet.h"
 
@@ -27,6 +28,7 @@ namespace AvatarRender
 	namespace
 	{
 		constexpr std::uint32_t kToggleKey = 0x15;  // Y (DirectInput scan code)
+		constexpr std::uint32_t kSharedMethodKey = 0x31;  // N: TEMPORARY, Steve by the shared method or by streamed triangles (5d-5)
 		constexpr float         kUnitsPerBlock = 70.0f;
 
 		template <class T>
@@ -521,9 +523,12 @@ float4 PSMain(VSOut i) : SV_Target0
 			k.rot0[0] = -ch, k.rot0[2] = sh;
 			k.rot1[0] = sh, k.rot1[2] = ch;
 			k.rot2[1] = 1.0f;
-			AvatarLink::WithAvatar([&](const auto& a_batches, const auto& a_vertices, const auto& a_textures) {
+			const auto drawBody = [&](const auto& a_batches, const auto& a_vertices, const auto& a_textures) {
 				DrawMesh(t, k, reversed ? gDepthReversed : gDepthStandard, a_batches, a_vertices, a_textures);
-			});
+			};
+			// Step 5d-5: the shared method (appearance file and pose) when switched on with N, else the streamed triangles.
+			if (GltfAvatar::Active()) GltfAvatar::WithMesh(drawBody);
+			else AvatarLink::WithAvatar(drawBody);
 		}
 
 		// Main::RenderWorld's call in the frame function: right after it, Skyrim's 3D scene is complete
@@ -550,6 +555,10 @@ float4 PSMain(VSOut i) : SV_Target0
 					auto* button = e->AsButtonEvent();
 					// While a Minecraft screen is open the Y key is Minecraft's (typing in chat), not ours.
 					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || !SteveControls::ForSkyrim(button)) continue;
+					if (button->GetIDCode() == kSharedMethodKey) {
+						GltfAvatar::Toggle();
+						continue;
+					}
 					if (button->GetIDCode() != kToggleKey) continue;
 					gShowSteve = !gShowSteve;
 					HideBody(gShowSteve);

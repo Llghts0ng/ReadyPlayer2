@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 13;
+	public static final int VERSION = 14;
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -107,7 +107,12 @@ public final class AvatarProto {
 	public static final long POSE_SKELETON_VERSION = 4, POSE_BONE_COUNT = 8, POSE_FRAME = 12, POSE_TIME = 16, POSE_NAMES = 0x40, POSE_BONES = 0x4040;
 	public static final int MAX_POSE_BONES = 256, POSE_NAME_BYTES = 64, POSE_BONE_BYTES = 32;
 	public static final long POSE_BYTES = 0x8000;
-	public static final long MAPPING_BYTES = OFF_POSE + POSE_BYTES;
+	// Step 5d-5, Steve's pose (Minecraft produces, Skyrim reads; same layout as OFF_POSE), plus at +POSE_APPEARANCE: u32
+	// appearance revision, u32 pad, then the appearance file's path (UTF-8, NUL-ended, at most POSE_PATH_BYTES - 1 bytes).
+	public static final long OFF_MC_POSE = OFF_POSE + POSE_BYTES;
+	public static final long POSE_APPEARANCE = 0x6040, POSE_PATH = 0x6048;
+	public static final int POSE_PATH_BYTES = 1024;
+	public static final long MAPPING_BYTES = OFF_MC_POSE + POSE_BYTES;
 
 	public static final int REN_PAD = 0;
 	public static final int REN_ATLAS = 1;    // u32 width, height + RGBA8 pixels (not sent yet)

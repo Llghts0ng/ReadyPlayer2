@@ -32,7 +32,7 @@ design says what was decided. Add to this file whenever something non-obvious is
 | Avatar files (.glb) | made by the importer into `cache\` | `scripts\gltf-check.cmd <file.glb> <out.png> [bone degrees]...`: validates, lists bones and size, draws front and side views; bend bones to check pivots and weights. Then look at the picture |
 | Minecraft mod | `cd adapters\minecraft`, `JAVA_HOME` set, `.\gradlew build` | Startup check: `.\gradlew runClient` in the background, wait for "Sound engine started" in `run\logs\latest.log`, search it for mixin errors, then stop only the `KnotClient` process. Mixins are `defaultRequire 1`, so a wrong target crashes at load |
 | Skyrim plugin | from PowerShell: `cmd /c C:\ReadyPlayer2\adapters\skyrim\build.cmd` (from Bash `cmd //c build.cmd` does not find it) | Builds only; running it needs the owner. Raise `VERSION` in `CMakeLists.txt` with each change so logs show which build ran. The RP2 3 shortcut installs the newest build |
-| Avatar link (shared memory) | `AvatarProto.java` and `AvatarLink.cpp` mirror each other | Change both together and raise `VERSION` in both (13 since step 5d-3); Minecraft refuses a different version and logs it |
+| Avatar link (shared memory) | `AvatarProto.java` and `AvatarLink.cpp` mirror each other | Change both together and raise `VERSION` in both (14 since step 5d-5: pose slots both ways); Minecraft refuses a different version and logs it |
 
 **Reading Minecraft's code:** unzip Loom's sources jar
 (`adapters\minecraft\.gradle\loom-cache\minecraftMaven\net\minecraft\minecraft-clientOnly-*\26.3\*-sources.jar`) into the
@@ -70,6 +70,14 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 7. **Skyrim in the background** runs at 10 frames a second unless something asks for full rate (`WantsFullRate` in
    `plugin.cpp`); anything streaming from Skyrim must ask.
 
+8. **Minecraft versions differ in small APIs:** the launcher install here is 26.2, the mod is built for 26.3. Code that
+   runs against the player's install (the model tool, offline checks) must only use calls present in both, for example
+   26.2's `PoseStack.mulPose(Axis.YP.rotationDegrees(...))` against 26.3's `rotateDegrees(Axis, ...)`.
+9. **Build output in PowerShell:** do not cut the Skyrim build output with `Select-Object -First N` (the result line
+   comes last); filter for `error|Built|FAILED` instead. A first build after adding a vcpkg port downloads it first.
+10. **Mixin and accessor names** go in `src/client/resources/readyplayer2.client.mixins.json` (client) and must be added
+    there, or they silently do nothing; a startup check proves they apply.
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;
@@ -79,3 +87,6 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
   confirmed the Minecraft loader and skinning maths in 5d-2.
 - Owner's rule: the owner runs in-game tests personally; do not set up automated input or screenshot tools in the games
   unless the owner asks (asked once, November 16, not yet answered).
+- `scripts\pose-check.ps1`: Minecraft's pose sender maths against `steve.glb`, using Minecraft's own classes from the
+  launcher install (no game started). Must print 0 differences; keep `scripts/pose-check/PoseCheck.java` in step with
+  `StevePoseSender.java`.

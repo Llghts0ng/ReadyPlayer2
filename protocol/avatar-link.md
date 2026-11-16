@@ -153,9 +153,9 @@ avatar, master design 4.4, UNVERIFIED).
 
 ## 9. Transport
 
-- **On one PC:** shared memory, one ring per direction, as the current Minecraft-Skyrim link (`AvatarProto.java`,
-  `AvatarLink.cpp`). Appearance files are written to the cache folder and announced by path; pose frames go through the
-  ring.
+- **On one PC:** shared memory, one pose slot per direction (newest pose only), in the Minecraft-Skyrim link (`AvatarProto.java`,
+  `AvatarLink.cpp`, version 14: Skyrim to Minecraft since 5d-3, Minecraft to Skyrim since 5d-5). Appearance files are written
+  to the cache folder; the sender announces the file's path and revision in its pose slot.
 - **Between players:** through the nexus (later): descriptions and pose frames only, never appearance files.
 
 ## 10. Moving to this method

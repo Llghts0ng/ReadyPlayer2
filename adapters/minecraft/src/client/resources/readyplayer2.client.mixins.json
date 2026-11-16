@@ -23,7 +23,8 @@
 		"WaitingForPlayerChunkMixin",
 		"PauseWhileAwayMixin",
 		"EntityStepSoundMixin",
-		"LivingEntityRendererMixin"
+		"LivingEntityRendererMixin",
+		"ModelPartAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

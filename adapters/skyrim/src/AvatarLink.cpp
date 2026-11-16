@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 13;
+		constexpr std::uint32_t kVersion = 14;
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -82,7 +82,12 @@ namespace AvatarLink
 		constexpr std::uint64_t kOffPose = kOffEvents + kEventRingBytes;
 		constexpr std::uint64_t kPoseNames = 0x40, kPoseBones = 0x4040, kPoseBytes = 0x8000;
 		static_assert(kPoseBones + std::uint64_t(kMaxPoseBones) * 32 <= kPoseBytes);
-		constexpr std::uint64_t kMappingBytes = kOffPose + kPoseBytes;
+		// Step 5d-5, Steve's pose (Minecraft writes, we read; same layout), plus at kPoseAppearance: u32 appearance revision,
+		// u32 pad, then the appearance file's path (UTF-8, NUL-ended) at kPosePath.
+		constexpr std::uint64_t kOffMcPose = kOffPose + kPoseBytes;
+		constexpr std::uint64_t kPoseAppearance = 0x6040, kPosePath = 0x6048, kPosePathBytes = 1024;
+		static_assert(kPosePath + kPosePathBytes <= kPoseBytes);
+		constexpr std::uint64_t kMappingBytes = kOffMcPose + kPoseBytes;
 		struct InputEntry
 		{
 			std::uint16_t type, code;
@@ -573,5 +578,45 @@ namespace AvatarLink
 		}
 		std::memcpy(base + kPoseBones, a_bones, std::size_t(a_count) * sizeof(PoseBone));
 		seq.store(s + 2, std::memory_order_release);
+	}
+
+	bool ReadMcPose(McPose& a_into)
+	{
+		if (!gView || !MinecraftAlive()) return false;
+		const auto* base = gView + kOffMcPose;
+		auto        seq = std::atomic_ref<std::uint32_t>(*reinterpret_cast<std::uint32_t*>(const_cast<std::uint8_t*>(base)));
+		for (int attempt = 0; attempt < 3; ++attempt) {
+			const auto s1 = seq.load(std::memory_order_acquire);
+			if (s1 == 0) return false;  // Minecraft has not written one yet
+			if (s1 & 1) continue;
+			std::uint32_t version, count, frame, revision;
+			std::memcpy(&version, base + 4, 4);
+			std::memcpy(&count, base + 8, 4);
+			std::memcpy(&frame, base + 12, 4);
+			std::memcpy(&revision, base + kPoseAppearance, 4);
+			count = (std::min)(count, kMaxPoseBones);
+			std::vector<std::string> names;
+			if (version != a_into.skeletonVersion) {
+				names.reserve(count);
+				for (std::uint32_t i = 0; i < count; ++i) {
+					const char* slot = reinterpret_cast<const char*>(base + kPoseNames + std::uint64_t(i) * kPoseNameBytes);
+					names.emplace_back(slot, ::strnlen(slot, kPoseNameBytes));
+				}
+			}
+			std::vector<PoseBone> bones(count);
+			std::memcpy(bones.data(), base + kPoseBones, std::size_t(count) * sizeof(PoseBone));
+			const char* path = reinterpret_cast<const char*>(base + kPosePath);
+			std::string appearancePath(path, ::strnlen(path, kPosePathBytes));
+			std::atomic_thread_fence(std::memory_order_acquire);
+			if (seq.load(std::memory_order_acquire) != s1) continue;
+			if (version != a_into.skeletonVersion) a_into.names = std::move(names);
+			a_into.skeletonVersion = version;
+			a_into.frame = frame;
+			a_into.appearanceRevision = revision;
+			a_into.appearancePath = std::move(appearancePath);
+			a_into.bones = std::move(bones);
+			return true;
+		}
+		return false;
 	}
 }

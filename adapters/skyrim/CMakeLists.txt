@@ -5,7 +5,7 @@
 project(
 	ReadyPlayer2
 	LANGUAGES CXX
-	VERSION 0.16.0
+	VERSION 0.17.0
 )
 
 set(CMAKE_CXX_STANDARD 23)
@@ -24,7 +24,7 @@ include(${COMMONLIB_SRC_DIR}/cmake/CommonLibSSE.cmake)
 # Uses Address Library, so the plugin keeps working across Skyrim updates.
 add_commonlibsse_plugin(${PROJECT_NAME}
 	AUTHOR "Ready Player-2 contributors"
-	SOURCES src/plugin.cpp src/BlockTest.cpp src/Travel.cpp src/Bridge.cpp src/PoseTest.cpp src/AvatarLink.cpp src/AvatarRender.cpp src/SteveControls.cpp src/Overlay.cpp src/SteveCamera.cpp src/SkyrimCollision.cpp src/StevePuppet.cpp src/SteveGrab.cpp src/SteveCombat.cpp src/SteveSounds.cpp src/SteveGround.cpp src/McBlockCollision.cpp src/PoseSender.cpp
+	SOURCES src/plugin.cpp src/BlockTest.cpp src/Travel.cpp src/Bridge.cpp src/PoseTest.cpp src/AvatarLink.cpp src/AvatarRender.cpp src/SteveControls.cpp src/Overlay.cpp src/SteveCamera.cpp src/SkyrimCollision.cpp src/StevePuppet.cpp src/SteveGrab.cpp src/SteveCombat.cpp src/SteveSounds.cpp src/SteveGround.cpp src/McBlockCollision.cpp src/PoseSender.cpp src/GltfAvatar.cpp
 )
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
 target_compile_definitions(${PROJECT_NAME} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
@@ -43,3 +43,9 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ixwebsocket::ixwebsocket)
 
 # Direct3D 11 and its shader compiler (Windows SDK): drawing Steve inside Skyrim's frame (src/AvatarRender.cpp).
 target_link_libraries(${PROJECT_NAME} PRIVATE d3d11.lib d3dcompiler.lib)
+
+# cgltf (MIT) and stb_image (MIT or public domain), from vcpkg, header-only: reading avatar files (glTF with PNG
+# textures) for the shared avatar method (src/GltfAvatar.cpp; protocol/avatar-link.md).
+find_path(CGLTF_INCLUDE_DIRS "cgltf.h" REQUIRED)
+find_path(STB_INCLUDE_DIRS "stb_image.h" REQUIRED)
+target_include_directories(${PROJECT_NAME} PRIVATE ${CGLTF_INCLUDE_DIRS} ${STB_INCLUDE_DIRS})

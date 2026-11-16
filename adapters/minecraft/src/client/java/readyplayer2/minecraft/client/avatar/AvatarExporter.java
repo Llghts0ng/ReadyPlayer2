@@ -205,7 +205,9 @@ final class AvatarExporter implements SubmitNodeCollector {
 			}
 			CameraRenderState cameraState = minecraft.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
 			// At the origin: positions come out relative to the player's feet.
+			StevePoseSender.begin();  // step 5d-5: the shared pose, read from the same drawing
 			dispatcher.submit(state, cameraState, 0.0, 0.0, 0.0, new PoseStack(), this);
+			StevePoseSender.send();
 		} catch (RuntimeException e) {
 			ReadyPlayer2.LOGGER.warn("Avatar: couldn't capture the player model", e);
 			return;
@@ -537,6 +539,7 @@ final class AvatarExporter implements SubmitNodeCollector {
 		this.capture.begin(batch);
 		VertexConsumer buffer = uvMapping != null ? uvMapping.wrap(this.capture) : this.capture;
 		model.setupAnim(state);
+		if (this == AVATAR) StevePoseSender.model(model, poseStack);  // step 5d-5
 		model.renderToBuffer(poseStack, buffer, lightCoords, overlayCoords, tintedColor);
 		this.capture.flush();
 	}

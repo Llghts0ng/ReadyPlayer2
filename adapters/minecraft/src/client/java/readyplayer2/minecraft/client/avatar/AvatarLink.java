@@ -14,6 +14,7 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import org.jspecify.annotations.Nullable;
 import readyplayer2.minecraft.ReadyPlayer2;
 
 /**
@@ -337,6 +338,39 @@ public final class AvatarLink {
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * Step 5d-5: writes Steve's pose for Skyrim (OFF_MC_POSE; protocol/avatar-link.md section 6). Names are written only
+	 * when {@code names} is not null (a new skeleton version). {@code bones}: count x 8 floats as in {@link PoseFrame}.
+	 */
+	public static void writeMcPose(int skeletonVersion, String @Nullable [] names, float[] bones, int count, int frame,
+			int appearanceRevision, String appearancePath) {
+		MemorySegment s = shm;
+		if (s == null || !active()) return;
+		long b = OFF_MC_POSE;
+		count = Math.min(count, MAX_POSE_BONES);
+		int seq = (int) INT.getAcquire(s, b);
+		INT.setRelease(s, b, seq + 1);  // odd: being written
+		VarHandle.storeStoreFence();
+		s.set(JAVA_INT, b + POSE_SKELETON_VERSION, skeletonVersion);
+		s.set(JAVA_INT, b + POSE_BONE_COUNT, count);
+		s.set(JAVA_INT, b + POSE_FRAME, frame);
+		s.set(JAVA_DOUBLE, b + POSE_TIME, System.nanoTime() / 1e9);
+		if (names != null) {
+			for (int i = 0; i < count; i++) {
+				long slot = b + POSE_NAMES + (long) i * POSE_NAME_BYTES;
+				s.asSlice(slot, POSE_NAME_BYTES).fill((byte) 0);
+				byte[] utf8 = names[i].getBytes(StandardCharsets.UTF_8);
+				MemorySegment.copy(utf8, 0, s, JAVA_BYTE, slot, Math.min(utf8.length, POSE_NAME_BYTES - 1));
+			}
+		}
+		MemorySegment.copy(bones, 0, s, JAVA_FLOAT, b + POSE_BONES, count * 8);
+		s.set(JAVA_INT, b + POSE_APPEARANCE, appearanceRevision);
+		s.asSlice(b + POSE_PATH, POSE_PATH_BYTES).fill((byte) 0);
+		byte[] path = appearancePath.getBytes(StandardCharsets.UTF_8);
+		MemorySegment.copy(path, 0, s, JAVA_BYTE, b + POSE_PATH, Math.min(path.length, POSE_PATH_BYTES - 1));
+		INT.setRelease(s, b, seq + 2);
 	}
 
 	/** Skyrim's latest visit state, or null if there is none (or it was being written three times running). */

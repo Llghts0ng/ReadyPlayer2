@@ -172,4 +172,17 @@ namespace AvatarLink
 	// a_names: the bone names, given only when a_skeletonVersion changed (nullptr keeps the ones already written).
 	void WritePose(std::uint32_t a_skeletonVersion, const std::vector<std::string>* a_names, const PoseBone* a_bones,
 		std::uint32_t a_count, std::uint32_t a_frame, double a_time);
+
+	// --- Step 5d-5: Steve's pose from Minecraft (same format, the other direction) ---
+	struct McPose
+	{
+		std::uint32_t            skeletonVersion = 0;  // 0: none read yet
+		std::uint32_t            frame = 0;
+		std::uint32_t            appearanceRevision = 0;
+		std::string              appearancePath;       // the appearance file (.glb) this pose belongs to
+		std::vector<std::string> names;                // refreshed when skeletonVersion changes
+		std::vector<PoseBone>    bones;
+	};
+	// Copies Minecraft's newest complete pose into a_into; false if there is none or it was being written.
+	bool ReadMcPose(McPose& a_into);
 }

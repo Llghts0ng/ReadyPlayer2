@@ -7,4 +7,5 @@ Helper scripts for testing.
 - `install-skyrim-plugin.cmd`: only copies the built plugin into the test copy (close Skyrim first); the start script already does this.
 - `start-hub.cmd`: starts the hub (the bridge between the games). Leave its window open while testing; type `help` in it for test commands.
 - `gltf-check.cmd` (project in `gltf-check\`): checks an avatar .glb without any game: validates it, lists its bones and size, and draws front and side views into a PNG, optionally with bones turned (`scripts\gltf-check.cmd <file.glb> <out.png> [bone degrees]...`).
+- `pose-check.ps1` (source in `pose-check\`): checks Minecraft's pose sender maths against the importer's `steve.glb` using Minecraft's own classes from the launcher install, without starting the game. Must print 0 differences.
 - `make-desktop-shortcuts.ps1`: puts numbered Desktop shortcuts to the hub, the Minecraft test client, and the Skyrim test copy. Moves nothing; run it again if the repository moves.
