@@ -36,7 +36,7 @@ namespace BlockTest
 				static_cast<int>(std::lround((center.z - kBlock / 2.0f) / kBlock)) };
 		}
 
-		RE::TESObjectSTAT* StoneBlock()
+		RE::TESObjectSTAT* StoneBlockForm()
 		{
 			static RE::TESObjectSTAT* stone = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESObjectSTAT>(kStoneLocalId, kPlugin);
 			return stone;
@@ -46,7 +46,7 @@ namespace BlockTest
 		std::vector<std::pair<Cell, RE::TESObjectREFR*>> NearbyBlocks(RE::PlayerCharacter* player)
 		{
 			std::vector<std::pair<Cell, RE::TESObjectREFR*>> blocks;
-			auto* stone = StoneBlock();
+			auto* stone = StoneBlockForm();
 			RE::TES::GetSingleton()->ForEachReferenceInRange(player, (kReach + 4.0f) * kBlock, [&](RE::TESObjectREFR* ref) {
 				if (ref && ref->GetBaseObject() == stone && !ref->IsDisabled()) blocks.emplace_back(CellOf(ref->GetPosition()), ref);
 				return RE::BSContainer::ForEachResult::kContinue;
@@ -126,7 +126,7 @@ namespace BlockTest
 		void Place()
 		{
 			auto* player = RE::PlayerCharacter::GetSingleton();
-			auto* stone = StoneBlock();
+			auto* stone = StoneBlockForm();
 			if (!player || !stone) {
 				SKSE::log::error("Block test: stone block not found in {} (run the importer)", kPlugin);
 				return;
@@ -185,7 +185,12 @@ namespace BlockTest
 		if (auto* input = RE::BSInputDeviceManager::GetSingleton()) {
 			input->AddEventSink(&sink);
 			SKSE::log::info("Block test ready: K places a stone block (against the block in view), L removes the block in view ({})",
-				StoneBlock() ? "stone found" : "STONE NOT FOUND");
+				StoneBlockForm() ? "stone found" : "STONE NOT FOUND");
 		}
 	}
+}
+
+namespace BlockTest
+{
+	RE::TESObjectSTAT* StoneBlock() { return StoneBlockForm(); }
 }

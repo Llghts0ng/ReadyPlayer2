@@ -4,4 +4,5 @@
 namespace BlockTest
 {
 	void Install();
+	RE::TESObjectSTAT* StoneBlock();  // the generated stone block (sampled Minecraft texture), or null without the importer's plugin
 }

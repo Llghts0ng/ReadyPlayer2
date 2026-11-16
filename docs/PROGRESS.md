@@ -135,8 +135,15 @@ Waiting on the owner:
 - Not covered by the test: the camera (it can pass through the blocks), Skyrim's land rescue (characters below Skyrim's
   land are lifted onto it; the test platform floats above it), NPCs also stand on the blocks.
 
+- Owner: "it will be hard to test if it's invisible". Built: each test block is shown with the Steve-block test's stone
+  block (sampled Minecraft texture), its own collision switched off (Skyrim's non-collidable physics layer and the
+  collision-disabled flag); one extra control block beside the second step is shown with nothing in the physics (walking
+  through it proves the shown blocks hold no one up themselves). J removes them all. Do not save with them in place
+  (after a load they may get their collision back). Needs the importer's plugin (as the K test).
+
 **Next: owner test of 5d-0.** Only Skyrim is needed (RP2 3 - Skyrim test shortcut installs the new plugin). Outdoors on
-open, flat-ish ground, with Steve not shown, press J. Walk forward: try to walk up the four steps (then jump up them if
+open, flat-ish ground, with Steve not shown, press J. First walk into the lone control block beside the steps: you
+should pass through it. Walk forward: try to walk up the four steps (then jump up them if
 walking does not work), walk out onto the platform past where the ground falls away, walk around the pillar, into the
 wall, and drop through the hole (2 by 2, in the middle of the platform). Press J again to remove it. Report what works
 and what does not, and send the Skyrim log ("Block physics test" lines). Pass: he stands, walks and jumps on blocks he
