@@ -105,6 +105,13 @@ Steps after Phase 1b (master design section 12):
   - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim). Next after 5e-3 (owner). Starts with the go/no-go
     test in the Decision Log (November 15): Minecraft blocks as collision in Skyrim's Havok physics for his movement.
     - [ ] 5d-0. Go/no-go test built November 16 (J key in Skyrim, `src/McBlockCollision.cpp`), waiting for the owner.
+    - Drawing him in Minecraft (independent of 5d-0's result; plan PROPOSED in `docs/research/avatar-rendering.md` 3.1):
+      - [x] 5d-1. Importer samples his base body into `cache/skyrim/avatar/dragonborn.glb` (`--only body`). Checked by
+        Claude Code without the game (valid glTF, right size, bends correctly); nothing for the owner to test.
+      - [ ] 5d-2. Minecraft draws the .glb as an entity, skinned on the CPU (test: a command shows him standing still).
+      - [ ] 5d-3. Skyrim streams his pose over the avatar link; Minecraft poses him with it.
+      - [ ] 5d-4. Appearance description: worn armour, weight, skin tone, hair from the running Skyrim.
+      - [ ] Later: the player's own face (OPEN), normal maps and Skyrim-like shading.
 
 Waiting on the owner:
 - [ ] Confirm master design 8.1 setup choices (PROPOSED).
@@ -131,6 +138,34 @@ named in brackets has the full instructions. Tick a line when the owner has repo
    Steve stutters or the controls briefly return to the Dragonborn.
 
 ## Sessions
+
+### 2026-11-16 (2): owner away; ideas recorded, test queue, 5d-1 (the Dragonborn's body as glTF)
+
+**Done**
+- Owner cannot test today. Added "Tests waiting for the owner" above, so tests pile up in one place.
+- Owner's ideas note: the bed idea is recorded (master design 4.12 item 9, O23, OPEN); the knockback idea was already
+  built in 5e-2.
+- 5d research: ArmorStand is archived (March 2026), Minecraft 1.21.8 only, and its author advises against reusing its
+  renderer, so 5d gets its own small renderer (skinned on the CPU, drawn as a normal entity). Because other players'
+  avatars must be rebuilt from each viewer's own install (principles 16 and 18), the body comes from the importer, not
+  from a copy of one player's files. Recorded as PROPOSED (research note 3.1, Decision Log, 11.3).
+- 5d-1, importer `BodySampler.cs` (`run-importer.cmd --only body`): race skin and default head parts from the load order,
+  NiflySharp for the meshes, BCnEncoder.Net for textures, SharpGLTF (new, MIT) writes `dragonborn.glb`. Result for the
+  test character (Nord male): 9 meshes, 5,928 vertices, 8,994 triangles, 59 bones used, 7 textures, 11.5 MB.
+- Answered 5a's open question: Skyrim's skeleton has 99 nodes, 67 of them "NPC" bones, including fingers and toes.
+- Checked without the game: the file loads and validates in SharpGLTF; he is 1.90 blocks tall with feet at 0; a
+  throwaway preview (scratchpad, not committed) showed the assembled body and bending bones deforming cleanly.
+
+**Found on the way**
+- Skyrim binds body parts with the skeleton in its rest pose but hair, eyes and mouth with the head at the origin; the
+  converter moves each mesh into the rest pose so each bone has one bind matrix (self-check per mesh, all 0).
+
+**Broken or unknown**
+- Not yet sampled: worn armour, the player's own face and skin tone (5d-4 and OPEN), real body weight (default 50),
+  normal maps. UNVERIFIED: modded bodies (CBBE and similar) and beast races (tails) through the same path.
+
+**Next: 5d-2, Minecraft draws the .glb** (still nothing to test until it is built). Owner's queue: "Tests waiting
+for the owner" above.
 
 ### 2026-11-16: step 5d-0, go/no-go test of Minecraft blocks in Skyrim's physics (built, untested)
 

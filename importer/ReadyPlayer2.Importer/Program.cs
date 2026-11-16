@@ -36,6 +36,14 @@ public static class Program
         var links = env.LinkCache;
         Console.WriteLine($"Load order: {env.LoadOrder.Count} plugins");
 
+        // Step 5d: only the Dragonborn's body (--only body [--weight 0..100]).
+        if (options.Only == "body")
+        {
+            var who = PlayerCharacter.Read(options.SavePath, links);
+            if (who == null) { Console.WriteLine("Body: no Skyrim save found to read the character from."); return 1; }
+            return BodySampler.Build(env, links, dataFolder, who, options.CacheFolder, options.Weight);
+        }
+
         var sounds = new SoundSampler(dataFolder, options, SoundNamespace);
         var voiceLines = VoiceLines.Find(env, links);
         var shoutsOut = Path.Combine(options.CacheFolder, "skyrim", "shouts");
@@ -486,12 +494,13 @@ static class Fuz
     }
 }
 
-sealed record Options(string SkyrimFolder, string CacheFolder, string FfmpegPath, string? SavePath, string? MinecraftFolder, string? SkyrimPlayCopy)
+sealed record Options(string SkyrimFolder, string CacheFolder, string FfmpegPath, string? SavePath, string? MinecraftFolder, string? SkyrimPlayCopy, string? Only = null, float Weight = 50)
 {
     public static Options Parse(string[] args)
     {
         string repoRoot = FindRepoRoot();
-        string? skyrim = null, cache = null, ffmpeg = null, save = null;
+        string? skyrim = null, cache = null, ffmpeg = null, save = null, only = null;
+        float weight = 50;
         for (int i = 0; i + 1 < args.Length; i += 2)
         {
             switch (args[i])
@@ -500,6 +509,8 @@ sealed record Options(string SkyrimFolder, string CacheFolder, string FfmpegPath
                 case "--cache": cache = args[i + 1]; break;
                 case "--ffmpeg": ffmpeg = args[i + 1]; break;
                 case "--save": save = args[i + 1]; break;
+                case "--only": only = args[i + 1]; break;
+                case "--weight": weight = float.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture); break;
                 default: throw new ArgumentException($"Unknown option {args[i]}");
             }
         }
@@ -509,7 +520,7 @@ sealed record Options(string SkyrimFolder, string CacheFolder, string FfmpegPath
         string? minecraft = paths?["minecraft_java"]?.GetValue<string>();
         string? playCopy = paths?["skyrim_play_copy"]?.GetValue<string>();
         if (skyrim == null) throw new ArgumentException("Pass --skyrim or create importer/game-paths.local.json");
-        return new Options(skyrim, cache ?? Path.Combine(repoRoot, "cache"), ffmpeg ?? "ffmpeg", save, minecraft, playCopy);
+        return new Options(skyrim, cache ?? Path.Combine(repoRoot, "cache"), ffmpeg ?? "ffmpeg", save, minecraft, playCopy, only, weight);
     }
 
     static string FindRepoRoot()

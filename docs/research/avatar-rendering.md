@@ -116,6 +116,38 @@ coordinate mapping 1 block = 70 units, and its shared-memory link).
 Open: the 5a test read only 30 "NPC" bones (no fingers or toes). Check whether the real skeleton has more
 (Skyrim's skeleton file or the player's first-person body) before 5d.
 
+### 3.1 Findings and plan, November 16, 2026 (PROPOSED, Claude Code)
+
+**ArmorStand: not used.** Its repository was archived on March 22, 2026 (development moved to a monorepo), it supports
+only Minecraft 1.21.8, builds with Bazel, and its README says its renderer library (BlazeRod, LGPL-3.0) has no
+documentation and an API that "can be changed in any time", and advises against using it in other projects. Its
+fast mode skins on the GPU with compute shaders and raw OpenGL, which Minecraft's newer rendering does not guarantee.
+Sources: github.com/TouchController/ArmorStand (README, `properties.bzl`, releases).
+
+**Our own renderer instead (the fallback in step 2 above).** The Dragonborn is skinned on the CPU every frame (a few
+thousand vertices) and drawn through Minecraft's normal entity drawing, like any mob, so it works with whatever graphics
+backend Minecraft uses and gets Minecraft's lighting. The model is read with jglTF (MIT), an established Java glTF
+library.
+
+**Where the body comes from.** Under principles 16 and 18 and 4.10, a player who sees someone's Dragonborn may not be
+running that player's Skyrim, and game files are never sent between players. So every viewer rebuilds the body from
+**their own** Skyrim install, from a short description sent over the network (which meshes, which textures, weight,
+skin colour). The pieces:
+1. **Converter (importer, verifiable without the game):** Skyrim skinned meshes (NIF, read with NiflySharp) to one glTF
+   binary file (.glb) with the skin (bone names, bind matrices, up to 4 weights per vertex) and textures (DDS to PNG with
+   BCnEncoder.Net). First case: the character's race's naked body from the load order (race skin, its armour addons,
+   the mesh for the character's sex; body weight blends the `_0` and `_1` meshes as Skyrim does).
+2. **Renderer (Minecraft):** draws the .glb, posed from bone transforms by bone name.
+3. **Pose stream (Skyrim to Minecraft):** 5a's skeleton read, sent over the avatar link each frame.
+4. **Appearance description:** worn armour, weight, skin tone, hair, read from the running Skyrim (or the save) and
+   turned into a list of mesh and texture paths for step 1.
+5. **The face:** Skyrim generates the player's head from sliders at run time, so it is not in any file. Options (OPEN):
+   send the slider values and rebuild the head with FaceGen's morph files (`.tri`) on each viewer, or treat the shaped
+   head as the player's own creation and send its geometry. Until then the race's default head is used.
+
+**Axes and scale in the .glb:** glTF's convention (Y up, metres, front +Z), with 70 Skyrim units = 1 metre = 1 block
+(the avatar link's mapping). Skyrim (x, y, z) becomes glTF (-x, z, y).
+
 ## 4. Game mashups built with AI coding tools (owner's request, November 14, 2026)
 
 Since September 2026, modders have used coding agents (Claude Code, Codex) to join two games that run at the

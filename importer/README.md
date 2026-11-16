@@ -8,3 +8,16 @@ Sampling tools that read files from the player's own Skyrim and Minecraft instal
   - `cache/skyrim/character.json`: the player's character from their newest save's header (name, race, sex) and the race's voice type;
   - `cache/minecraft/resourcepack/`: a resource pack with the sounds, which the Minecraft mod loads automatically.
 - `run-importer.cmd` runs it. Copy `game-paths.example.json` to `game-paths.local.json` first.
+
+## The Dragonborn's body (step 5d)
+
+`run-importer.cmd --only body` (or `dotnet run -c Release -- --only body [--weight 0..100]`) samples only the body:
+the character's race (from the newest save) gives its naked body meshes, default head parts and skeleton, read from
+the load order with Mutagen and NiflySharp. It writes:
+- `cache/skyrim/avatar/dragonborn.glb`: one glTF binary file with the skeleton (rest pose), the skinned meshes (moved into
+  the skeleton's rest pose, so each bone has one bind matrix) and the diffuse textures as PNG. Axes: Y up, metres
+  (1 metre = 70 Skyrim units = 1 Minecraft block), front +Z; Skyrim (x, y, z) becomes (-x, z, y).
+- `cache/skyrim/avatar/dragonborn.json`: a summary (bones used, counts per mesh, and a bind self-check per mesh that
+  must be 0).
+
+Not yet sampled: worn armour, the player's own face and skin tone, the real body weight (default 50), normal maps.
