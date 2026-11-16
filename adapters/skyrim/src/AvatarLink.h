@@ -158,4 +158,18 @@ namespace AvatarLink
 	// Steve's latest frame, under the link's lock. Textures only ever grow (ids are not reused).
 	void WithAvatar(const std::function<void(const std::vector<Batch>&, const std::vector<Vertex>&,
 			const std::unordered_map<std::uint32_t, Texture>&)>& a_use);
+
+	// --- Step 5d-3: pose stream (protocol/avatar-link.md section 6), Skyrim -> Minecraft, newest only ---
+	constexpr std::uint32_t kMaxPoseBones = 256, kPoseNameBytes = 64;
+	struct PoseBone
+	{
+		float tx, ty, tz;      // model space (relative to the character's root, facing +Z), glTF axes, metres
+		float qx, qy, qz, qw;  // rotation
+		float scale;
+	};
+	static_assert(sizeof(PoseBone) == 32);
+	bool PoseWanted();  // Minecraft draws the Dragonborn from our pose and its heartbeat is fresh
+	// a_names: the bone names, given only when a_skeletonVersion changed (nullptr keeps the ones already written).
+	void WritePose(std::uint32_t a_skeletonVersion, const std::vector<std::string>* a_names, const PoseBone* a_bones,
+		std::uint32_t a_count, std::uint32_t a_frame, double a_time);
 }

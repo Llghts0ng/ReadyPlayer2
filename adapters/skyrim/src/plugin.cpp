@@ -21,6 +21,7 @@
 #include "Overlay.h"
 #include "Bridge.h"
 #include "PoseTest.h"
+#include "PoseSender.h"
 #include "SteveCamera.h"
 #include "McBlockCollision.h"
 #include "SteveCombat.h"
@@ -70,9 +71,10 @@ namespace
 	{
 		static auto lastFrame = std::chrono::steady_clock::now();
 		AvatarLink::Frame();  // step 5b: read what Minecraft sent this frame
+		PoseSender::Frame();  // step 5d-3: the Dragonborn's pose for Minecraft, while it wants it
 		SteveControls::Frame();  // step 5e-1: who gets the keys this frame; Skyrim's HUD gives way to Minecraft's
 		Overlay::Draw(swapChain);  // step 5e-1: Minecraft's HUD and menus on top of Skyrim's picture
-		if (gBackground && !PoseTest::WantsFullRate()) {
+		if (gBackground && !PoseTest::WantsFullRate() && !PoseSender::WantsFullRate()) {
 			++gBackgroundFrames;
 			const auto period = std::chrono::duration<double>(1.0 / kBackgroundFps);
 			const auto due = lastFrame + std::chrono::duration_cast<std::chrono::steady_clock::duration>(period);

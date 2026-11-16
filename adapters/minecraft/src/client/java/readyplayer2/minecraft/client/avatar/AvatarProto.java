@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 12;
+	public static final int VERSION = 13;
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -20,8 +20,9 @@ public final class AvatarProto {
 	// mcBodyYaw (float) and mcBodyValid (u32): written by Minecraft, his body heading by Minecraft's rules.
 	public static final long H_MAGIC = 0, H_VERSION = 4, H_SKYRIM_PID = 8, H_MC_PID = 12, H_SKYRIM_HEARTBEAT = 16, H_MC_HEARTBEAT = 24, H_WANT_AVATAR = 32, H_SPEED = 36, H_MOTION_FLAGS = 40,
 		H_LOOK_YAW = 44, H_LOOK_PITCH = 48, H_MOVE_YAW = 52, H_MC_BODY_YAW = 56, H_MC_BODY_VALID = 60,
-		// attackCount (u32: +1 for each swing Skyrim starts); 68 and 72 unused (were the hotbar keys, now real key input)
-		H_ATTACK_COUNT = 64,
+		// attackCount (u32: +1 for each swing Skyrim starts); wantPose (u32, step 5d-3, written by Minecraft: 1 while it draws the
+		// Dragonborn from Skyrim's pose stream); 72 unused (was a hotbar key)
+		H_ATTACK_COUNT = 64, H_WANT_POSE = 68,
 		// Step 5e-1. skyrimFront (u32: 1 while Skyrim is the front window), viewportW/H (u32: Skyrim's picture size);
 		// written by Minecraft: mcFlags (u32, MC_*), mcGuiScale (u32)
 		H_SKYRIM_FRONT = 76, H_VIEWPORT_W = 80, H_VIEWPORT_H = 84, H_MC_FLAGS = 88, H_MC_GUI_SCALE = 92;
@@ -98,7 +99,15 @@ public final class AvatarProto {
 	public static final int EVENT_ENTRIES = 256;
 	public static final int EV_HIT_ACTOR = 1;      // formId; a: Minecraft damage; b, c: push direction x, z; d: push strength; flags, weapon
 	public static final int EV_VISITOR_DIED = 2;   // formId: who killed Steve (0: no one)
-	public static final long MAPPING_BYTES = OFF_EVENT_RING + EVENT_RING_BYTES;
+	// Step 5d-3, pose stream (protocol/avatar-link.md section 6; Skyrim produces, newest only, same sequence rule): u32 seq,
+	// u32 skeletonVersion (changes when the bone list changes), u32 boneCount, u32 frame, f64 time (seconds); bone names
+	// from +0x40 (POSE_NAME_BYTES each, UTF-8, NUL-ended); bones from +0x4040: translation x, y, z, rotation quaternion
+	// x, y, z, w, uniform scale (floats), in the character's model space with glTF axes and metres.
+	public static final long OFF_POSE = OFF_EVENT_RING + EVENT_RING_BYTES;
+	public static final long POSE_SKELETON_VERSION = 4, POSE_BONE_COUNT = 8, POSE_FRAME = 12, POSE_TIME = 16, POSE_NAMES = 0x40, POSE_BONES = 0x4040;
+	public static final int MAX_POSE_BONES = 256, POSE_NAME_BYTES = 64, POSE_BONE_BYTES = 32;
+	public static final long POSE_BYTES = 0x8000;
+	public static final long MAPPING_BYTES = OFF_POSE + POSE_BYTES;
 
 	public static final int REN_PAD = 0;
 	public static final int REN_ATLAS = 1;    // u32 width, height + RGBA8 pixels (not sent yet)

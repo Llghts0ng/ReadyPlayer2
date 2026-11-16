@@ -8,16 +8,25 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.network.chat.Component;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import readyplayer2.minecraft.client.avatar.AvatarLink;
 import readyplayer2.minecraft.sampling.SampleCache;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
- * Step 5d-2: the local player drawn as the Dragonborn (the mirror of Skyrim's Y key for Steve).
+ * Step 5d-2: the local player drawn as the Dragonborn (the mirror of Skyrim's Y key for Steve). Step 5d-3: posed by
+ * Skyrim's pose stream (protocol/avatar-link.md) while Skyrim runs; the skeleton's rest pose otherwise.
  *
  * <p>TEMPORARY TEST COMMAND, typed in Minecraft chat: {@code /dragonborn} switches it on and off. Press F5 to see
- * yourself. He stands in the skeleton's rest pose until Skyrim streams his pose (step 5d-3). Later the switch is made
- * by the trip itself (a Dragonborn visiting Minecraft), and other players' Dragonborns are drawn the same way.
+ * yourself. Later the switch is made by the trip itself (a Dragonborn visiting Minecraft), and other players'
+ * Dragonborns are drawn the same way.
  */
 public final class DragonbornMode {
 	private static final Logger LOG = LoggerFactory.getLogger("ReadyPlayer2/Dragonborn");
@@ -40,6 +49,7 @@ public final class DragonbornMode {
 	private static void toggle(Minecraft client) {
 		if (on) {
 			on = false;
+			AvatarLink.setWantPose(false);
 			say(client, "Dragonborn body off.");
 			return;
 		}
@@ -77,17 +87,89 @@ public final class DragonbornMode {
 		if (client.player == null || state.id != client.player.getId()) return false;
 		long start = System.nanoTime();
 		int overlay = LivingEntityRenderer.getOverlayCoords(state, 0);
-		renderer.submit(poseStack, collector, state.bodyRot, renderer.rest(), state.lightCoords, overlay);
+		AvatarLink.setWantPose(true);  // repeated each frame: the link may have connected (or Skyrim restarted) since
+		renderer.submit(poseStack, collector, state.bodyRot, currentPose(client), state.lightCoords, overlay);
 		drawNanos += System.nanoTime() - start;
 		draws++;
 		long now = System.currentTimeMillis();
 		if (now - lastReport > 10_000) {
-			LOG.info("Dragonborn drawn {} times in 10 s, {} microseconds each (skinning and submitting)",
-					draws, draws == 0 ? 0 : drawNanos / draws / 1000);
+			LOG.info("Dragonborn drawn {} times in 10 s, {} microseconds each (skinning and submitting); pose: {}",
+					draws, draws == 0 ? 0 : drawNanos / draws / 1000,
+					poseFrames == 0 ? "rest pose (no new pose from Skyrim)" : poseFrames + " new poses from Skyrim");
 			drawNanos = 0;
 			draws = 0;
+			poseFrames = 0;
 			lastReport = now;
 		}
 		return true;
+	}
+
+	// --- Step 5d-3: his pose from Skyrim (protocol/avatar-link.md section 6) ---
+
+	private static final AvatarLink.PoseFrame pose = new AvatarLink.PoseFrame();
+	private static int mappedVersion = -1;
+	private static int[] jointToBone = new int[0];  // per model joint: its index in the stream, or -1
+	private static Matrix4f[] posed = new Matrix4f[0];
+	private static int lastFrame = -1;
+	private static int poseFrames;
+	private static boolean announced;
+
+	/**
+	 * Self-check of the axis and rotation maths on the first pose: the typical turn of each bone away from the rest pose
+	 * (small when standing, tens of degrees at most; mirrored or transposed maths give far more) and the head's height.
+	 */
+	private static String selfCheck(DragonbornModel model) {
+		List<Float> angles = new ArrayList<>();
+		float headY = Float.NaN;
+		Quaternionf rest = new Quaternionf();
+		for (int j = 0; j < jointToBone.length; j++) {
+			int o = jointToBone[j] * 8;
+			if (o < 0) continue;
+			float[] b = pose.bones;
+			Quaternionf streamed = new Quaternionf(b[o + 3], b[o + 4], b[o + 5], b[o + 6]);
+			model.restWorld[j].getNormalizedRotation(rest);
+			angles.add((float) Math.toDegrees(streamed.difference(rest, new Quaternionf()).angle()));
+			if (model.jointNames[j].startsWith("NPC Head")) headY = b[o + 1];
+		}
+		if (angles.isEmpty()) return "";
+		angles.sort(null);
+		return String.format("Check: median bone turn from the rest pose %.0f degrees (expected well under 45), head at %.2f blocks (expected about 1.7).",
+				angles.get(angles.size() / 2), headY);
+	}
+
+	/** Each joint's matrix in model space: from Skyrim's newest pose where it sends that bone, else the rest pose. */
+	private static Matrix4f[] currentPose(Minecraft client) {
+		DragonbornModel model = renderer.model();
+		if (!AvatarLink.readPose(pose) || pose.boneCount == 0) return mappedVersion < 0 ? renderer.rest() : posed;
+		if (pose.skeletonVersion != mappedVersion) {
+			Map<String, Integer> byName = new HashMap<>();
+			for (int i = 0; i < pose.boneCount; i++) byName.put(pose.names[i], i);
+			jointToBone = new int[model.jointNames.length];
+			posed = new Matrix4f[model.jointNames.length];
+			int matched = 0;
+			for (int j = 0; j < jointToBone.length; j++) {
+				jointToBone[j] = byName.getOrDefault(model.jointNames[j], -1);
+				posed[j] = new Matrix4f(model.restWorld[j]);
+				if (jointToBone[j] >= 0) matched++;
+			}
+			mappedVersion = pose.skeletonVersion;
+			String text = String.format("Dragonborn pose from Skyrim: %d bones received, %d of the body's %d bones matched. %s",
+					pose.boneCount, matched, jointToBone.length, selfCheck(model));
+			LOG.info(text);
+			if (!announced) say(client, text);
+			announced = true;
+		}
+		if (pose.frame != lastFrame) {
+			lastFrame = pose.frame;
+			poseFrames++;
+			float[] b = pose.bones;
+			for (int j = 0; j < jointToBone.length; j++) {
+				int i = jointToBone[j];
+				if (i < 0) continue;
+				int o = i * 8;
+				posed[j].translationRotateScale(b[o], b[o + 1], b[o + 2], b[o + 3], b[o + 4], b[o + 5], b[o + 6], b[o + 7]);
+			}
+		}
+		return posed;
 	}
 }

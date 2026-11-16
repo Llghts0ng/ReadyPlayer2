@@ -285,6 +285,60 @@ public final class AvatarLink {
 		}
 	}
 
+	// --- Step 5d-3: pose stream (protocol/avatar-link.md section 6) ------------------------------------------------
+
+	/** One pose frame as received. Names are refreshed only when Skyrim's bone list changes. */
+	public static final class PoseFrame {
+		public int skeletonVersion = -1;
+		public int boneCount;
+		public int frame;
+		public String[] names = new String[0];
+		/** boneCount x 8 floats: translation x, y, z, rotation quaternion x, y, z, w, scale. */
+		public final float[] bones = new float[MAX_POSE_BONES * 8];
+	}
+
+	/** Asks Skyrim to send (or stop sending) the Dragonborn's pose every frame. */
+	public static void setWantPose(boolean want) {
+		MemorySegment s = shm;
+		if (s != null) INT.setRelease(s, H_WANT_POSE, want ? 1 : 0);
+	}
+
+	/**
+	 * Copies Skyrim's newest complete pose into {@code into}. Returns false if there is none yet, Skyrim is not running,
+	 * or it was being written three times running (the previous pose in {@code into} stays usable).
+	 */
+	private static final float[] POSE_SCRATCH = new float[MAX_POSE_BONES * 8];
+
+	public static boolean readPose(PoseFrame into) {
+		MemorySegment s = shm;
+		if (s == null || !active()) return false;
+		long b = OFF_POSE;
+		float[] bones = POSE_SCRATCH;  // render thread only
+		for (int attempt = 0; attempt < 3; attempt++) {
+			int seq1 = (int) INT.getAcquire(s, b);
+			if (seq1 == 0) return false;  // Skyrim has not written one yet
+			if ((seq1 & 1) != 0) continue;
+			int version = s.get(JAVA_INT, b + POSE_SKELETON_VERSION);
+			int count = Math.min(s.get(JAVA_INT, b + POSE_BONE_COUNT), MAX_POSE_BONES);
+			int frame = s.get(JAVA_INT, b + POSE_FRAME);
+			String[] names = into.names;
+			if (version != into.skeletonVersion) {
+				names = new String[count];
+				for (int i = 0; i < count; i++) names[i] = s.getString(b + POSE_NAMES + (long) i * POSE_NAME_BYTES, StandardCharsets.UTF_8);
+			}
+			MemorySegment.copy(s, JAVA_FLOAT, b + POSE_BONES, bones, 0, count * 8);
+			VarHandle.loadLoadFence();
+			if ((int) INT.getAcquire(s, b) != seq1) continue;
+			into.skeletonVersion = version;
+			into.boneCount = count;
+			into.frame = frame;
+			into.names = names;
+			System.arraycopy(bones, 0, into.bones, 0, count * 8);
+			return true;
+		}
+		return false;
+	}
+
 	/** Skyrim's latest visit state, or null if there is none (or it was being written three times running). */
 	public static SkyVisit readSkyVisit() {
 		MemorySegment s = shm;

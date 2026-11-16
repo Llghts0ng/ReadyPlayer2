@@ -114,6 +114,7 @@ Steps after Phase 1b (master design section 12):
       - [x] 5d-G. One method for every character (owner DECIDED November 16): `protocol/avatar-link.md`. All next steps
         follow it.
       - [ ] 5d-3. Skyrim's pose sender and Minecraft's drawer in the shared pose format (section 6); he moves as in Skyrim.
+        Built November 16 (Skyrim plugin 0.16, link version 13); waiting for the owner (test 1 in the queue).
       - [ ] 5d-4. Risk test: the importer builds Steve's shapes from the Minecraft install without running the game.
       - [ ] 5d-5. Steve on the shared method (Minecraft exporter and pose sender, Skyrim drawer); triangle streaming
         stays until the new Steve looks identical.
@@ -131,11 +132,21 @@ Waiting on the owner:
 The owner's test queue, most important first. Each line says how to test and what to send back; the session entry
 named in brackets has the full instructions. Tick a line when the owner has reported on it.
 
-1. [ ] **5d-0, Minecraft blocks in Skyrim's physics (J key; go/no-go for 5d).** Only Skyrim (RP2 3 shortcut). Outdoors
+1. [ ] **5d-3, the Dragonborn in Minecraft moves exactly as in Skyrim.** Both games, side by side in windows (the hub is
+   not needed). Start Skyrim (RP2 3, installs plugin 0.16) and load a save outdoors; start Minecraft (RP2 2) and open a
+   world. In Minecraft: press F3+P once (stops Minecraft pausing when its window is not in front), type `/dragonborn`,
+   press F5 to see yourself. Then click into Skyrim and play: walk, run, sprint, sneak, jump, draw a weapon, attack,
+   power attack, sheathe, cast a spell, look around. Expected: the Dragonborn in Minecraft does every one of those
+   animations at the same moment, standing in place (he does not walk around Minecraft yet; where he stands and faces is
+   still Steve's). A chat line in Minecraft says how many bones matched, with a check: "median bone turn ... (expected
+   well under 45)" and "head at ... (expected about 1.7)". Send: a screenshot or two of him mid-animation (ideally both
+   windows), that chat line, anything that looks twisted, mirrored or delayed, and both logs (Skyrim's "Pose sender"
+   lines; Minecraft's "Dragonborn" lines in `adapters\minecraft\run\logs\latest.log`). [Session 2026-11-16 (5)]
+2. [ ] **5d-0, Minecraft blocks in Skyrim's physics (J key; go/no-go for 5d).** Only Skyrim (RP2 3 shortcut). Outdoors
    on flat-ish ground, Steve not shown, press J: walk through the lone control block, up the four steps (jump if walking
    fails), onto the platform, around the pillar, into the wall, down the hole; J again removes them. Send what works and
    the Skyrim log ("Block physics test" lines). Do not save with the blocks in place. [Session 2026-11-16, 5d-0]
-2. [x] **5d-2, the Dragonborn's body in Minecraft (`/dragonborn`).** Owner, November 16: "it worked; he looks oddly small, but
+3. [x] **5d-2, the Dragonborn's body in Minecraft (`/dragonborn`).** Owner, November 16: "it worked; he looks oddly small, but
    does need to fit through a normal Minecraft door" Screenshot in a desert village doorway: the top of his head
    is just under the 2-block door, so he is his true size (1.90 blocks, Steve 1.8); he looks small only beside Minecraft's
    big-headed proportions. Faces the right way, textured and lit. Only Minecraft (RP2 2 shortcut; the hub and Skyrim
@@ -145,16 +156,41 @@ named in brackets has the full instructions. Tick a line when the owner has repo
    slides him along; that is step 5d-3). Also try: get hurt (red flash), stand in a dark cave and in daylight, look from
    the front and back. `/dragonborn` again switches back to Steve. Send a screenshot or two, and the log line "Dragonborn
    drawn N times in 10 s, X microseconds each" (in `adapters\minecraft\run\logs\latest.log`). [Session 2026-11-16 (3)]
-3. [ ] **5e-3, Steve's footsteps.** RP2 shortcuts, trip to Skyrim, Y. Walk on grass, a road, snow, a wooden floor
+4. [ ] **5e-3, Steve's footsteps.** RP2 shortcuts, trip to Skyrim, Y. Walk on grass, a road, snow, a wooden floor
    indoors, stone. Expected: matching Minecraft footsteps. Send what differs and the Skyrim log ("Steve ground" lines).
    [Session 2026-11-15 late night 6]
-4. [ ] **Steve-block test, NPC reactions** (step 1 leftover). K places a block near an NPC: do they walk around it, or
+5. [ ] **Steve-block test, NPC reactions** (step 1 leftover). K places a block near an NPC: do they walk around it, or
    through it? Low priority.
-5. [ ] **Safe home with a follower and a horse** (step 2 leftover). H with a follower nearby, and while riding. Low priority.
-6. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test). Send the Skyrim log if
+6. [ ] **Safe home with a follower and a horse** (step 2 leftover). H with a follower nearby, and while riding. Low priority.
+7. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test). Send the Skyrim log if
    Steve stutters or the controls briefly return to the Dragonborn.
 
 ## Sessions
+
+### 2026-11-16 (5): 5d-3, the Dragonborn's pose from Skyrim (built, untested)
+
+**Done**
+- First pose sender and drawer of the shared method (`protocol/avatar-link.md` section 6). Avatar link version 13: a
+  pose slot (newest pose only, sequence rule as the visit state) and a `wantPose` flag (Minecraft to Skyrim).
+- Skyrim plugin 0.16, new `src/PoseSender.cpp`: while Minecraft wants it, every frame walks the third-person skeleton
+  (every named node under the actor's 3D root, as 5a did), converts each to the character's model space in glTF axes and
+  metres, and writes translation, rotation (quaternion) and scale, with the names whenever the bone list changes. Lifts
+  the background frame cap while sending. Log: "Pose sender: N poses in 10 s, B bones, X microseconds each".
+- Minecraft: `AvatarLink.readPose`; `DragonbornMode` asks for the pose while `/dragonborn` is on, matches bones by name
+  once, poses the body each frame (rest pose when Skyrim is not running), and logs a self-check of the maths on the first
+  pose (median bone turn from rest, head height).
+- Spec updated: bones are matched by name (names sent with a skeleton version), not by order.
+- Both build. Not run: needs both games and a save.
+
+**Broken or unknown**
+- UNVERIFIED: the rotation convention (the self-check line catches a mirrored or transposed result); that bone transforms
+  are complete when the frame hook runs (if poses look one frame late or jittery, read them after the actor update
+  instead, as 5a did).
+- He animates in place: where he stands and faces in Minecraft is still Steve's. Moving him is 5d's movement half
+  (depends on the 5d-0 result).
+
+**Next:** owner test 1 in the queue. Meanwhile, without the owner: 5d-4 (can the importer build Steve's shapes from the
+Minecraft install).
 
 ### 2026-11-16 (4): 5d-2 confirmed; one method for every character (DECIDED)
 

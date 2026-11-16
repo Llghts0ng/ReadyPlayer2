@@ -66,8 +66,8 @@ is in section 8.
 A glTF 2.0 binary file (`.glb`), checked with a glTF validator in tests.
 
 1. **One skeleton per character**, one glTF skin. Joint names are the home game's own bone names (Skyrim
-   `NPC L Forearm [LLar]`, Minecraft model part paths such as `body/right_arm`). The order of `skin.joints` is the
-   bone order of the pose stream.
+   `NPC L Forearm [LLar]`, Minecraft model part paths such as `body/right_arm`). Drawers match the pose stream's bones
+   to joints by these names (section 6), so a sender may send more bones than the file uses.
 2. **Bind pose = the skeleton's rest pose.** Each joint has one inverse bind matrix, the inverse of its rest matrix in
    model space; meshes bound in another pose are moved into the rest pose when the file is built (Skyrim's hair and
    eyes are, see `importer/ReadyPlayer2.Importer/BodySampler.cs`).
@@ -119,7 +119,9 @@ One frame message per character per drawn frame (locally) or at a fixed rate wit
 | `revision` | u32 | the appearance revision this pose belongs to |
 | `frame` | u32 | counts up; a drawer keeps the newest |
 | `time` | f64 | seconds, the sender's clock |
-| `boneCount` | u16 | as in the skeleton |
+| `skeletonVersion` | u32 | changes whenever the list of bones changes; the names are sent with it |
+| `names` | boneCount x name (UTF-8, at most 63 bytes) | only when `skeletonVersion` changes; drawers map names to joints once |
+| `boneCount` | u32 | at most 256 |
 | `bones` | boneCount x (translation f32 x 3, rotation quaternion f32 x 4, scale f32) | model space, section 3; 32 bytes a bone |
 | `morphCount` | u16 | |
 | `morphs` | morphCount x f32 | weights, in the appearance file's morph order |

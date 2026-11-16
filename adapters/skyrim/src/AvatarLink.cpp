@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 12;
+		constexpr std::uint32_t kVersion = 13;
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -32,7 +32,8 @@ namespace AvatarLink
 			float         mcBodyYaw;    // Minecraft -> Skyrim: his body heading by Minecraft's rules
 			std::uint32_t mcBodyValid;  // Minecraft -> Skyrim: 1 while mcBodyYaw is in use
 			std::uint32_t attackCount;  // +1 for each swing Skyrim starts (Minecraft swings once per new count)
-			std::uint32_t unused[2];    // were the hotbar keys (now real key input, step 5e-1)
+			std::uint32_t wantPose;     // Minecraft -> Skyrim (step 5d-3): 1 while it draws the Dragonborn from our pose stream
+			std::uint32_t unused;       // was a hotbar key (now real key input, step 5e-1)
 			// Step 5e-1, being Steve in Skyrim
 			std::uint32_t skyrimFront;  // 1 while Skyrim is the front window
 			std::uint32_t viewportW, viewportH;  // Skyrim's picture size
@@ -77,7 +78,11 @@ namespace AvatarLink
 		constexpr std::uint64_t kEventRingBytes = 0x3000;
 		static_assert(0x40 + sizeof(ActorRecord) * kMaxActors <= kActorTableBytes);
 		static_assert(kEventData + sizeof(McEvent) * kEventEntries <= kEventRingBytes);
-		constexpr std::uint64_t kMappingBytes = kOffEvents + kEventRingBytes;
+		// Step 5d-3, pose stream (protocol/avatar-link.md section 6; newest only, sequence rule as the visit state).
+		constexpr std::uint64_t kOffPose = kOffEvents + kEventRingBytes;
+		constexpr std::uint64_t kPoseNames = 0x40, kPoseBones = 0x4040, kPoseBytes = 0x8000;
+		static_assert(kPoseBones + std::uint64_t(kMaxPoseBones) * 32 <= kPoseBytes);
+		constexpr std::uint64_t kMappingBytes = kOffPose + kPoseBytes;
 		struct InputEntry
 		{
 			std::uint16_t type, code;
@@ -538,5 +543,35 @@ namespace AvatarLink
 		a_out = reinterpret_cast<const McEvent*>(ring + kEventData)[tail & (kEventEntries - 1)];
 		tailRef.store(tail + 1, std::memory_order_release);
 		return true;
+	}
+
+	bool PoseWanted()
+	{
+		return gView && MinecraftAlive() && std::atomic_ref<std::uint32_t>(Head()->wantPose).load(std::memory_order_acquire) != 0;
+	}
+
+	void WritePose(std::uint32_t a_skeletonVersion, const std::vector<std::string>* a_names, const PoseBone* a_bones,
+		std::uint32_t a_count, std::uint32_t a_frame, double a_time)
+	{
+		if (!gView) return;
+		a_count = (std::min)(a_count, kMaxPoseBones);
+		auto*      base = gView + kOffPose;
+		auto       seq = std::atomic_ref<std::uint32_t>(*reinterpret_cast<std::uint32_t*>(base));
+		const auto s = seq.load(std::memory_order_relaxed);
+		seq.store(s + 1, std::memory_order_relaxed);  // odd: being written
+		std::atomic_thread_fence(std::memory_order_release);
+		std::memcpy(base + 4, &a_skeletonVersion, 4);
+		std::memcpy(base + 8, &a_count, 4);
+		std::memcpy(base + 12, &a_frame, 4);
+		std::memcpy(base + 16, &a_time, 8);
+		if (a_names) {
+			for (std::uint32_t i = 0; i < a_count; ++i) {
+				char* slot = reinterpret_cast<char*>(base + kPoseNames + std::uint64_t(i) * kPoseNameBytes);
+				std::memset(slot, 0, kPoseNameBytes);
+				if (i < a_names->size()) std::memcpy(slot, (*a_names)[i].data(), (std::min<std::size_t>)((*a_names)[i].size(), kPoseNameBytes - 1));
+			}
+		}
+		std::memcpy(base + kPoseBones, a_bones, std::size_t(a_count) * sizeof(PoseBone));
+		seq.store(s + 2, std::memory_order_release);
 	}
 }
