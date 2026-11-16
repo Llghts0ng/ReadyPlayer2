@@ -29,7 +29,7 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: built, waiting for the owner's test** (see the newest session entry). Then lighting, then 5d.
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed on land by the owner; water next** (see the newest session entry). Then lighting, then 5d.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -87,7 +87,7 @@ Steps after Phase 1b (master design section 12):
     - [ ] 5e-3. Sounds: the Dragonborn's own sounds muted; Steve's own sounds from Minecraft (footsteps, hurt, eat, swing);
       Minecraft's world sounds stay off, Skyrim's world sounds stay on.
     - [ ] Bug (owner, November 15): an object grabbed with right click floats in place instead of following Steve (third person).
-    - [~] 5e-4 (built November 15, untested). Minecraft movement (principle 5 changed): Skyrim's collision fed into Minecraft's, the Skyrim character
+    - [~] 5e-4 (owner confirmed on land, November 15; water still to do). Minecraft movement (principle 5 changed): Skyrim's collision fed into Minecraft's, the Skyrim character
       moved where Minecraft puts him (SkyCraft: CollisionField, PlayerPuppet, Collision.cpp, SkyCollision.java).
     - [ ] 5e-5. The rest of Steve: hunger and eating, bows, shields, item use; then Skyrim lighting on Steve.
   - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim).
@@ -155,9 +155,13 @@ Minecraft; SkyCraft's water grid is next.
   moving the player ("an unexpected error", no stack trace in the log), so the client never entered background mode, the
   loading screen waited its 30 seconds and the hub did not swap. Cause unknown: the command and the move now log the full
   error, and the client is switched over even if the move fails. The owner's `options.txt` was put back to Minecraft's defaults (maxFps 120, inactivity limit "afk", pause on lost focus on); backup `adapters/minecraft/run/options.txt.bak-2026-11-15`.
+- Owner test 2 (November 15): "looks amazing". Confirmed: the trip works again, Minecraft runs at full speed before it,
+  sprinting (log: up to 70% of ticks sprinting, about 5.2 blocks/s, field of view 70 -> 80 as in Minecraft) and jumping in
+  first person. The failure of `/rp2 background on` did not happen again (cause still unknown; it is logged in full now).
+  **5e-4 movement confirmed on land.** Left for 5e-4: water (next), the log-pile sinking (low priority).
 - The owner's claude.ai scaling review is recorded in MASTER_DESIGN.md (Decision Log; 11.4 criteria 8 to 13; 4.8 item 4).
 
-**Next:** owner retest of sprint (the Minecraft log's "Steve visit: in 10 s" lines) and of jumping in first person, then water (SkyCraft's water grid),
+**Next:** water (SkyCraft's water grid: Skyrim sends the water surface around Steve, Minecraft swims in it),
 then the grabbed-object bug and 5e-2.
 
 **Next: owner test of 5e-4.** Start everything with the RP2 shortcuts, travel to Skyrim (`/bridge portal skyrim` in
