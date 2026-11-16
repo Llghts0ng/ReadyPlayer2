@@ -109,6 +109,26 @@ Steps after Phase 1b (master design section 12):
 Waiting on the owner:
 - [ ] Confirm master design 8.1 setup choices (PROPOSED).
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
+- [ ] Read the owner's ideas note: recorded in master design 4.12 item 9 (bed) and O23. The file
+  "Ideas written by human.txt" is the owner's and is left uncommitted.
+
+## Tests waiting for the owner
+
+The owner's test queue, most important first. Each line says how to test and what to send back; the session entry
+named in brackets has the full instructions. Tick a line when the owner has reported on it.
+
+1. [ ] **5d-0, Minecraft blocks in Skyrim's physics (J key; go/no-go for 5d).** Only Skyrim (RP2 3 shortcut). Outdoors
+   on flat-ish ground, Steve not shown, press J: walk through the lone control block, up the four steps (jump if walking
+   fails), onto the platform, around the pillar, into the wall, down the hole; J again removes them. Send what works and
+   the Skyrim log ("Block physics test" lines). Do not save with the blocks in place. [Session 2026-11-16, 5d-0]
+2. [ ] **5e-3, Steve's footsteps.** RP2 shortcuts, trip to Skyrim, Y. Walk on grass, a road, snow, a wooden floor
+   indoors, stone. Expected: matching Minecraft footsteps. Send what differs and the Skyrim log ("Steve ground" lines).
+   [Session 2026-11-15 late night 6]
+3. [ ] **Steve-block test, NPC reactions** (step 1 leftover). K places a block near an NPC: do they walk around it, or
+   through it? Low priority.
+4. [ ] **Safe home with a follower and a horse** (step 2 leftover). H with a follower nearby, and while riding. Low priority.
+5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test). Send the Skyrim log if
+   Steve stutters or the controls briefly return to the Dragonborn.
 
 ## Sessions
 
