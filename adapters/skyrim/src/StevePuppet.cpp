@@ -17,6 +17,7 @@
 #include "AvatarRender.h"
 #include "McSpace.h"
 #include "SkyrimCollision.h"
+#include "SteveGrab.h"
 
 namespace StevePuppet
 {
@@ -382,6 +383,7 @@ namespace StevePuppet
 				func(a_this, a_delta);
 				try {
 					PerFrame(a_this, a_delta);
+					SteveGrab::Update(false);
 				} catch (const std::exception& e) {
 					SKSE::log::error("Steve puppet: {}", e.what());
 				}

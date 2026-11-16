@@ -29,7 +29,7 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed by the owner, on land and in water.** Next: the grabbed-object bug, then 5e-2 (combat). Then lighting, then 5d.
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed by the owner, on land and in water.** Grabbed-object bug: fix built, owner test next; then 5e-2 (combat). Then lighting, then 5d.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -87,6 +87,7 @@ Steps after Phase 1b (master design section 12):
     - [ ] 5e-3. Sounds: the Dragonborn's own sounds muted; Steve's own sounds from Minecraft (footsteps, hurt, eat, swing);
       Minecraft's world sounds stay off, Skyrim's world sounds stay on.
     - [ ] Bug (owner, November 15): an object grabbed with right click floats in place instead of following Steve (third person).
+      Fix built (`adapters/skyrim/src/SteveGrab.cpp`), waiting for the owner's test.
     - [x] 5e-4 (owner confirmed November 15, on land and in water; left, low priority: sinking a little into rounded tops such as log piles). Minecraft movement (principle 5 changed): Skyrim's collision fed into Minecraft's, the Skyrim character
       moved where Minecraft puts him (SkyCraft: CollisionField, PlayerPuppet, Collision.cpp, SkyCollision.java).
     - [ ] 5e-5. The rest of Steve: hunger and eating, bows, shields, item use; then Skyrim lighting on Steve.
@@ -97,6 +98,26 @@ Waiting on the owner:
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
 ## Sessions
+
+### 2026-11-15 (late night): the floating grabbed-object bug (fix built, untested)
+
+**Done**
+- New `adapters/skyrim/src/SteveGrab.cpp`. Skyrim holds a grabbed object with "mouse springs" (Havok pulls that drag a
+  point on the object towards a target point). While Steve is shown, the plugin now sets that target itself every frame,
+  after Skyrim's player update and again after the camera is placed: Steve's eyes plus his look direction times a hold
+  distance (taken when the grab starts, kept between 1 and 3 blocks). That is Skyrim's first-person grab rule, aimed
+  from Steve instead of from Skyrim's hidden body and camera.
+- Logs (Skyrim log): "Steve grab: holding ..." when a grab starts; once a second while holding, how far Skyrim's own aim
+  was from Steve's (shows what was wrong; the cause is UNVERIFIED until the test).
+- Builds.
+
+**Broken or unknown**
+- Untested. If the object still does not follow, the "Steve grab" lines say whether the code ran at all.
+
+**Next: owner test.** Start with the RP2 shortcuts, travel to Skyrim, press Y, hold right click on a small object (a
+plate, a basket), then turn and walk, in third person and in first person. Expected: the object stays in front of Steve
+where he looks, and drops when you let go. Send what differs and the Skyrim log (Documents\My Games\Skyrim Special
+Edition\SKSE\ReadyPlayer2.log). Then 5e-2 (combat).
 
 ### 2026-11-15 (night): step 5e-4, water for Steve in Skyrim (owner confirmed)
 

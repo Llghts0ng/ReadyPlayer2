@@ -11,6 +11,7 @@
 #include "SteveCamera.h"
 
 #include "AvatarRender.h"
+#include "SteveGrab.h"
 #include "StevePuppet.h"
 
 namespace SteveCamera
@@ -127,6 +128,7 @@ namespace SteveCamera
 			{
 				func(a_this);
 				Place(a_this);
+				SteveGrab::Update(true);  // grabbed objects aim from where the camera now is
 			}
 			static inline REL::Relocation<decltype(thunk)> func;
 		};
