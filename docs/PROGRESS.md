@@ -29,7 +29,8 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed by the owner, on land and in water.** Grabbed-object bug: fixed (owner confirmed). **Now: 5e-2 (combat), built, waiting for the owner's test.** Then lighting, then 5d.
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed by the owner, on land and in water.** Grabbed-object bug: fixed (owner confirmed). **5e-2 (combat): confirmed by the owner** (three knockback details noted for later). Next: see the order review in
+the latest session entry.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -83,9 +84,14 @@ Steps after Phase 1b (master design section 12):
   - [ ] 5e. Being Steve in Skyrim, exactly like Minecraft (owner, November 15, 2026; before 5d). Adapt SkyCraft (MIT).
     - [x] 5e-1 (owner confirmed November 15: HUD, inventory, first- and third-person camera). Input to Minecraft while Steve (keys, mouse, inventory key) and Minecraft's HUD and menus overlaid on
       Skyrim, replacing Skyrim's HUD (SkyCraft: FrameExporter.java, Overlay.cpp, InputBridge.java, Input.cpp).
-    - [ ] 5e-2. Combat at Minecraft's pace: attacks decided in Minecraft (cooldown, crits, sweeps, item damage), applied
+    - [x] 5e-2. Combat at Minecraft's pace: attacks decided in Minecraft (cooldown, crits, sweeps, item damage), applied
       to Skyrim NPCs; hits taken go to Minecraft health, armour and shield (SkyCraft: ActorProxy, HitActor, PlayerHurt).
-      Built November 15 (untested). Shields wait for 5e-5 (right click is still Skyrim's Activate).
+      Owner confirmed November 15 ("looks good"; attack cooldown and hurt cooldown checked against Minecraft's rules).
+      Shields wait for 5e-5 (right click is still Skyrim's Activate). Left for later (owner, November 15):
+      - [ ] Measure the real knockback distance in Skyrim (log where the person is 0.6 s after the push; Minecraft's
+        rules give about 2.9 blocks for a normal hit, 5 for a sprint hit). So far only what we asked for is logged.
+      - [ ] Show Minecraft's knockback hop and its fast-then-slowing flight (now an even slide along the ground).
+      - [ ] No red flash on hits landing during Minecraft's hurt cooldown (Minecraft shows none; knockback already matches).
     - [ ] 5e-3. Sounds: the Dragonborn's own sounds muted; Steve's own sounds from Minecraft (footsteps, hurt, eat, swing);
       Minecraft's world sounds stay off, Skyrim's world sounds stay on.
     - [x] Bug (owner, November 15): an object grabbed with right click floats in place instead of following Steve (third person).
@@ -100,6 +106,16 @@ Waiting on the owner:
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
 ## Sessions
+
+### 2026-11-15 (late night, 4): 5e-2 confirmed; order review
+
+- Owner test 2: "looks good". Fact-checked with the owner: clicking as fast as you like and the short wait before the
+  same enemy can be hurt again are Minecraft's attack cooldown and hurt cooldown, so they are correct. The knockback
+  strengths in the log match Minecraft (0.4 a hit, 0.7 a sprint hit); three details noted for later in Tasks (5e-2).
+- Order review (Claude Code's recommendation, waiting for the owner): finish 5e-3 (sounds, small), take only shields from
+  5e-5 now, then move to the big unknowns before more polish: the 5d go/no-go test (Minecraft blocks as Skyrim collision
+  for the Dragonborn's movement, Decision Log November 15), then choosing the Skyrim multiplayer layer (step 6), which
+  could change how the puppet, health refund and hits are built. Principle: biggest unknowns first.
 
 ### 2026-11-15 (late night, 3): 5e-2 owner test 1 and fixes (built, untested)
 
