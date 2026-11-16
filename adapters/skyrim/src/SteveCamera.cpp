@@ -11,6 +11,7 @@
 #include "SteveCamera.h"
 
 #include "AvatarRender.h"
+#include "StevePuppet.h"
 
 namespace SteveCamera
 {
@@ -78,7 +79,9 @@ namespace SteveCamera
 					underRoot ? "is under" : "is NOT under", std::acos(std::clamp(dot, -1.0f, 1.0f)) * 57.29578f);
 			}
 			RE::NiPoint3       eye = body->world.translate;
-			eye.z += (player->IsSneaking() ? kSneakEyeBlocks : kEyeBlocks) * kUnitsPerBlock;
+			bool               sneaking = player->IsSneaking();
+			if (StevePuppet::Feet(eye)) sneaking = StevePuppet::McSneaking();  // step 5e-4: Minecraft's own feet and crouch
+			eye.z += (sneaking ? kSneakEyeBlocks : kEyeBlocks) * kUnitsPerBlock;
 			const RE::NiPoint3 wanted = eye - forward * (kDistanceBlocks * kUnitsPerBlock);
 			const RE::NiPoint3 pos = eye - forward * FreeDistance(player, eye, wanted);
 			// SkyCraft's way of moving the camera: the root's translation (local too when its parent is the world

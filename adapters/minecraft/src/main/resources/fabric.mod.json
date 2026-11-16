@@ -24,6 +24,7 @@
 		"fabric-api": "*"
 	},
 	"mixins": [
+		"readyplayer2.mixins.json",
 		{
 			"config": "readyplayer2.client.mixins.json",
 			"environment": "client"

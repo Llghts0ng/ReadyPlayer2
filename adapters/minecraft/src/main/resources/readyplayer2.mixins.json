@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "readyplayer2.minecraft.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"PlayerEdgeMixin",
+		"MinecraftServerFlightMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

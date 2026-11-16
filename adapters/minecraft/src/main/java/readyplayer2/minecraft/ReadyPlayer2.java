@@ -19,6 +19,7 @@ import readyplayer2.minecraft.ability.AbilityDefinition;
 import readyplayer2.minecraft.ability.AbilityExecutor;
 import readyplayer2.minecraft.background.BackgroundMode;
 import readyplayer2.minecraft.background.BackgroundPayload;
+import readyplayer2.minecraft.background.VisitPlacePayload;
 import readyplayer2.minecraft.network.ShoutPayload;
 import readyplayer2.minecraft.sampling.SampleCache;
 import readyplayer2.minecraft.sampling.SkyrimShoutTranslator;
@@ -47,6 +48,8 @@ public class ReadyPlayer2 implements ModInitializer {
 		// The client sends this message when the shout key goes down and comes up.
 		PayloadTypeRegistry.serverboundPlay().register(ShoutPayload.TYPE, ShoutPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(BackgroundPayload.TYPE, BackgroundPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(VisitPlacePayload.TYPE, VisitPlacePayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(VisitPlacePayload.TYPE, (payload, context) -> BackgroundMode.placeWhileAway(context.player(), payload));
 		ServerPlayNetworking.registerGlobalReceiver(ShoutPayload.TYPE, (payload, context) -> {
 			if (!payload.pressed()) {
 				shout.ifPresent(s -> s.release(context.player()));

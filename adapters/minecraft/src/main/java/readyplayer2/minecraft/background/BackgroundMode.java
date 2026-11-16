@@ -20,6 +20,13 @@ import readyplayer2.minecraft.ReadyPlayer2;
  * the world and playing sound. Switching off puts the player back where they were.
  */
 public final class BackgroundMode {
+	/**
+	 * Where the player is parked while away (step 5e-4): an empty dimension 2048 blocks tall (min y -1024), so that while
+	 * visiting Skyrim, Steve can stand at Skyrim's own coordinates (1 block = 70 Skyrim units) and walk there with
+	 * Minecraft's movement against Skyrim's collision. Replaces "limbo" (384 blocks tall, too low for Skyrim's mountains).
+	 */
+	public static final ResourceKey<Level> AWAY = ResourceKey.create(Registries.DIMENSION, ReadyPlayer2.id("away"));
+	/** The old parking dimension, still registered so a player saved inside it is rescued (rescueIfStranded). */
 	public static final ResourceKey<Level> LIMBO = ResourceKey.create(Registries.DIMENSION, ReadyPlayer2.id("limbo"));
 
 	private record Spot(ResourceKey<Level> dimension, Vec3 position, float yaw, float pitch) {}
@@ -29,9 +36,9 @@ public final class BackgroundMode {
 	private BackgroundMode() {}
 
 	public static void enter(ServerPlayer player) {
-		ServerLevel limbo = player.level().getServer().getLevel(LIMBO);
+		ServerLevel limbo = player.level().getServer().getLevel(AWAY);
 		if (limbo == null) {
-			player.sendSystemMessage(Component.literal("Background mode: the limbo dimension is missing."));
+			player.sendSystemMessage(Component.literal("Background mode: the away dimension is missing."));
 			return;
 		}
 		if (!returnTo.containsKey(player.getUUID())) {
@@ -49,9 +56,31 @@ public final class BackgroundMode {
 	 * 2026: the world looked like a grey void). Send them to the world spawn. Called on join.
 	 */
 	public static void rescueIfStranded(ServerPlayer player) {
-		if (!player.level().dimension().equals(LIMBO) || returnTo.containsKey(player.getUUID())) return;
+		if (!isParked(player) || returnTo.containsKey(player.getUUID())) return;
 		ReadyPlayer2.LOGGER.info("Background mode: {} joined inside limbo without a way back; sending them to spawn", player.getName().getString());
 		leave(player);
+	}
+
+	private static boolean isParked(ServerPlayer player) {
+		var dimension = player.level().dimension();
+		return dimension.equals(AWAY) || dimension.equals(LIMBO);
+	}
+
+	/** True while any player is away (their visited world's ground is only known to their own client). */
+	public static boolean anyoneAway() {
+		return !returnTo.isEmpty();
+	}
+
+	/**
+	 * Step 5e-4: the client asks to put the player where the visited world has them (after a door, a load, fast
+	 * travel). Only inside the away dimension, so it can never move a player around their real world.
+	 */
+	public static void placeWhileAway(ServerPlayer player, VisitPlacePayload place) {
+		if (!player.level().dimension().equals(AWAY)) return;
+		ServerLevel level = (ServerLevel) player.level();
+		double y = Math.clamp(place.y(), level.getMinY() + 1, level.getMaxY() - 2);
+		player.teleportTo(level, place.x(), y, place.z(), Set.of(), place.yaw(), place.pitch(), true);
+		player.resetFallDistance();
 	}
 
 	public static void leave(ServerPlayer player) {
@@ -59,7 +88,7 @@ public final class BackgroundMode {
 		Spot spot = returnTo.remove(player.getUUID());
 		// Not in background mode (for example a trip arriving in Minecraft when the player never
 		// left): stay put. Only a player stuck in limbo without a return spot goes to spawn.
-		if (spot == null && !player.level().dimension().equals(LIMBO)) return;
+		if (spot == null && !isParked(player)) return;
 		ServerLevel level = spot == null ? player.level().getServer().overworld() : player.level().getServer().getLevel(spot.dimension());
 		if (level == null) level = player.level().getServer().overworld();
 		Vec3 at = spot == null ? Vec3.atBottomCenterOf(level.getRespawnData().pos()) : spot.position();

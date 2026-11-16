@@ -51,6 +51,7 @@ public final class SkyrimControls {
 		CameraType wantCamera = AvatarLink.skyrimFirstPerson() ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK;
 		if (minecraft.options.getCameraType() != wantCamera) minecraft.options.setCameraType(wantCamera);
 		SkyrimInput.drain(minecraft);
+		readyplayer2.minecraft.client.visit.SteveVisit.beginFrame(minecraft);  // step 5e-4: he looks where Skyrim's camera looks
 	}
 
 	/**

@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 9;
+		constexpr std::uint32_t kVersion = 10;
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -58,7 +58,15 @@ namespace AvatarLink
 		constexpr std::uint64_t kOffOverlayCtl = kOffInput + 0x20000;
 		constexpr std::uint64_t kOverlayDirty = 4;
 		constexpr std::uint64_t kOffOverlayPixels = kOffOverlayCtl + 0x1000;
-		constexpr std::uint64_t kMappingBytes = kOffOverlayPixels + 3 * kOverlaySlotBytes;
+		// Step 5e-4: the visit state (Skyrim's at +0, Minecraft's at +0x100, each led by a u32 sequence number that is odd
+		// while being written) and the collision ring (Skyrim -> Minecraft; SkyCraft's layout: head, tail, data).
+		constexpr std::uint64_t kOffVisit = kOffOverlayPixels + 3 * kOverlaySlotBytes;
+		constexpr std::uint64_t kOffSkyVisit = kOffVisit, kOffMcVisit = kOffVisit + 0x100;
+		constexpr std::uint64_t kOffCollision = kOffVisit + 0x1000;
+		constexpr std::uint64_t kCollisionBytes = 32ull << 20;
+		constexpr std::uint64_t kColHead = 0x00, kColTail = 0x40, kColData = 0x80;
+		constexpr std::uint64_t kColDataBytes = kCollisionBytes - kColData;
+		constexpr std::uint64_t kMappingBytes = kOffCollision + kCollisionBytes;
 		struct InputEntry
 		{
 			std::uint16_t type, code;
@@ -217,6 +225,8 @@ namespace AvatarLink
 		std::memset(gView, 0, kOffRing + kRingData);  // header and ring indexes; a fresh start
 		std::memset(gView + kOffInput, 0, kInputData);
 		std::memset(gView + kOffOverlayCtl, 0, 0x1000);
+		std::memset(gView + kOffVisit, 0, 0x1000);
+		std::memset(gView + kOffCollision, 0, kColData);
 		auto* h = Head();
 		h->skyrimPid = ::GetCurrentProcessId();
 		h->skyrimHeartbeatMs = ::GetTickCount64();
@@ -410,5 +420,67 @@ namespace AvatarLink
 	std::uint32_t McOptions()
 	{
 		return gView ? std::atomic_ref<std::uint32_t>(Head()->mcOptions).load(std::memory_order_relaxed) : 0;
+	}
+}
+
+// --- Step 5e-4: Minecraft movement (adapted from SkyCraft's Link.cpp, MIT; third_party/skycraft.md) ---------------
+namespace AvatarLink
+{
+	static_assert(sizeof(SkyVisit) == 48);
+	static_assert(sizeof(McVisit) == 72);
+
+	void WriteSkyVisit(const SkyVisit& a_visit)
+	{
+		if (!gView) return;
+		auto       seq = std::atomic_ref<std::uint32_t>(*reinterpret_cast<std::uint32_t*>(gView + kOffSkyVisit));
+		const auto s = seq.load(std::memory_order_relaxed);
+		seq.store(s + 1, std::memory_order_relaxed);  // odd: being written
+		std::atomic_thread_fence(std::memory_order_release);
+		std::memcpy(gView + kOffSkyVisit + 8, &a_visit, sizeof(a_visit));
+		seq.store(s + 2, std::memory_order_release);
+	}
+
+	bool ReadMcVisit(McVisit& a_out)
+	{
+		if (!gView || !MinecraftAlive()) return false;
+		auto seq = std::atomic_ref<std::uint32_t>(*reinterpret_cast<std::uint32_t*>(gView + kOffMcVisit));
+		for (int attempt = 0; attempt < 8; ++attempt) {
+			const auto before = seq.load(std::memory_order_acquire);
+			if (before & 1) continue;
+			std::memcpy(&a_out, gView + kOffMcVisit + 8, sizeof(a_out));
+			std::atomic_thread_fence(std::memory_order_acquire);
+			if (seq.load(std::memory_order_relaxed) == before) return before != 0;
+		}
+		return false;
+	}
+
+	bool WriteCollision(ColType a_type, const void* a_payload, std::uint32_t a_bytes)
+	{
+		if (!gView) return false;
+		auto*               ring = gView + kOffCollision;
+		auto                headRef = std::atomic_ref<std::uint64_t>(*reinterpret_cast<std::uint64_t*>(ring + kColHead));
+		auto                tailRef = std::atomic_ref<std::uint64_t>(*reinterpret_cast<std::uint64_t*>(ring + kColTail));
+		auto*               data = ring + kColData;
+		const std::uint64_t msgBytes = (8ull + a_bytes + 7) & ~7ull;
+		if (msgBytes > kColDataBytes / 2) {
+			SKSE::log::error("Collision: message too large ({} bytes)", msgBytes);
+			return false;
+		}
+		auto       head = headRef.load(std::memory_order_relaxed);
+		const auto tail = tailRef.load(std::memory_order_acquire);
+		auto       pos = head % kColDataBytes;
+		const auto pad = pos + msgBytes > kColDataBytes ? kColDataBytes - pos : 0;
+		if (kColDataBytes - (head - tail) < msgBytes + pad) return false;
+		if (pad) {
+			const std::uint32_t padHeader[2] = { kColPad, 0 };
+			std::memcpy(data + pos, padHeader, 8);
+			head += pad;
+			pos = 0;
+		}
+		const std::uint32_t header[2] = { a_type, a_bytes };
+		std::memcpy(data + pos, header, 8);
+		std::memcpy(data + pos + 8, a_payload, a_bytes);
+		headRef.store(head + msgBytes, std::memory_order_release);
+		return true;
 	}
 }

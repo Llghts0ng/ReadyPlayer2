@@ -1,6 +1,6 @@
-// Ready Player-2 Skyrim adapter, version 0.11: background mode (Phase 1b), the Steve-block
+// Ready Player-2 Skyrim adapter, version 0.12: background mode (Phase 1b), the Steve-block
 // feasibility test (BlockTest.cpp), safe home (Travel.cpp; both use temporary test keys), the
-// bridge to the local hub (Bridge.cpp), the pose-streaming go/no-go test (PoseTest.cpp, U key), the avatar link (AvatarLink.cpp, step 5b), and being Steve in Skyrim (SteveControls.cpp, Overlay.cpp, step 5e-1).
+// bridge to the local hub (Bridge.cpp), the pose-streaming go/no-go test (PoseTest.cpp, U key), the avatar link (AvatarLink.cpp, step 5b), and being Steve in Skyrim (SteveControls.cpp, Overlay.cpp, step 5e-1), and Minecraft movement for Steve (StevePuppet.cpp, SkyrimCollision.cpp, step 5e-4).
 //
 // Background mode: while Skyrim is not the front window (unfocused or minimized), the plugin
 //  - stops Skyrim's XAudio2 audio engine, so no sound is decoded or mixed at all, and starts it again
@@ -23,6 +23,7 @@
 #include "PoseTest.h"
 #include "SteveCamera.h"
 #include "SteveControls.h"
+#include "StevePuppet.h"
 #include "Travel.h"
 
 namespace
@@ -156,6 +157,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 			AvatarRender::Install();
 			SteveControls::Install();
 			SteveCamera::Install();
+			StevePuppet::Install();  // step 5e-4: Minecraft movement
 			SKSE::log::info("Game data loaded; background mode switches on whenever Skyrim is not the front window");
 			WatchFocus();
 		}

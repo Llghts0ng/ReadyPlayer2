@@ -18,7 +18,9 @@
 		"InputConstantsMixin",
 		"FramerateLimitMixin",
 		"HudVignetteMixin",
-		"KeyMappingAccessor"
+		"KeyMappingAccessor",
+		"EntityCollideMixin",
+		"WaitingForPlayerChunkMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

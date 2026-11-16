@@ -1,0 +1,15 @@
+{
+  "type": "readyplayer2:away",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "minecraft:the_void",
+      "features": false,
+      "lakes": false,
+      "layers": [
+        { "block": "minecraft:barrier", "height": 1 }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

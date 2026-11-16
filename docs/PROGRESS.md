@@ -29,7 +29,7 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **Next: 5e-4, Minecraft movement** (see the newest session entry). Then lighting, then 5d.
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: built, waiting for the owner's test** (see the newest session entry). Then lighting, then 5d.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -87,7 +87,7 @@ Steps after Phase 1b (master design section 12):
     - [ ] 5e-3. Sounds: the Dragonborn's own sounds muted; Steve's own sounds from Minecraft (footsteps, hurt, eat, swing);
       Minecraft's world sounds stay off, Skyrim's world sounds stay on.
     - [ ] Bug (owner, November 15): an object grabbed with right click floats in place instead of following Steve (third person).
-    - [ ] 5e-4. Minecraft movement (principle 5 changed): Skyrim's collision fed into Minecraft's, the Skyrim character
+    - [~] 5e-4 (built November 15, untested). Minecraft movement (principle 5 changed): Skyrim's collision fed into Minecraft's, the Skyrim character
       moved where Minecraft puts him (SkyCraft: CollisionField, PlayerPuppet, Collision.cpp, SkyCollision.java).
     - [ ] 5e-5. The rest of Steve: hunger and eating, bows, shields, item use; then Skyrim lighting on Steve.
   - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim).
@@ -97,6 +97,48 @@ Waiting on the owner:
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
 ## Sessions
+
+### 2026-11-15 (evening): step 5e-4, Minecraft movement for Steve in Skyrim (built, untested)
+
+**Done**
+- Read SkyCraft's movement code (Collision.cpp, Game.cpp, SkyCollision, TriCollider, SkyClient; the names CollisionField and
+  PlayerPuppet in the plan were SkyCraft's design-doc names) and adapted it (`third_party/skycraft.md`).
+- New "away" dimension (`readyplayer2:away`, 2048 blocks tall, y -1024 to 1023), where a trip now parks Minecraft's player
+  (PROPOSED, Decision Log). Its coordinates are Skyrim's (1 block = 70 units), so Steve can stand where Skyrim's player is.
+  The old "limbo" stays registered only so a player saved inside it is still rescued.
+- Avatar link version 10 (shared memory now about 196 MB): a visit state each way and a collision ring.
+- Skyrim plugin 0.12: `SkyrimCollision.cpp` sends Skyrim's collision (Havok shapes) around Steve as triangles, 8-block
+  regions, nearest first, nearby ones again every second (doors). `StevePuppet.cpp`: the teleport handshake (Skyrim says
+  where Steve is after doors, loads and fast travel; Minecraft puts him there and waits for the ground), the puppet (Skyrim's
+  player set every frame to Minecraft's position, interpolated between Minecraft's 20 ticks a second on Skyrim's clock),
+  Skyrim takes over for furniture, horses, kill moves; Minecraft's crouch becomes Skyrim's sneak. While Minecraft moves him,
+  his movement keys go to Minecraft (`SteveControls.cpp`); the view key stays Skyrim's. Steve is drawn, and the third-person
+  camera placed, at Minecraft's position for him.
+- Minecraft: `SteveVisit` (follows Skyrim's teleports, holds Steve until the ground has arrived, turns him with Skyrim's
+  camera, reports each tick), `SkyrimCollision`/`SkyrimCollider`/`TriCollider` (his movement collides with the triangles),
+  mixins: `EntityCollideMixin`, `PlayerEdgeMixin` (crouching does not freeze at "edges" while away),
+  `MinecraftServerFlightMixin` (no flying kick while someone is away), `WaitingForPlayerChunkMixin` (in background mode the
+  "Loading terrain" screen no longer waits for a chunk that is never drawn: likely the Phase 1b 30-second loading screen).
+  A new message `VisitPlacePayload` asks the server to move the player inside the away dimension (works on real servers too).
+  Steve's walk, crouch, head and body come from Minecraft itself while it moves him.
+- Both build. Mixins and the new dimension are only checked when Minecraft starts.
+
+**Broken or unknown**
+- Untested. Risks: the new dimension file might be refused (Minecraft would then say so when the world loads); a mixin
+  target could be wrong (Minecraft refuses to start, the log says which); Havok shape reading could miss some objects
+  (Steve walks through them; the Skyrim log names shape types it could not read).
+- Only on a trip: with the Y key alone (no trip), Skyrim still moves Steve.
+- Not yet: Skyrim's water (Steve walks along lake beds instead of swimming; SkyCraft's water grid, next), NPCs are not solid
+  to Steve, dropped items fall through Skyrim's ground (voxels, 5e-5), mouse sensitivity is Skyrim's, scripted scenes are
+  not detected as takeovers, Minecraft's view bob, first-person eye height is Skyrim's.
+- Multiplayer note: the server takes the client's word for Steve's position while away (no Skyrim ground on the server).
+
+**Next: owner test of 5e-4.** Start everything with the RP2 shortcuts, travel to Skyrim (`/bridge portal skyrim` in
+Minecraft), press Y in Skyrim. Expected: a moment's pause, then W A S D, Space, Shift, Ctrl move Steve with Minecraft's
+speed and jump height; sprint-jumping works; slopes and stairs are walkable, walls stop him; falling far hurts his
+Minecraft hearts; crouching works and Skyrim's stealth eye appears; doors work and he arrives on the other side. Send
+screenshots and both logs if anything is off (Skyrim: Documents\My Games\Skyrim Special Edition\SKSE\ReadyPlayer2.log;
+Minecraft: adapters\minecraft\run\logs\latest.log). Then the floating grabbed-object bug, water, 5e-2.
 
 ### 2026-11-15 (afternoon): step 5e-1, Minecraft's HUD and keys while Steve is in Skyrim (built, untested)
 

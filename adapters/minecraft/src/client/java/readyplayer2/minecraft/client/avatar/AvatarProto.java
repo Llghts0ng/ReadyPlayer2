@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 9;
+	public static final int VERSION = 10;
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -62,7 +62,22 @@ public final class AvatarProto {
 	public static final int MAX_OVERLAY_W = 3840, MAX_OVERLAY_H = 2160;
 	public static final long OVERLAY_SLOT_BYTES = (long) MAX_OVERLAY_W * MAX_OVERLAY_H * 4;
 	public static final long OFF_OVERLAY_PIXELS = OFF_OVERLAY_CTL + 0x1000;
-	public static final long MAPPING_BYTES = OFF_OVERLAY_PIXELS + 3 * OVERLAY_SLOT_BYTES;
+
+	// Step 5e-4, Minecraft movement (SkyCraft's SkyState, McState and collision ring, trimmed). Each state is led by a
+	// u32 sequence number (odd while being written), its fields from +8. Skyrim's at OFF_SKY_VISIT: flags (SKY_*),
+	// worldId, collisionEpoch, teleportSeq (u32), x, y, z (doubles: its player's feet, Minecraft coords), yaw, pitch.
+	// Ours at OFF_MC_VISIT: flags (MCV_*), teleportAck (u32), tickQpc (i64), prevX..Z, curX..Z (doubles), tickMs (float).
+	public static final long OFF_VISIT = OFF_OVERLAY_PIXELS + 3 * OVERLAY_SLOT_BYTES;
+	public static final long OFF_SKY_VISIT = OFF_VISIT, OFF_MC_VISIT = OFF_VISIT + 0x100;
+	public static final int SKY_IN_GAME = 1, SKY_LOADING = 2;
+	public static final int MCV_WANTS_TO_MOVE = 1, MCV_ON_GROUND = 2, MCV_SNEAKING = 4, MCV_SPRINTING = 8, MCV_SWIMMING = 16;
+	// Collision ring (Skyrim produces): head (u64) at +0, tail at +0x40, data from +0x80; messages as in the render ring.
+	public static final long OFF_COLLISION_RING = OFF_VISIT + 0x1000;
+	public static final long COLLISION_RING_BYTES = 32L << 20;
+	public static final long CR_HEAD = 0x00, CR_TAIL = 0x40, CR_DATA = 0x80, CR_DATA_BYTES = COLLISION_RING_BYTES - CR_DATA;
+	public static final int COL_PAD = 0, COL_CLEAR = 1, COL_TRIS = 3;  // COL_TRIS: region header (32 bytes) + 40-byte triangles
+	public static final int TRI_STAIR_HELPER = 1;
+	public static final long MAPPING_BYTES = OFF_COLLISION_RING + COLLISION_RING_BYTES;
 
 	public static final int REN_PAD = 0;
 	public static final int REN_ATLAS = 1;    // u32 width, height + RGBA8 pixels (not sent yet)

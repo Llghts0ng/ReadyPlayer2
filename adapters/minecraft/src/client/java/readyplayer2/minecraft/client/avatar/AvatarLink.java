@@ -272,6 +272,95 @@ public final class AvatarLink {
 		return shm;
 	}
 
+	// --- Step 5e-4: Minecraft movement (adapted from SkyCraft's SkyLink seqlock state and collision ring) -------------
+
+	/** What Skyrim says about its player and world this frame (Minecraft coordinates). */
+	public record SkyVisit(int flags, int worldId, int collisionEpoch, int teleportSeq, double x, double y, double z, float yaw, float pitch) {
+		public boolean inGame() {
+			return (flags & SKY_IN_GAME) != 0;
+		}
+
+		public boolean loading() {
+			return (flags & SKY_LOADING) != 0;
+		}
+	}
+
+	/** Skyrim's latest visit state, or null if there is none (or it was being written three times running). */
+	public static SkyVisit readSkyVisit() {
+		MemorySegment s = shm;
+		if (s == null || !active()) return null;
+		long b = OFF_SKY_VISIT;
+		for (int attempt = 0; attempt < 3; attempt++) {
+			int seq1 = (int) INT.getAcquire(s, b);
+			if ((seq1 & 1) != 0 || seq1 == 0) continue;
+			SkyVisit v = new SkyVisit(s.get(JAVA_INT, b + 8), s.get(JAVA_INT, b + 12), s.get(JAVA_INT, b + 16), s.get(JAVA_INT, b + 20),
+				s.get(JAVA_DOUBLE, b + 24), s.get(JAVA_DOUBLE, b + 32), s.get(JAVA_DOUBLE, b + 40), s.get(JAVA_FLOAT, b + 48), s.get(JAVA_FLOAT, b + 52));
+			if ((int) INT.getAcquire(s, b) == seq1) return v;
+		}
+		return null;
+	}
+
+	/** Tells Skyrim about Steve's latest physics tick (feet before and after it, with its time on Skyrim's clock). */
+	public static void writeMcVisit(int flags, int teleportAck, long tickQpc, double px, double py, double pz, double cx, double cy, double cz, float tickMs) {
+		MemorySegment s = shm;
+		if (s == null) return;
+		long b = OFF_MC_VISIT;
+		int seq = s.get(JAVA_INT, b);
+		INT.setRelease(s, b, seq + 1);
+		s.set(JAVA_INT, b + 8, flags);
+		s.set(JAVA_INT, b + 12, teleportAck);
+		s.set(JAVA_LONG, b + 16, tickQpc);
+		s.set(JAVA_DOUBLE, b + 24, px);
+		s.set(JAVA_DOUBLE, b + 32, py);
+		s.set(JAVA_DOUBLE, b + 40, pz);
+		s.set(JAVA_DOUBLE, b + 48, cx);
+		s.set(JAVA_DOUBLE, b + 56, cy);
+		s.set(JAVA_DOUBLE, b + 64, cz);
+		s.set(JAVA_FLOAT, b + 72, tickMs);
+		INT.setRelease(s, b, seq + 2);
+	}
+
+	public static long collisionHead() {
+		MemorySegment s = shm;
+		return s == null ? 0 : (long) LONG.getAcquire(s, OFF_COLLISION_RING + CR_HEAD);
+	}
+
+	public static long collisionTail() {
+		MemorySegment s = shm;
+		return s == null ? 0 : s.get(JAVA_LONG, OFF_COLLISION_RING + CR_TAIL);
+	}
+
+	public static void setCollisionTail(long tail) {
+		MemorySegment s = shm;
+		if (s != null) LONG.setRelease(s, OFF_COLLISION_RING + CR_TAIL, tail);
+	}
+
+	private static final MethodHandle QUERY_PERFORMANCE_COUNTER = Linker.nativeLinker().downcallHandle(
+		SymbolLookup.libraryLookup("kernel32", Arena.global()).find("QueryPerformanceCounter").orElseThrow(), FunctionDescriptor.of(JAVA_INT, ADDRESS));
+	private static final MemorySegment QPC_OUT = Arena.global().allocate(8);
+
+	/** QueryPerformanceCounter: the clock Skyrim reads, so tick times line up across the two games. */
+	public static synchronized long qpc() {
+		try {
+			int ok = (int) QUERY_PERFORMANCE_COUNTER.invokeExact(QPC_OUT);
+			return QPC_OUT.get(JAVA_LONG, 0);
+		} catch (Throwable t) {
+			return 0;
+		}
+	}
+
+	private static final MethodHandle QUERY_PERFORMANCE_FREQUENCY = Linker.nativeLinker().downcallHandle(
+		SymbolLookup.libraryLookup("kernel32", Arena.global()).find("QueryPerformanceFrequency").orElseThrow(), FunctionDescriptor.of(JAVA_INT, ADDRESS));
+
+	public static synchronized long qpcFrequency() {
+		try {
+			int ok = (int) QUERY_PERFORMANCE_FREQUENCY.invokeExact(QPC_OUT);
+			return QPC_OUT.get(JAVA_LONG, 0);
+		} catch (Throwable t) {
+			return 1;
+		}
+	}
+
 	/** One message (header bytes, then body bytes), waiting briefly for space. False if it never fit. */
 	public static boolean writeRender(int type, ByteBuffer header, ByteBuffer body) {
 		return writeRender(type, header, body, 500);

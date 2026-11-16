@@ -70,6 +70,36 @@ namespace AvatarLink
 	// A newer picture than last time: points at it (valid until the next call). False: keep the last one.
 	bool AcquireOverlay(const OverlaySlotHeader*& a_header, const std::uint8_t*& a_pixels);
 
+	// --- Step 5e-4: Minecraft movement (SkyCraft's SkyState, McState and collision ring, trimmed) ---
+	// Skyrim -> Minecraft, every frame. Coordinates are Minecraft's (McSpace.h).
+	enum SkyVisitFlag : std::uint32_t { kSkyInGame = 1, kSkyLoading = 2 };
+	struct SkyVisit
+	{
+		std::uint32_t flags;           // SkyVisitFlag
+		std::uint32_t worldId;         // exterior worldspace or interior cell
+		std::uint32_t collisionEpoch;  // changes when Minecraft must drop all of Skyrim's collision (new world)
+		std::uint32_t teleportSeq;     // changes when Minecraft must put Steve at x, y, z
+		double        x, y, z;         // Skyrim's player's feet
+		float         yaw, pitch;      // Minecraft degrees, for the teleport
+	};
+	void WriteSkyVisit(const SkyVisit& a_visit);
+	// Minecraft -> Skyrim: his physics ticks (20 a second), so Skyrim can interpolate them on its own frame clock.
+	enum McVisitFlag : std::uint32_t { kMcWantsToMove = 1, kMcOnGround = 2, kMcSneaking = 4, kMcSprinting = 8, kMcSwimming = 16 };
+	struct McVisit
+	{
+		std::uint32_t flags;        // McVisitFlag; kMcWantsToMove: Minecraft is ready to move Steve (on a trip, Steve shown)
+		std::uint32_t teleportAck;  // the SkyVisit::teleportSeq it has carried out (and found ground at)
+		std::int64_t  tickQpc;      // QueryPerformanceCounter when the latest tick happened
+		double        prevX, prevY, prevZ;  // feet at the tick before
+		double        curX, curY, curZ;     // feet at the latest tick
+		float         tickMs;               // milliseconds per tick (50)
+		std::uint32_t pad;
+	};
+	bool ReadMcVisit(McVisit& a_out);  // false: nothing consistent to read (or no Minecraft)
+	// Collision ring (Skyrim -> Minecraft): SkyCraft's ColType messages. False: the ring is full right now.
+	enum ColType : std::uint32_t { kColPad = 0, kColClear = 1, kColTris = 3 };
+	bool WriteCollision(ColType a_type, const void* a_payload, std::uint32_t a_bytes);
+
 	// Steve's first-person hand this frame (Minecraft view space), under the link's lock.
 	void WithHand(const std::function<void(const std::vector<Batch>&, const std::vector<Vertex>&,
 			const std::unordered_map<std::uint32_t, Texture>&)>& a_use);

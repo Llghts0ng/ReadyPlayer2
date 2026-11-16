@@ -20,6 +20,7 @@
 #include "AvatarLink.h"
 #include "AvatarRender.h"
 #include "SteveControls.h"
+#include "StevePuppet.h"
 
 namespace AvatarRender
 {
@@ -492,7 +493,8 @@ float4 PSMain(VSOut i) : SV_Target0
 
 			// Where Skyrim puts the (hidden) third-person body: its root node's position and facing (owner's test 3).
 			auto*              body = player->Get3D(false);
-			const RE::NiPoint3 feet = body ? body->world.translate : player->GetPosition();
+			RE::NiPoint3       feet = body ? body->world.translate : player->GetPosition();
+			StevePuppet::Feet(feet);  // step 5e-4: while Minecraft moves him, exactly where Minecraft has him this frame
 			const float        bodyHeading = body ? std::atan2(body->world.rotate.entry[0][1], body->world.rotate.entry[1][1]) : player->GetAngleZ();
 			const float        h = ReportMotion(player, feet, fwd, bodyHeading, firstPerson);
 

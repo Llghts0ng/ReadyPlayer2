@@ -9,6 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.util.Mth;
 import readyplayer2.minecraft.ReadyPlayer2;
+import readyplayer2.minecraft.client.visit.SteveVisit;
 
 /**
  * Steps 5b and 5c: every frame, while Skyrim shows Steve, capture him exactly as Minecraft poses and animates
@@ -125,15 +126,24 @@ public final class AvatarStream {
 			return;
 		}
 		// Skyrim says whether it is the front window (Minecraft's own focus is faked while Skyrim drives it, step 5e-1).
-		drivenBySkyrim = AvatarLink.skyrimFront();
+		// Step 5e-4: once Minecraft's own movement moves him (SteveVisit), his walk, crouch, head and body are Minecraft's
+		// own, as in Minecraft; Skyrim only turns the model to his body heading.
+		boolean front = AvatarLink.skyrimFront();
+		boolean minecraftMoves = front && SteveVisit.moving();
+		drivenBySkyrim = front && !minecraftMoves;
 		if (!drivenBySkyrim) bodyYaw = bodyYawOld = AvatarLink.lookYaw();  // start facing the camera when Skyrim takes over
 		advance();
-		AvatarLink.setBodyYaw(bodyYaw(), drivenBySkyrim);
+		if (minecraftMoves) {
+			float partial = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+			AvatarLink.setBodyYaw(Mth.wrapDegrees(Mth.rotLerp(partial, minecraft.player.yBodyRotO, minecraft.player.yBodyRot) - 180.0F), true);
+		} else {
+			AvatarLink.setBodyYaw(bodyYaw(), drivenBySkyrim);
+		}
 		// Each swing Skyrim starts swings his arm exactly as Minecraft's attack key does (its own swing, with the held
 		// item's attack animation), so the swing's length and look follow Minecraft's rules. Counted, not a yes/no
 		// flag: quick attacks run into each other in Skyrim (owner's test 6: only the first one swung).
 		int attacks = AvatarLink.attackCount();
-		if (drivenBySkyrim && attacks != lastAttackCount) {
+		if (front && attacks != lastAttackCount) {
 			ItemStack held = minecraft.player.getMainHandItem();
 			minecraft.player.swing(InteractionHand.MAIN_HAND, held.getOrDefault(DataComponents.ATTACK_ANIMATION, SwingAnimation.DEFAULT), false);
 		}
@@ -149,7 +159,7 @@ public final class AvatarStream {
 			ReadyPlayer2.LOGGER.info("Avatar link: sent the {}x{} block and item atlas to Skyrim ({})", atlas.width, atlas.height, ok ? "ok" : "FAILED");
 			atlasSentTo = AvatarLink.skyrimPid();  // once either way: a failure is logged, not retried every frame
 		}
-		AvatarExporter.frame(minecraft, atlas, minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false), drivenBySkyrim && AvatarLink.skyrimFirstPerson());
+		AvatarExporter.frame(minecraft, atlas, minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false), front && AvatarLink.skyrimFirstPerson());
 		frames++;
 		long now = System.currentTimeMillis();
 		if (now >= nextReport) {

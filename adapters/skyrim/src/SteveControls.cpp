@@ -18,6 +18,7 @@
 
 #include "AvatarLink.h"
 #include "AvatarRender.h"
+#include "StevePuppet.h"
 
 namespace SteveControls
 {
@@ -79,6 +80,7 @@ namespace SteveControls
 		bool gSteveMode = false;  // Steve shown, Skyrim in front, Minecraft driven by Skyrim: HUD swapped
 		bool gActive = false;     // ... and no Skyrim menu open: input routed
 		bool gScreenOpen = false; // a Minecraft screen is open
+		bool gMinecraftMoves = false;  // step 5e-4: Minecraft's movement moves Steve, so its movement keys are its own
 		std::atomic_bool gFront{ true };
 		int  gCursorX = 0, gCursorY = 0;
 		int  gViewW = 1920, gViewH = 1080;
@@ -116,7 +118,8 @@ namespace SteveControls
 				if (button->IsDown()) {
 					const std::uint32_t sdl = kDikToSdl[code & 0xFF];
 					if (gScreenOpen) slot = Owner::kMinecraft;
-					else if (IsMovementKey(sdl)) slot = Owner::kSkyrim;  // through Skyrim's controls, moved onto these keys
+					else if (IsMovementKey(sdl) && !(gMinecraftMoves && sdl != AvatarLink::McBinding(AvatarLink::kBindPerspective)))
+						slot = Owner::kSkyrim;  // through Skyrim's controls, moved onto these keys (only the view key once Minecraft moves him)
 					else slot = AvatarLink::McBinds(sdl) ? Owner::kMinecraft : Owner::kSkyrim;  // Skyrim's own are off
 				}
 				return slot;
@@ -370,6 +373,10 @@ namespace SteveControls
 			AvatarLink::PushInput(AvatarLink::InputType::kCursor, 0, gCursorX, gCursorY);
 		}
 		gScreenOpen = screen;
+		if (const bool moves = StevePuppet::Driving(); moves != gMinecraftMoves) {
+			gMinecraftMoves = moves;
+			SKSE::log::info("Steve controls: movement keys now go to {}", moves ? "Minecraft (its movement moves Steve)" : "Skyrim");
+		}
 		auto* player = RE::PlayerCharacter::GetSingleton();
 		HideCrosshair(steve, player && player->IsSneaking());
 	}
