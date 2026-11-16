@@ -437,7 +437,7 @@ namespace AvatarLink
 // --- Step 5e-4: Minecraft movement (adapted from SkyCraft's Link.cpp, MIT; third_party/skycraft.md) ---------------
 namespace AvatarLink
 {
-	static_assert(sizeof(SkyVisit) == 48);
+	static_assert(sizeof(SkyVisit) == 56);
 	static_assert(sizeof(McVisit) == 72);
 
 	void WriteSkyVisit(const SkyVisit& a_visit)

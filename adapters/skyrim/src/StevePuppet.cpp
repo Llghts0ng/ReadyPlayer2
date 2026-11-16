@@ -18,6 +18,7 @@
 #include "McSpace.h"
 #include "SkyrimCollision.h"
 #include "SteveCombat.h"
+#include "SteveGround.h"
 #include "SteveSounds.h"
 #include "SteveGrab.h"
 
@@ -367,6 +368,7 @@ namespace StevePuppet
 			sky.x = skyMc.x, sky.y = skyMc.y, sky.z = skyMc.z;
 			sky.yaw = McSpace::HeadingToMcYaw(a_player->data.angle.z);
 			sky.pitch = a_player->data.angle.x * kRadToDeg;
+			sky.groundMaterial = puppet ? SteveGround::Under(a_player) : 0u;  // step 5e-3: Minecraft's footsteps
 			AvatarLink::WriteSkyVisit(sky);
 
 			// Skyrim's ground around Steve, while Minecraft wants it.

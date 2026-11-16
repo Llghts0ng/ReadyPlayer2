@@ -275,7 +275,7 @@ public final class AvatarLink {
 	// --- Step 5e-4: Minecraft movement (adapted from SkyCraft's SkyLink seqlock state and collision ring) -------------
 
 	/** What Skyrim says about its player and world this frame (Minecraft coordinates). */
-	public record SkyVisit(int flags, int worldId, int collisionEpoch, int teleportSeq, double x, double y, double z, float yaw, float pitch) {
+	public record SkyVisit(int flags, int worldId, int collisionEpoch, int teleportSeq, double x, double y, double z, float yaw, float pitch, int groundMaterial) {
 		public boolean inGame() {
 			return (flags & SKY_IN_GAME) != 0;
 		}
@@ -294,7 +294,8 @@ public final class AvatarLink {
 			int seq1 = (int) INT.getAcquire(s, b);
 			if ((seq1 & 1) != 0 || seq1 == 0) continue;
 			SkyVisit v = new SkyVisit(s.get(JAVA_INT, b + 8), s.get(JAVA_INT, b + 12), s.get(JAVA_INT, b + 16), s.get(JAVA_INT, b + 20),
-				s.get(JAVA_DOUBLE, b + 24), s.get(JAVA_DOUBLE, b + 32), s.get(JAVA_DOUBLE, b + 40), s.get(JAVA_FLOAT, b + 48), s.get(JAVA_FLOAT, b + 52));
+				s.get(JAVA_DOUBLE, b + 24), s.get(JAVA_DOUBLE, b + 32), s.get(JAVA_DOUBLE, b + 40), s.get(JAVA_FLOAT, b + 48), s.get(JAVA_FLOAT, b + 52),
+				s.get(JAVA_INT, b + 56));  // groundMaterial (5e-3): SkyrimGround kind under Steve
 			if ((int) INT.getAcquire(s, b) == seq1) return v;
 		}
 		return null;

@@ -86,6 +86,7 @@ public final class SteveVisit {
 		}
 		moving = false;
 		refreshWater();
+		SkyrimGround.set(wanted && sky != null ? sky.groundMaterial() : 0);  // step 5e-3: Steve's footsteps
 		if (!away) return;
 		if (!wanted) {
 			// Away, but Skyrim does not drive him (Skyrim is in the back, or Steve is hidden): keep him where he is.

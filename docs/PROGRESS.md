@@ -109,6 +109,28 @@ Waiting on the owner:
 
 ## Sessions
 
+### 2026-11-15 (late night, 6): 5e-3 owner test 1, Steve's footsteps (fix built, untested)
+
+**Owner test 1:** "all worked as you said except I can't hear Steve's footsteps."
+
+**Cause and fix**
+- Minecraft plays a footstep for the block under the player and nothing over air; in Skyrim there is only air under
+  Steve (he stands on Skyrim's triangles). Fix, adapted from SkyCraft's digging materials (`third_party/skycraft.md`):
+  Skyrim (`src/SteveGround.cpp`) sends what he stands on each frame in its visit state (new `groundMaterial` field, at
+  +56): the material its own character physics uses for the Dragonborn's footsteps, else the land texture there, turned
+  into SkyCraft's Minecraft block kind (grass, dirt, stone, snow, sand, planks, metal...). Minecraft
+  (`EntityStepSoundMixin`, `visit/SkyrimGround`) uses that block where it found air, so Minecraft's own footstep rules
+  pick the sound (grass on grass, planks on wooden floors). No blocks are placed.
+- Both build. Log: "Steve ground: Skyrim material ... -> Minecraft kind N" each time the ground changes.
+
+**Broken or unknown**
+- Untested. UNVERIFIED: that `surfaceMaterial` follows the hidden body's ground (it follows Steve); if the log always
+  says "land texture", the controller value is not being set.
+- Not covered: Minecraft's landing thud after a fall (it reads the block itself), and other players hearing his steps.
+
+**Next: owner test.** Walk on grass, a road, snow, a wooden floor indoors and stone. Expected: Minecraft footsteps that
+match. Send what differs and the Skyrim log. Then 5d.
+
 ### 2026-11-15 (late night, 5): step 5e-3, sounds (built, untested)
 
 **Done**

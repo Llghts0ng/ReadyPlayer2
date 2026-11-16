@@ -21,7 +21,8 @@
 		"KeyMappingAccessor",
 		"EntityCollideMixin",
 		"WaitingForPlayerChunkMixin",
-		"PauseWhileAwayMixin"
+		"PauseWhileAwayMixin",
+		"EntityStepSoundMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

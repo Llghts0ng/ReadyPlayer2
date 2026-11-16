@@ -81,6 +81,8 @@ namespace AvatarLink
 		std::uint32_t teleportSeq;     // changes when Minecraft must put Steve at x, y, z
 		double        x, y, z;         // Skyrim's player's feet
 		float         yaw, pitch;      // Minecraft degrees, for the teleport
+		std::uint32_t groundMaterial;  // step 5e-3: what Steve stands on, as a SteveGround::Material (Minecraft's footsteps)
+		std::uint32_t pad;
 	};
 	void WriteSkyVisit(const SkyVisit& a_visit);
 	// Minecraft -> Skyrim: his physics ticks (20 a second), so Skyrim can interpolate them on its own frame clock.
