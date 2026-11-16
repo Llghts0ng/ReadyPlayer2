@@ -38,7 +38,8 @@ fixes it, commits, and updates this file.
 
 Phase 0:
 - [x] Organize folders, `.gitignore`, license, progress log.
-- [~] Create a private GitHub repository and push: on hold (owner, November 13, 2026).
+- [~] Create a private GitHub repository and push: on hold (owner, November 13, 2026). Owner, November 15: do not
+  try to publish to GitHub (no push, no new repository) until the owner says otherwise. Local commits only.
 
 Phase 1 (see master design section 12 for detail):
 - [x] 1. Minecraft modding setup.
