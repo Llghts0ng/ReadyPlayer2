@@ -1,4 +1,8 @@
 {
 	"key.category.readyplayer2.abilities": "Ready Player-2",
-	"key.readyplayer2.shout": "Shout"
+	"key.readyplayer2.shout": "Shout",
+	"death.attack.readyplayer2.skyrim_melee": "%1$s was slain by %2$s in Skyrim",
+	"death.attack.readyplayer2.skyrim_projectile": "%1$s was shot by %2$s in Skyrim",
+	"death.attack.readyplayer2.skyrim_magic": "%1$s was killed by %2$s using magic in Skyrim",
+	"death.attack.readyplayer2.skyrim_other": "%1$s died in Skyrim"
 }

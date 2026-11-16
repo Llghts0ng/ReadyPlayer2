@@ -118,12 +118,19 @@ public class SkyrimActorEntity extends LivingEntity {
 
 	@Override
 	public void knockback(double power, double xd, double zd, DamageSource source, float damage, boolean comesFromEffect) {
-		// Skyrim owns this person's position. Remember the strongest push for Skyrim's stagger: Minecraft pushes towards -(xd, zd).
+		// Skyrim owns this person's position: add the push up as LivingEntity.knockback does (half the speed so far, plus
+		// `power` away from the attacker, towards -(xd, zd)), so a sprint hit is the normal 0.4 plus its own push. Skyrim
+		// plays the resulting push (SteveCombat.cpp Knockback). Knockback resistance is Skyrim's side (by size).
 		double len = Math.sqrt(xd * xd + zd * zd);
-		if (len > 1e-6 && power > this.pushStrength) {
-			this.pushStrength = (float) power;
-			this.pushX = -xd / len;
-			this.pushZ = -zd / len;
+		if (len > 1e-6 && power > 0.0) {
+			double vx = this.pushX * this.pushStrength / 2.0 - xd / len * power;
+			double vz = this.pushZ * this.pushStrength / 2.0 - zd / len * power;
+			double speed = Math.sqrt(vx * vx + vz * vz);
+			if (speed > 1e-6) {
+				this.pushStrength = (float) speed;
+				this.pushX = vx / speed;
+				this.pushZ = vz / speed;
+			}
 		}
 		this.hitThisTick = true;
 	}

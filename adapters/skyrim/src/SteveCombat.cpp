@@ -283,6 +283,91 @@ namespace SteveCombat
 			return root;
 		}
 
+		// ---- Minecraft's knockback and red hurt flash on the people Steve hits (owner, November 15) -------------------
+		// Minecraft knocks a mob back by setting its speed (LivingEntity.knockback: half its old speed plus `strength` blocks
+		// per tick away from the attacker, and a hop of up to 0.4 if on the ground), then air drag (0.91 per tick) and gravity
+		// (0.08, then 0.98 drag) slow it. The same flight is worked out here and handed to Skyrim's character physics as a push
+		// over that time (Actor::ApplyCurrent; one Havok unit is about 70 Skyrim units, one block), so walls still stop them.
+		// Minecraft's knockback resistance is replaced by size: up to 2.5 blocks tall full push, 4 blocks or taller (giants,
+		// mammoths, dragons) none (PROPOSED). Horizontal only: the hop is not shown yet.
+		void Knockback(RE::Actor* a_actor, float a_dirX, float a_dirZ, float a_strength)
+		{
+			const float heightBlocks = a_actor->GetHeight() / static_cast<float>(McSpace::kUnitsPerBlock);
+			const float resistance = std::clamp((heightBlocks - 2.5f) / 1.5f, 0.0f, 1.0f);
+			const float s = a_strength * (1.0f - resistance);
+			const float len = std::sqrt(a_dirX * a_dirX + a_dirZ * a_dirZ);
+			if (s < 0.01f || len < 1e-4f) return;
+			double vx = s, vy = std::min(0.4, double(s)), x = 0.0, y = 0.0;
+			int    ticks = 0;
+			do {
+				x += vx;
+				y += vy;
+				vy = (vy - 0.08) * 0.98;
+				vx *= 0.91;
+				++ticks;
+			} while (y > 0.0 && ticks < 40);
+			const float seconds = ticks * 0.05f;
+			const float speed = static_cast<float>(x) / seconds;  // blocks (Havok units) per second
+			// Minecraft (x, z) -> Skyrim (x, -y).
+			const RE::hkVector4 velocity(a_dirX / len * speed, -a_dirZ / len * speed, 0.0f, 0.0f);
+			const bool          ok = a_actor->ApplyCurrent(seconds, velocity);
+			SKSE::log::info("Steve combat: knockback on {} ({:.1f} blocks tall): {:.2f} blocks over {:.2f} s{}", a_actor->GetDisplayFullName(), heightBlocks,
+				x, seconds, ok ? "" : " (Skyrim refused the push)");
+		}
+
+		// Minecraft's red hurt flash (10 ticks; a 30% red mix in Minecraft) as Skyrim's own effect-shader fill colour, the
+		// one CommonLib's NiAVObject::TintScenegraph sets. Only for hits by Steve.
+		constexpr float kFlashSeconds = 0.5f;
+		struct Flash
+		{
+			RE::BSTSmartPointer<RE::BSEffectShaderData> data;
+			float                                       left = 0.0f;
+		};
+		std::unordered_map<RE::FormID, Flash> gFlashes;
+
+		void SetTint(RE::Actor* a_actor, Flash& a_flash)
+		{
+			auto* root = a_actor->Get3D();
+			auto* state = RE::BSGraphics::State::GetSingleton();
+			if (!root || !state) return;
+			const auto& white = state->GetRuntimeData().defaultTextureWhite;  // NiPointer, as CommonLib's TintScenegraph uses it
+			if (!a_flash.data) {
+				a_flash.data.reset(new RE::BSEffectShaderData());
+				a_flash.data->baseTexture = white;
+			}
+			RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* a_geometry) -> RE::BSVisit::BSVisitControl {
+				auto* prop = a_geometry->GetGeometryRuntimeData().shaderProperty.get();
+				if (prop && prop->AcceptsEffectData()) {
+					auto* current = prop->effectData.get();
+					// Leave Skyrim's own effects (fire, spells) alone, as TintScenegraph does.
+					if (!current || current == a_flash.data.get() || current->baseTexture.get() == white.get()) prop->SetEffectShaderData(a_flash.data);
+				}
+				return RE::BSVisit::BSVisitControl::kContinue;
+			});
+		}
+
+		void FlashRed(RE::Actor* a_actor)
+		{
+			auto& flash = gFlashes[a_actor->GetFormID()];
+			SetTint(a_actor, flash);  // every hit: the body may have been reloaded since the last one
+			if (flash.data) flash.data->fillColor = RE::NiColorA(1.0f, 0.0f, 0.0f, 0.5f);
+			flash.left = kFlashSeconds;
+		}
+
+		void UpdateFlashes(float a_delta)
+		{
+			for (auto it = gFlashes.begin(); it != gFlashes.end();) {
+				auto& flash = it->second;
+				flash.left -= a_delta;
+				if (flash.left > 0.0f) {
+					++it;
+					continue;
+				}
+				if (flash.data) flash.data->fillColor = RE::NiColorA(0.0f, 0.0f, 0.0f, 0.0f);  // stays attached, invisible
+				it = gFlashes.erase(it);
+			}
+		}
+
 		// A Minecraft hit on a stand-in, delivered the way a Skyrim weapon would land.
 		void ApplyHit(RE::PlayerCharacter* a_player, const AvatarLink::McEvent& a_ev)
 		{
@@ -291,10 +376,8 @@ namespace SteveCombat
 			const float damage = a_ev.a * kSkyrimPerMinecraftDamage;
 			const bool  crit = (a_ev.flags & AvatarLink::kHitCritical) != 0;
 			const bool  projectile = (a_ev.flags & AvatarLink::kHitProjectile) != 0;
-			// Sprint hits, knockback enchantments and crits stagger; ordinary swings do not (Minecraft's attack rate would
-			// otherwise stun-lock everyone). SkyCraft's rule.
-			const float push = a_ev.d;
-			const float stagger = (push > 0.45f || crit) ? std::clamp(crit ? 0.35f : (push - 0.4f) * 1.2f, 0.25f, 1.0f) : 0.0f;
+			// No Skyrim stagger (owner, November 15: a crit only does Minecraft's extra damage, already in a_ev.a); the push is
+			// Minecraft's knockback instead (Knockback below). Skyrim's small hit flinch stays.
 			auto*       weapon = StandInWeapon(a_ev.weapon);
 			auto*       node = HitNode(actor);
 			RE::NiPoint3 hitPos = node ? node->world.translate : actor->GetPosition() + RE::NiPoint3{ 0.0f, 0.0f, actor->GetHeight() * 0.6f };
@@ -316,26 +399,19 @@ namespace SteveCombat
 				hit->resistedTypedDamage = 0.0f;
 				hit->sneakAttackBonus = 1.0f;
 				hit->bonusHealthDamageMult = 1.0f;
-				hit->stagger = stagger;
-				hit->pushBack = stagger > 0.0f ? push : 0.0f;
+				hit->stagger = 0.0f;
+				hit->pushBack = 0.0f;
 				hit->skill = RE::ActorValue::kNone;  // Steve trains no Skyrim skills (open question, PROGRESS.md)
 				hit->flags.reset(RE::HitData::Flag::kPowerAttack, RE::HitData::Flag::kCritical, RE::HitData::Flag::kSneakAttack,
 					RE::HitData::Flag::kMeleeAttack);
 				if (!projectile) hit->flags.set(RE::HitData::Flag::kMeleeAttack);
-				if (crit) hit->flags.set(RE::HitData::Flag::kCritical);
-				if (push > 0.45f) hit->flags.set(RE::HitData::Flag::kPowerAttack);
 				gProcessHit(actor, *hit);
 			} else if (damage > 0.0f) {
 				actor->DoDamage(damage, a_player, true);
-				if (stagger > 0.0f && !actor->IsDead()) {
-					constexpr float kPi = 3.14159265f;
-					const float     pushHeading = std::atan2(a_ev.b, -a_ev.c);  // Minecraft (x, z) -> Skyrim heading
-					float           sdir = (pushHeading - actor->GetAngleZ()) / (2.0f * kPi) + 0.5f;
-					sdir -= std::floor(sdir);
-					actor->SetGraphVariableFloat("staggerDirection", sdir);
-					actor->SetGraphVariableFloat("staggerMagnitude", stagger);
-					actor->NotifyAnimationGraph("staggerStart");
-				}
+			}
+			if (damage > 0.0f && !actor->IsDead()) {
+				Knockback(actor, a_ev.b, a_ev.c, a_ev.d);
+				FlashRed(actor);
 			}
 			// Blood and the weapon-on-flesh sound, like a Skyrim blade connecting.
 			if (auto* impacts = RE::BGSImpactManager::GetSingleton(); impacts && weapon && weapon->impactDataSet && node && damage > 0.0f) {
@@ -343,9 +419,8 @@ namespace SteveCombat
 				impacts->PlayImpactEffect(actor, weapon->impactDataSet, node->name.c_str(), pick, 128.0f, false, false);
 			}
 			if (!actor->IsDead() && !actor->IsPlayerTeammate() && !actor->IsInCombat()) actor->StartCombat(a_player);
-			SKSE::log::info("Steve combat: hit {} ({:08X}, level {}) for {:.1f} Minecraft -> {:.0f} Skyrim damage{}{}{}{}", actor->GetDisplayFullName(),
-				a_ev.formId, actor->GetLevel(), a_ev.a, damage, crit ? ", critical" : "", projectile ? ", projectile" : "", stagger > 0.0f ? ", stagger" : "",
-				actor->IsDead() ? ", killed" : "");
+			SKSE::log::info("Steve combat: hit {} ({:08X}, level {}) for {:.1f} Minecraft -> {:.0f} Skyrim damage, push {:.2f}{}{}{}", actor->GetDisplayFullName(),
+				a_ev.formId, actor->GetLevel(), a_ev.a, damage, a_ev.d, crit ? ", critical" : "", projectile ? ", projectile" : "", actor->IsDead() ? ", killed" : "");
 		}
 
 		void RememberArrival(RE::PlayerCharacter* a_player)
@@ -399,6 +474,7 @@ namespace SteveCombat
 
 	void Update(RE::PlayerCharacter* a_player, float a_delta)
 	{
+		UpdateFlashes(a_delta);
 		if (!AvatarRender::SteveShown()) gArrival.valid = false;  // a new visit starts when Steve is shown again
 		const bool active = StevePuppet::Driving() && !a_player->IsDead();
 		if (active != gActive) {

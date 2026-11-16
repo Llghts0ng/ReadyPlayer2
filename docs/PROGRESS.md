@@ -101,6 +101,37 @@ Waiting on the owner:
 
 ## Sessions
 
+### 2026-11-15 (late night, 3): 5e-2 owner test 1 and fixes (built, untested)
+
+**Owner test 1:** (1) Steve took no damage when attacked ("invincible"); (2) jump-attack crits stun enemies in
+Skyrim, too strong: crits should only do more damage; (3) Steve should get Minecraft's knockback when hit; (4) people he
+hits should get the knockback he causes in Minecraft, except very large enemies; (5) the red hurt flash, only on Steve
+when hit and on enemies he hits.
+
+**Findings and fixes**
+- (1) The logs show every Skyrim hit reached Minecraft and was refused: the test world "New World (1)" is on Peaceful,
+  and Minecraft cancels mob-attack damage on Peaceful (fall damage still works, as seen before). Fix: our own damage types
+  (`data/readyplayer2/damage_type/skyrim_*.json`, with Minecraft's tags for projectiles and magic) that are never scaled by
+  Minecraft's difficulty, since Skyrim's difficulty already scaled the hit. Death messages say "in Skyrim".
+- (2) Skyrim's stagger and its critical and power-attack flags are no longer used; crits keep Minecraft's 1.5x damage.
+- (3) Comes with (1): Minecraft's own hurt rules now run, which knock Steve back from the attacker (and flash him red).
+- (4) `SkyrimActorEntity` adds pushes up as Minecraft does; Skyrim (`SteveCombat.cpp` Knockback) works out Minecraft's
+  knockback flight and pushes the person through Skyrim's character physics for that time (`Actor::ApplyCurrent`). Size
+  stands in for knockback resistance: full up to 2.5 blocks tall, none from 4 blocks (PROPOSED). The hop is not shown yet.
+- (5) Steve's red flash was already in his body export (from SkyCraft); it never showed because he was never hurt. People
+  he hits flash red for half a second (Skyrim's effect-shader fill colour, as CommonLib's TintScenegraph sets it).
+- Also seen: his hits did 0.2 to 1.0 Minecraft damage: an empty hand (fist 1) and clicking faster than the attack cooldown,
+  which is Minecraft's rule. A sword does more.
+
+**Broken or unknown**
+- Untested. UNVERIFIED: that `ApplyCurrent` moves people Skyrim's AI is walking (the log says "knockback on ..." and
+  whether Skyrim refused it); how the red fill looks (strength 0.5 is a guess to tune).
+- Still from the first test: "Steve puppet off/on" every 20 to 40 seconds with no reason in the log (worth a look later).
+
+**Next: owner test 2.** Same as before, ideally with a sword. Expected: Skyrim's hits take hearts and knock Steve back, he
+flashes red; enemies he hits flash red and slide back about 3 blocks (more on sprint hits), with no stun on crits; big
+creatures barely move. Send what differs and both logs.
+
 ### 2026-11-15 (late night, 2): step 5e-2, combat at Minecraft's pace (built, untested)
 
 **Done**
