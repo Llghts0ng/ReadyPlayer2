@@ -108,7 +108,8 @@ Steps after Phase 1b (master design section 12):
     - Drawing him in Minecraft (independent of 5d-0's result; plan PROPOSED in `docs/research/avatar-rendering.md` 3.1):
       - [x] 5d-1. Importer samples his base body into `cache/skyrim/avatar/dragonborn.glb` (`--only body`). Checked by
         Claude Code without the game (valid glTF, right size, bends correctly); nothing for the owner to test.
-      - [ ] 5d-2. Minecraft draws the .glb as an entity, skinned on the CPU (test: a command shows him standing still).
+      - [ ] 5d-2. Minecraft draws the .glb in place of the player's body, skinned on the CPU (`/dragonborn`, TEMPORARY).
+        Built November 16; checked offline (loads, skins correctly, Minecraft starts with the hook); waiting for the owner.
       - [ ] 5d-3. Skyrim streams his pose over the avatar link; Minecraft poses him with it.
       - [ ] 5d-4. Appearance description: worn armour, weight, skin tone, hair from the running Skyrim.
       - [ ] Later: the player's own face (OPEN), normal maps and Skyrim-like shading.
@@ -128,16 +129,45 @@ named in brackets has the full instructions. Tick a line when the owner has repo
    on flat-ish ground, Steve not shown, press J: walk through the lone control block, up the four steps (jump if walking
    fails), onto the platform, around the pillar, into the wall, down the hole; J again removes them. Send what works and
    the Skyrim log ("Block physics test" lines). Do not save with the blocks in place. [Session 2026-11-16, 5d-0]
-2. [ ] **5e-3, Steve's footsteps.** RP2 shortcuts, trip to Skyrim, Y. Walk on grass, a road, snow, a wooden floor
+2. [ ] **5d-2, the Dragonborn's body in Minecraft (`/dragonborn`).** Only Minecraft (RP2 2 shortcut; the hub and Skyrim
+   are not needed). Open a world, type `/dragonborn` in chat, press F5 to see yourself. Expected: a chat line "Dragonborn
+   body loaded ... 5928 vertices ..." and the Dragonborn (Nord, underwear, default face and hair) standing in place of
+   Steve with arms slightly out, textured, lit like the world, turning when you turn. He does not animate yet (walking
+   slides him along; that is step 5d-3). Also try: get hurt (red flash), stand in a dark cave and in daylight, look from
+   the front and back. `/dragonborn` again switches back to Steve. Send a screenshot or two, and the log line "Dragonborn
+   drawn N times in 10 s, X microseconds each" (in `adapters\minecraft\run\logs\latest.log`). [Session 2026-11-16 (3)]
+3. [ ] **5e-3, Steve's footsteps.** RP2 shortcuts, trip to Skyrim, Y. Walk on grass, a road, snow, a wooden floor
    indoors, stone. Expected: matching Minecraft footsteps. Send what differs and the Skyrim log ("Steve ground" lines).
    [Session 2026-11-15 late night 6]
-3. [ ] **Steve-block test, NPC reactions** (step 1 leftover). K places a block near an NPC: do they walk around it, or
+4. [ ] **Steve-block test, NPC reactions** (step 1 leftover). K places a block near an NPC: do they walk around it, or
    through it? Low priority.
-4. [ ] **Safe home with a follower and a horse** (step 2 leftover). H with a follower nearby, and while riding. Low priority.
-5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test). Send the Skyrim log if
+5. [ ] **Safe home with a follower and a horse** (step 2 leftover). H with a follower nearby, and while riding. Low priority.
+6. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test). Send the Skyrim log if
    Steve stutters or the controls briefly return to the Dragonborn.
 
 ## Sessions
+
+### 2026-11-16 (3): 5d-2, the Dragonborn drawn in Minecraft (built, untested)
+
+**Done**
+- Minecraft mod, new `client/dragonborn/`: `DragonbornModel` reads `cache/skyrim/avatar/dragonborn.glb` with jglTF (MIT,
+  bundled in the mod jar with Jackson) and uploads its textures; `DragonbornRenderer` skins the body on the CPU every
+  frame and submits it through Minecraft's normal entity drawing (`submitCustomGeometry` with the entity cutout render
+  type; triangles sent as quads with the last corner repeated); `DragonbornMode` is the TEMPORARY `/dragonborn` command;
+  `LivingEntityRendererMixin` draws him in place of the local player's body. Pose: the skeleton's rest pose for now.
+- Checked without the game: the mod builds; the hooked method's signature matches Minecraft 26.3; a plain-Java check
+  with jglTF reads all 5,928 vertices (bone indices in range, weights sum to 1, rest-pose skinning moves nothing); the
+  test client starts to the title screen with no hook errors (started and closed by Claude Code, no input sent).
+
+**Broken or unknown**
+- Untested in a world. UNVERIFIED: which way he faces (if he faces backwards, one sign in `DragonbornRenderer`), whether
+  the hair's see-through parts look right (Minecraft's cutout keeps pixels above 10% alpha; Skyrim's hair uses about
+  50%), texture shimmer at a distance (no mipmaps yet), the per-frame cost (logged every 10 s).
+- Only the local player; first person still shows Steve's arm; no armour, held items, name tag changes or sleeping and
+  swimming poses.
+
+**Next:** 5d-3, Skyrim streams the Dragonborn's pose over the avatar link (5a's skeleton read) and Minecraft poses him with
+it. Owner's queue: test 2 above.
 
 ### 2026-11-16 (2): owner away; ideas recorded, test queue, 5d-1 (the Dragonborn's body as glTF)
 

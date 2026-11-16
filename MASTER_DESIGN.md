@@ -366,6 +366,7 @@ Use existing tools when they genuinely help, as long as they keep to our rules. 
 | CommonLibSSE-NG (alandtse fork) | GPL-3.0-or-later (checked November 14, 2026; earlier listed as MIT) | C++ foundation for the Skyrim adapter | In use: 16.5.0, pinned as a Git submodule; supports Skyrim 1.7.104 (`RUNTIME_SSE_1_7_104`). The GG fork is not needed |
 | NiflySharp (NuGet "Nifly") | GPL-3.0 | Reading and writing Skyrim meshes in the importer | In use (1.1.0): Steve blocks, and the Dragonborn's body (step 5d) |
 | SharpGLTF.Toolkit | MIT | Writing glTF files in the importer | In use from step 5d (1.0.7): the Dragonborn's body as `.glb` |
+| jglTF (de.javagl jgltf-model) 2.0.4, with Jackson 2.13.4 | MIT; Jackson Apache-2.0 | Reading the Dragonborn's .glb in the Minecraft mod | In use from step 5d-2; bundled inside the mod jar |
 | BCnEncoder.Net | MIT (UNVERIFIED) | Encoding and decoding DDS textures | In use (2.3.0) |
 | PyNifly (with Blender) | GPL-3.0 (UNVERIFIED) | Converting Skyrim meshes to glTF | Not needed: replaced by NiflySharp plus SharpGLTF in the importer (November 16, 2026) |
 | Universal Moder | MIT | Reference: playbooks, field notes, compositing example | Not installed; read on GitHub when needed |

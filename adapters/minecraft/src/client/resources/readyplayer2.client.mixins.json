@@ -22,7 +22,8 @@
 		"EntityCollideMixin",
 		"WaitingForPlayerChunkMixin",
 		"PauseWhileAwayMixin",
-		"EntityStepSoundMixin"
+		"EntityStepSoundMixin",
+		"LivingEntityRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

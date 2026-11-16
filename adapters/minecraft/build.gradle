@@ -35,6 +35,15 @@ dependencies {
 
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Step 5d: reads the Dragonborn's body (.glb from the importer). jglTF, MIT. Bundled inside the mod jar.
+	implementation "de.javagl:jgltf-model:2.0.4"
+	include "de.javagl:jgltf-model:2.0.4"
+	include "de.javagl:jgltf-impl-v1:2.0.4"
+	include "de.javagl:jgltf-impl-v2:2.0.4"
+	include "com.fasterxml.jackson.core:jackson-databind:2.13.4.2"
+	include "com.fasterxml.jackson.core:jackson-core:2.13.4"
+	include "com.fasterxml.jackson.core:jackson-annotations:2.13.4"
 }
 
 processResources {

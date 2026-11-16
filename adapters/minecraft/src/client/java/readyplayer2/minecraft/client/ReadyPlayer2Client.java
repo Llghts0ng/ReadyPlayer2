@@ -38,6 +38,7 @@ public class ReadyPlayer2Client implements ClientModInitializer {
 		BridgeCommands.register();
 		BridgeClient.start();
 		readyplayer2.minecraft.client.visit.SkyrimPeople.init();  // step 5e-2
+		readyplayer2.minecraft.client.dragonborn.DragonbornMode.register();  // step 5d-2 (TEMPORARY /dragonborn test command)
 
 		ClientPlayNetworking.registerGlobalReceiver(BackgroundPayload.TYPE,
 				(payload, context) -> ClientBackgroundMode.set(context.client(), payload.on()));
