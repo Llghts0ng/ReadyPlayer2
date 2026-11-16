@@ -154,7 +154,7 @@ Minecraft; SkyCraft's water grid is next.
   (`FramerateLimitMixin`, new `PauseWhileAwayMixin`); settings are never changed. (b) `/rp2 background on` failed after
   moving the player ("an unexpected error", no stack trace in the log), so the client never entered background mode, the
   loading screen waited its 30 seconds and the hub did not swap. Cause unknown: the command and the move now log the full
-  error, and the client is switched over even if the move fails. The owner's `options.txt` needs `maxFps` put back.
+  error, and the client is switched over even if the move fails. The owner's `options.txt` was put back to Minecraft's defaults (maxFps 120, inactivity limit "afk", pause on lost focus on); backup `adapters/minecraft/run/options.txt.bak-2026-11-15`.
 - The owner's claude.ai scaling review is recorded in MASTER_DESIGN.md (Decision Log; 11.4 criteria 8 to 13; 4.8 item 4).
 
 **Next:** owner retest of sprint (the Minecraft log's "Steve visit: in 10 s" lines) and of jumping in first person, then water (SkyCraft's water grid),
