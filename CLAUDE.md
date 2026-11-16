@@ -2,7 +2,8 @@
 
 ## Read first
 At the start of every session, read `docs/PROGRESS.md` to see what was done, what is broken, and
-what is next. At the end of every session, add an entry there with what was done, what is broken,
+what is next, and `docs/dev-notes.md` before building (how to build and check each part, and pitfalls already
+found, so fixes are never undone). At the end of every session, add an entry to PROGRESS.md with what was done, what is broken,
 and what is next, and update its task list.
 
 Before proposing changes, read the relevant sections of `MASTER_DESIGN.md` in this folder. It

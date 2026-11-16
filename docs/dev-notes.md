@@ -1,0 +1,81 @@
+# Developer notes (for Claude Code)
+
+Read this before building anything. It holds how to build and check each part on this PC, and every pitfall found so
+far, so that no session repeats a mistake or undoes a fix. `PROGRESS.md` says what was done and what is next; the master
+design says what was decided. Add to this file whenever something non-obvious is learned (same commit as the fix).
+
+## This PC
+
+- Shells: PowerShell (default) and Git Bash. **No Python, no Node.js.** Edit files with the editor tools; for scripted
+  edits use sed or awk in Bash, or PowerShell (`ConvertFrom-Json` reads JSON).
+- Java: the portable JDK in `Tools\jdk-25.0.5+8` (set `JAVA_HOME` to it for Gradle). .NET 10 SDK is installed. Visual
+  Studio 2022 Build Tools and vcpkg (`Tools\vcpkg`) for the Skyrim plugin.
+- Games: Skyrim SE (Steam, read only) at the path in `importer/game-paths.local.json`; the Skyrim test copy
+  `C:\Games\Skyrim RP2` (1.6.1170, what the plugin runs in); Minecraft launcher install in `%APPDATA%\.minecraft` (has the
+  26.2 game file); the mod itself runs Minecraft 26.3 from Loom's cache in the test client.
+- Other Java processes are always running (VS Code's language servers, the Gradle daemon). Never stop Java processes
+  by name; the Minecraft test client is the one whose command line contains `KnotClient`.
+
+## Git
+
+- Commit with the project identity (no global identity is set):
+  `git -c user.name="Ready Player-2" -c user.email="noreply@example.invalid" commit -m "..."`, ending the message with the
+  Co-Authored-By line. Small commits, one step each.
+- Never push and never create a GitHub repository (owner, November 15, 2026).
+- `Ideas written by human.txt` at the root is the owner's own note: never commit or delete it.
+
+## Building and checking each part
+
+| Part | Build | Check without the owner |
+| --- | --- | --- |
+| Importer (C#) | `cd importer\ReadyPlayer2.Importer; dotnet build -c Release` | `dotnet run -c Release --no-build -- --only body` (Dragonborn) or `--only steve`; without `--only` it samples shouts too (slow). `run-importer.cmd` passes its arguments on |
+| Avatar files (.glb) | made by the importer into `cache\` | `scripts\gltf-check.cmd <file.glb> <out.png> [bone degrees]...`: validates, lists bones and size, draws front and side views; bend bones to check pivots and weights. Then look at the picture |
+| Minecraft mod | `cd adapters\minecraft`, `JAVA_HOME` set, `.\gradlew build` | Startup check: `.\gradlew runClient` in the background, wait for "Sound engine started" in `run\logs\latest.log`, search it for mixin errors, then stop only the `KnotClient` process. Mixins are `defaultRequire 1`, so a wrong target crashes at load |
+| Skyrim plugin | from PowerShell: `cmd /c C:\ReadyPlayer2\adapters\skyrim\build.cmd` (from Bash `cmd //c build.cmd` does not find it) | Builds only; running it needs the owner. Raise `VERSION` in `CMakeLists.txt` with each change so logs show which build ran. The RP2 3 shortcut installs the newest build |
+| Avatar link (shared memory) | `AvatarProto.java` and `AvatarLink.cpp` mirror each other | Change both together and raise `VERSION` in both (13 since step 5d-3); Minecraft refuses a different version and logs it |
+
+**Reading Minecraft's code:** unzip Loom's sources jar
+(`adapters\minecraft\.gradle\loom-cache\minecraftMaven\net\minecraft\minecraft-clientOnly-*\26.3\*-sources.jar`) into the
+scratchpad and grep it. Minecraft 26.x is not obfuscated: class and method names are the real ones. For a library's API,
+`Tools\jdk...\bin\javap -cp <jar> <class>`. For a .NET library's API, a small reflection probe in the scratchpad.
+
+**Editor diagnostics:** VS Code reports Java errors before Gradle has refreshed (for example after adding a dependency or
+import). Trust `gradlew build`.
+
+## Shared avatar method (protocol/avatar-link.md)
+
+Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim units.
+- Skyrim to glTF: (x, y, z) -> (-x, z, y) / 70 (a proper rotation, no shift).
+- Minecraft model space to glTF: (x, y, z) pixels -> (x / 16, 1.501 - y / 16, -z / 16), then the renderer's resize
+  around the feet (player: 0.9375, read from `AvatarRenderer.scale` by the model tool).
+
+## Pitfalls found (do not reintroduce)
+
+1. **NIF rotations (NiflySharp `Matrix33`):** for System.Numerics row-vector matrices, row 1 is (M11, M12, M13). The
+   other order looked plausible and was wrong; found by the importer's bind self-check (must print 0).
+2. **Skyrim skinning:** a vertex goes to bone space with the bone's `SkinTransform` alone; NiSkinData's overall skin
+   transform only says where the bind pose was. Body parts are bound with the skeleton at rest; hair, eyes and mouth with
+   the head at the origin. glTF allows one bind matrix per bone, so each mesh is moved into the skeleton's rest pose first
+   (`BodySampler.cs`). The self-check per mesh must print 0.
+3. **Shifted conversions:** when a conversion has a shift (Minecraft's 1.501), bones must be built as
+   `LinearPartInverse * partWorld * ToGltf`, not `Inverse(ToGltf) * partWorld * ToGltf`. The second cancels the shift and
+   puts every pivot at the feet; the rest pose still looks right, so only bending bones shows it (`gltf-check` with bones).
+4. **Minecraft 26.3 drawing:** entity render types draw quads; send each triangle as a quad with its last corner
+   repeated. `PoseStack` turns with `rotateDegrees(Axis, degrees)`.
+5. **ModelDump (Minecraft's models from the install):** call `Bootstrap.bootStrap()` first (some models read the
+   registries); untextured models give 0/0 texture coordinates (written as 0); run it with the cache folder as working
+   folder, since Minecraft's logger creates a `logs\` folder where it runs.
+6. **Side-by-side tests:** Minecraft pauses (and blurs behind the pause menu) when its window is not in front in single
+   player. The owner presses F3+P once to turn that off.
+7. **Skyrim in the background** runs at 10 frames a second unless something asks for full rate (`WantsFullRate` in
+   `plugin.cpp`); anything streaming from Skyrim must ask.
+
+## Ways to check work without the owner
+
+- Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;
+  "median bone turn" and "head at" in Minecraft's pose receiver). Ask the owner for that line.
+- `scripts\gltf-check.cmd` for any avatar file.
+- A plain-Java check against jglTF with the Gradle cache's jars on the class path (convert paths with `cygpath -m`)
+  confirmed the Minecraft loader and skinning maths in 5d-2.
+- Owner's rule: the owner runs in-game tests personally; do not set up automated input or screenshot tools in the games
+  unless the owner asks (asked once, November 16, not yet answered).

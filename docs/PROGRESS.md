@@ -27,13 +27,20 @@ through the ledger) are postponed by the owner ("the concept is working"). Test 
 (trip to Minecraft), `/bridge portal skyrim` in Minecraft, `portal <from> <to>` in the hub window.
 The RP2 3 - Skyrim test shortcut installs the newest built plugin before starting Skyrim.
 
-**Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
-(the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed by the owner, on land and in water.** Grabbed-object bug: fixed (owner confirmed). **5e-2 (combat): confirmed by the owner** (three knockback details noted for later). **Order (DECIDED by the owner,
-November 15):** 5e-3 (sounds: confirmed except footsteps, whose fix the owner tests later), then 5d (the Dragonborn in
-Minecraft); the rest of 5e-5 waits; then the Skyrim multiplayer layer. **Now: 5d-0, the go/no-go test (J key), built,
-waiting for the owner.** Meanwhile (owner away, November 16): 5d-1 done (his body as glTF), 5d-2 built (`/dragonborn` in
-Minecraft), waiting for the owner; next 5d-3 (his pose from Skyrim). Tests to run: "Tests waiting for the owner".
+**Now: step 5, avatar rendering** (master design section 12 and 4.4).
+- **Method for every character (DECIDED, owner, November 16, 2026; master design 4.4 item 1b):** appearance file (glTF)
+  plus appearance description (game IDs) plus pose stream; your own avatar exported live by your home game, others built
+  by each viewer's sampler; one drawer per visited game. Spec: `protocol/avatar-link.md`. Build for many games from the
+  start; 3D games only for now.
+- **Steve in Skyrim (5b, 5c, 5e):** confirmed by the owner, still on the old method (triangle streaming from SkyCraft):
+  look, movement, HUD and inventory, combat, sounds (footsteps fix untested). Moves to the shared method in 5d-5; the
+  old path stays until the new one looks identical. Rest of 5e-5 (hunger, bows, shields, item use, lighting) waits.
+- **Dragonborn in Minecraft (5d):** 5d-1 body sampled (done), 5d-2 drawn (owner confirmed), 5d-3 pose from Skyrim (built,
+  untested), 5d-4 Steve sampled from the Minecraft install (risk test passed). 5d-0 (Minecraft blocks in Skyrim's physics,
+  J key) built, untested: decides how he will move in Minecraft.
+- **Next to build: 5d-5**, Steve on the shared method (plan in Tasks). Then the Skyrim multiplayer layer (owner's order).
+- **Before building, read `docs/dev-notes.md`** (how to build and check each part, and the pitfalls already found).
+- Owner's tests waiting: "Tests waiting for the owner" below.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
