@@ -163,6 +163,45 @@ public final class SteveVisit {
 		float remainder = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		long tickQpc = AvatarLink.qpc() - (long) (remainder * tickMs * qpcFreq / 1000.0);
 		int ack = holdPos == null ? teleportAck : teleportAck - 1;  // not "arrived" while held
-		AvatarLink.writeMcVisit(flags, ack, tickQpc, player.xo, player.yo, player.zo, player.getX(), player.getY(), player.getZ(), tickMs);
+		AvatarLink.writeMcVisit(flags, ack, tickQpc, player.xo, player.yo, player.zo, player.getX(), player.getY(), player.getZ(), tickMs, fov(minecraft, player));
+		if (moving) report(player);
+	}
+
+	private static float fovModifier = 1.0F;
+
+	/**
+	 * Minecraft's field of view as its camera would have it (vanilla Camera.tickFov and calculateFov): the FOV setting
+	 * times the player's modifier (sprinting, speed effects, drawing a bow), eased halfway each tick. Computed here because
+	 * Minecraft's camera is not updated while it draws no world. Skyrim's camera uses it (owner's test: sprint felt slow).
+	 */
+	private static float fov(Minecraft minecraft, LocalPlayer player) {
+		var options = minecraft.options;
+		float target = player.getFieldOfViewModifier(options.getCameraType().isFirstPerson(), options.fovEffectScale().get().floatValue());
+		fovModifier = Math.clamp(fovModifier + (target - fovModifier) * 0.5F, 0.1F, 1.5F);
+		return options.fov().get().intValue() * fovModifier;
+	}
+
+	private static long nextReport;
+	private static double distance;
+	private static int ticks, sprintTicks;
+
+	/** Every 10 seconds while moving: how fast, how often sprinting, and the food level (sprinting needs more than 6). */
+	private static void report(LocalPlayer player) {
+		distance += Math.hypot(player.getX() - player.xo, player.getZ() - player.zo);
+		ticks++;
+		if (player.isSprinting()) sprintTicks++;
+		long now = System.currentTimeMillis();
+		if (nextReport == 0) nextReport = now + 10_000;
+		if (now < nextReport) return;
+		ReadyPlayer2.LOGGER.info("Steve visit: in 10 s, {} blocks/s on average, sprinting {}% of ticks, food {}, field of view {}",
+			String.format("%.2f", distance / Math.max(1, ticks) * 20.0), Math.round(100.0 * sprintTicks / Math.max(1, ticks)), player.getFoodData().getFoodLevel(),
+			Math.round(minecraft().options.fov().get() * fovModifier));
+		distance = 0;
+		ticks = sprintTicks = 0;
+		nextReport = now + 10_000;
+	}
+
+	private static Minecraft minecraft() {
+		return Minecraft.getInstance();
 	}
 }

@@ -98,7 +98,7 @@ Waiting on the owner:
 
 ## Sessions
 
-### 2026-11-15 (evening): step 5e-4, Minecraft movement for Steve in Skyrim (built, untested)
+### 2026-11-15 (evening): step 5e-4, Minecraft movement for Steve in Skyrim (owner test 1: mostly good)
 
 **Done**
 - Read SkyCraft's movement code (Collision.cpp, Game.cpp, SkyCollision, TriCollider, SkyClient; the names CollisionField and
@@ -133,6 +133,21 @@ Waiting on the owner:
   not detected as takeovers, Minecraft's view bob, first-person eye height is Skyrim's.
 - Multiplayer note: the server takes the client's word for Steve's position while away (no Skyrim ground on the server).
 
+**Owner test 1 (November 15):** mostly good. Walking, jumping, fall damage (Minecraft hearts) and going through a door
+work. Findings: (1) sprint feels too slow, though sprint-jumping is faster (so sprint is probably on; Minecraft's sprint
+also widens the view, which Skyrim's camera did not do, and its 5.6 blocks/s is about Skyrim's run). Built (untested):
+Minecraft's field of view (its setting times its sprint and speed modifier, computed as its camera would) goes to
+Skyrim's camera while Minecraft moves Steve; a 10-second log line gives his speed, how often he sprints and his food
+(sprinting needs food above 6). (2) Enemy hits take Skyrim health, not hearts: expected, that is 5e-2. (3) Jumping onto a
+log pile sinks him into it a little before he is pushed out: SkyCraft's collider looks for ground only under a small
+circle at the centre of his feet, so with half his feet over a rounded top he sinks until the walls push him out
+(known, low priority). (4) Water no longer swims (owner): since Minecraft moves him, Skyrim's water is unknown to
+Minecraft; SkyCraft's water grid is next.
+- The owner's claude.ai scaling review is recorded in MASTER_DESIGN.md (Decision Log; 11.4 criteria 8 to 13; 4.8 item 4).
+
+**Next:** owner retest of sprint (the Minecraft log's "Steve visit: in 10 s" lines), then water (SkyCraft's water grid),
+then the grabbed-object bug and 5e-2.
+
 **Next: owner test of 5e-4.** Start everything with the RP2 shortcuts, travel to Skyrim (`/bridge portal skyrim` in
 Minecraft), press Y in Skyrim. Expected: a moment's pause, then W A S D, Space, Shift, Ctrl move Steve with Minecraft's
 speed and jump height; sprint-jumping works; slopes and stairs are walkable, walls stop him; falling far hurts his
@@ -140,7 +155,7 @@ Minecraft hearts; crouching works and Skyrim's stealth eye appears; doors work a
 screenshots and both logs if anything is off (Skyrim: Documents\My Games\Skyrim Special Edition\SKSE\ReadyPlayer2.log;
 Minecraft: adapters\minecraft\run\logs\latest.log). Then the floating grabbed-object bug, water, 5e-2.
 
-### 2026-11-15 (afternoon): step 5e-1, Minecraft's HUD and keys while Steve is in Skyrim (built, untested)
+### 2026-11-15 (afternoon): step 5e-1, Minecraft's HUD and keys while Steve is in Skyrim (owner test 1: mostly good)
 
 **Done**
 - Read SkyCraft's overlay and input code (FrameExporter, InputBridge, Overlay.cpp, Input.cpp) and adapted it
@@ -213,7 +228,7 @@ block margin), keeping Skyrim's look direction.
   Skyrim's screen; 1-9 and the wheel change the slot; E opens Minecraft's inventory with a working pointer; T chat
   types; P opens Minecraft's menu; G opens doors; Esc still opens Skyrim's menu. Then 5e-2 (combat).
 
-### 2026-11-14 (night 4): steps 5b-1 and 5b-2, Steve in Skyrim (built, untested)
+### 2026-11-14 (night 4): steps 5b-1 and 5b-2, Steve in Skyrim (owner test 1: mostly good)
 
 **Done**
 - Owner delegated the method choice ("if our method is better use it or a combination"). Claude chose a combination

@@ -66,7 +66,7 @@ public final class AvatarProto {
 	// Step 5e-4, Minecraft movement (SkyCraft's SkyState, McState and collision ring, trimmed). Each state is led by a
 	// u32 sequence number (odd while being written), its fields from +8. Skyrim's at OFF_SKY_VISIT: flags (SKY_*),
 	// worldId, collisionEpoch, teleportSeq (u32), x, y, z (doubles: its player's feet, Minecraft coords), yaw, pitch.
-	// Ours at OFF_MC_VISIT: flags (MCV_*), teleportAck (u32), tickQpc (i64), prevX..Z, curX..Z (doubles), tickMs (float).
+	// Ours at OFF_MC_VISIT: flags (MCV_*), teleportAck (u32), tickQpc (i64), prevX..Z, curX..Z (doubles), tickMs, fovDeg (floats).
 	public static final long OFF_VISIT = OFF_OVERLAY_PIXELS + 3 * OVERLAY_SLOT_BYTES;
 	public static final long OFF_SKY_VISIT = OFF_VISIT, OFF_MC_VISIT = OFF_VISIT + 0x100;
 	public static final int SKY_IN_GAME = 1, SKY_LOADING = 2;

@@ -93,7 +93,7 @@ namespace AvatarLink
 		double        prevX, prevY, prevZ;  // feet at the tick before
 		double        curX, curY, curZ;     // feet at the latest tick
 		float         tickMs;               // milliseconds per tick (50)
-		std::uint32_t pad;
+		float         fovDeg;               // Minecraft's vertical field of view now (its setting times its sprint and speed modifier)
 	};
 	bool ReadMcVisit(McVisit& a_out);  // false: nothing consistent to read (or no Minecraft)
 	// Collision ring (Skyrim -> Minecraft): SkyCraft's ColType messages. False: the ring is full right now.

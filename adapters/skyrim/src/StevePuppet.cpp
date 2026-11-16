@@ -165,6 +165,36 @@ namespace StevePuppet
 			return nullptr;
 		}
 
+		// Minecraft's field of view while it moves Steve, so sprinting widens the view as in Minecraft (owner's test: sprint
+		// felt slow). Skyrim's setting is the horizontal angle of a 4:3 view, Minecraft's is vertical (SkyCraft's conversion).
+		// Eased per frame, since Minecraft's value only changes 20 times a second.
+		void ApplyMcFov(bool a_driving, float a_mcFov, float a_delta)
+		{
+			static bool  saved = false;
+			static float savedFov = 0.0f, current = 0.0f;
+			auto*        camera = RE::PlayerCamera::GetSingleton();
+			if (!camera) return;
+			auto& data = camera->GetRuntimeData2();
+			if (!a_driving || a_mcFov < 1.0f) {
+				if (saved) {
+					data.worldFOV = savedFov;
+					saved = false;
+					SKSE::log::info("Steve puppet: Skyrim's own field of view back ({:.0f})", savedFov);
+				}
+				return;
+			}
+			const float half = std::clamp(a_mcFov, 10.0f, 170.0f) * 0.5f / kRadToDeg;
+			const float target = 2.0f * std::atan(std::tan(half) * (4.0f / 3.0f)) * kRadToDeg;
+			if (!saved) {
+				savedFov = data.worldFOV;
+				current = target;
+				saved = true;
+				SKSE::log::info("Steve puppet: field of view {:.0f} -> Minecraft's {:.0f} (vertical {:.0f})", savedFov, target, a_mcFov);
+			}
+			current += (target - current) * std::min(1.0f, a_delta * 20.0f);
+			data.worldFOV = current;
+		}
+
 		// Minecraft's crouch is Skyrim's sneak, so NPC detection, the stealth eye, sneak attacks and the Sneak skill follow
 		// it. Skyrim sneaks through its ActionSneak action, as its own Sneak key does (PlayerControls::DoAction, AE 42350).
 		void SyncSneak(RE::PlayerCharacter* a_player, bool a_mcSneaking, float a_delta)
@@ -262,6 +292,7 @@ namespace StevePuppet
 			gDriving = puppet;
 			gSneaking = puppet && (gMc.flags & AvatarLink::kMcSneaking) != 0;
 
+			ApplyMcFov(puppet, gMc.fovDeg, a_delta);
 			const auto feetMc = InterpolatedFeet();
 			if (puppet) {
 				SyncSneak(a_player, (gMc.flags & AvatarLink::kMcSneaking) != 0, a_delta);

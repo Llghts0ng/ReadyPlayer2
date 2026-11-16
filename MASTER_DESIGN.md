@@ -115,6 +115,9 @@ Adapter to local hub: local socket (WebSocket or gRPC). Hub to Nexus: QUIC or We
 1. **One save per avatar per world.** The hub loads that avatar's save on entry and forces a save before leaving.
 2. **Hop safety.** Save before every portal transition and keep the last good save in case a game crashes mid-hop.
 3. **Log off anywhere.** The avatar can log off in any world and resume there (DECIDED requirement).
+4. **A visitor body per avatar (OPEN, November 15, 2026).** Steve visiting Skyrim drives a Skyrim player character as his
+   puppet (step 5e-4). Today that is the owner's own Dragonborn in the Dragonborn's save; each visiting avatar needs its
+   own Skyrim character to play as, never the Dragonborn's save. How depends on the Skyrim multiplayer layer (7.1).
 
 ### 4.9 Cross-world inventory and death (DECIDED principle, PROPOSED mechanics)
 
@@ -380,6 +383,15 @@ A game can join Ready Player-2 only if it meets every point (principle 19). Cont
 6. Its modding terms allow a free, non-commercial mod like this one.
 7. Enough overlap with the common language to be worth connecting (a similar genre).
 
+Added November 15, 2026 (PROPOSED; owner's claude.ai review, because principles 5 and 20 require them):
+
+8. A mod can export its world collision near a player (solid shapes, as triangles).
+9. Its player movement can collide with outside geometry (another world's triangles).
+10. It accepts input injected from outside (keys and mouse from the visited world).
+11. It can draw a 2D overlay over its own picture (the home game's HUD and menus).
+12. It can hide its own HUD.
+13. Its player character can be moved from outside, as a puppet of the visitor's home game (Claude Code's addition).
+
 Minecraft Java Edition (Fabric) and Skyrim Special Edition (SKSE) are expected to meet all seven; points 2 and 4 for Skyrim are confirmed by prototype 3 and Phase 1b.
 
 ## 12. Roadmap (DECIDED action plan, November 13, 2026; order revised November 14, 2026)
@@ -618,6 +630,10 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | 2026-11-15 | Controls and menus follow the character, not the game: the home game's keys (from its own settings) and only the avatar's own menus in every world; temporary "Skyrim menu" button in Minecraft's pause menu for testing | Principle 20. DECIDED (owner). Step 5e-1 confirmed by the owner the same day (HUD, inventory, camera) |
 | 2026-11-15 | Unified avatar rule "body once, pose per frame" for every avatar (Steve's geometry stream to become part shapes once plus per-frame transforms); overlays only for 2D personal screens (HUD, menus), never 3D bodies; two efficiency items to measure | 4.4 items 1b to 1d. PROPOSED (owner's claude.ai discussion); Claude Code's review: the gain is for multiplayer, local geometry streaming is cheap, so switch when multiplayer avatars are built |
 | 2026-11-15 | How Steve gets Minecraft movement in Skyrim (step 5e-4): while on a trip his Minecraft body stands in a new empty "away" dimension, 2048 blocks tall and aligned with Skyrim's coordinates (1 block = 70 units); Skyrim's collision streams to Minecraft as triangles, Minecraft's own physics moves him and Skyrim's player follows as a puppet (SkyCraft's method). Only on a trip; with the Y key alone Skyrim still moves him. Replaces the "limbo" parking dimension (kept only to rescue players saved in it) | Section 12 step 5e-4. PROPOSED (Claude Code); built November 15, untested |
+| 2026-11-15 | Generalize the avatar link into game-neutral roles before more games: collision export and import in one triangle format, a visitor puppet, a neutral control vocabulary (move, jump, sneak, sprint, attack, use, inventory), each world's scale and axes in its manifest, and `protocol/avatar-link.md` as part of the common language. Shared memory stays the transport for per-frame data; the message format becomes neutral. Do it in step 5d, building the Dragonborn direction on the general roles | Owner's claude.ai review; Claude Code agrees. PROPOSED |
+| 2026-11-15 | Game criteria 8 to 13 added (collision export, outside collision, injected input, 2D overlay, hiding the HUD, puppet player) | 11.4. PROPOSED |
+| 2026-11-15 | Before planning 5d: go/no-go test of Minecraft blocks as collision in Skyrim's Havok physics for the Dragonborn's movement. Evidence it can work: SkyCraft's DigPhysics.cpp already adds Minecraft's blocks to the surfaces Havok's character controller moves against (its NPCs stand on and bump into blocks). Unproven: whole Minecraft terrain, and its addresses are for Skyrim 1.7.104. If it fails, principle 5 may need an exception for that direction | Section 12 step 5d. PROPOSED |
+| 2026-11-15 | Each visiting avatar needs its own visitor body in the visited world (its own Skyrim character), not the home avatar's save | 4.8 item 4. OPEN |
 | 2026-11-13 | Two-game cap: each player runs only the visited world plus their own home game; other avatars sampled from the viewer's install | Principle 18. Resolves O20. Makes sampling models and animations required (4.4, 4.10) |
 | 2026-11-13 | Only easily moddable games, each with full support for being visited and being a home; criteria checklist added | Principle 19, 11.4. Two-role idea not adopted |
 | 2026-11-13 | Scaling rules: one adapter per game, common formats as hubs (glTF, Ogg, the common language), items described by traits with per-item rules as overrides | 4.13, section 9. Known limits recorded |

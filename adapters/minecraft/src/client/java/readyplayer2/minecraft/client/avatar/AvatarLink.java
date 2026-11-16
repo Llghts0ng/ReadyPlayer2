@@ -301,7 +301,7 @@ public final class AvatarLink {
 	}
 
 	/** Tells Skyrim about Steve's latest physics tick (feet before and after it, with its time on Skyrim's clock). */
-	public static void writeMcVisit(int flags, int teleportAck, long tickQpc, double px, double py, double pz, double cx, double cy, double cz, float tickMs) {
+	public static void writeMcVisit(int flags, int teleportAck, long tickQpc, double px, double py, double pz, double cx, double cy, double cz, float tickMs, float fovDeg) {
 		MemorySegment s = shm;
 		if (s == null) return;
 		long b = OFF_MC_VISIT;
@@ -317,6 +317,7 @@ public final class AvatarLink {
 		s.set(JAVA_DOUBLE, b + 56, cy);
 		s.set(JAVA_DOUBLE, b + 64, cz);
 		s.set(JAVA_FLOAT, b + 72, tickMs);
+		s.set(JAVA_FLOAT, b + 76, fovDeg);
 		INT.setRelease(s, b, seq + 2);
 	}
 
