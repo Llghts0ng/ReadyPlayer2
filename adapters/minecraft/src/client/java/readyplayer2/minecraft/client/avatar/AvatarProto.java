@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 10;
+	public static final int VERSION = 11;
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -69,6 +69,11 @@ public final class AvatarProto {
 	// Ours at OFF_MC_VISIT: flags (MCV_*), teleportAck (u32), tickQpc (i64), prevX..Z, curX..Z (doubles), tickMs, fovDeg (floats).
 	public static final long OFF_VISIT = OFF_OVERLAY_PIXELS + 3 * OVERLAY_SLOT_BYTES;
 	public static final long OFF_SKY_VISIT = OFF_VISIT, OFF_MC_VISIT = OFF_VISIT + 0x100;
+	// Skyrim's water around Steve at OFF_WATER_GRID (same sequence rule): originX, originZ (i32), worldId, pad (u32), then
+	// WATER_GRID_SIZE squared floats [z * size + x]: Minecraft y of the water surface over that column, NO_WATER where none.
+	public static final long OFF_WATER_GRID = OFF_VISIT + 0x200;
+	public static final int WATER_GRID_SIZE = 16;
+	public static final float NO_WATER = -1.0e30F;
 	public static final int SKY_IN_GAME = 1, SKY_LOADING = 2;
 	public static final int MCV_WANTS_TO_MOVE = 1, MCV_ON_GROUND = 2, MCV_SNEAKING = 4, MCV_SPRINTING = 8, MCV_SWIMMING = 16;
 	// Collision ring (Skyrim produces): head (u64) at +0, tail at +0x40, data from +0x80; messages as in the render ring.

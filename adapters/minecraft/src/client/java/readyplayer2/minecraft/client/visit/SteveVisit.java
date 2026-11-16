@@ -13,6 +13,7 @@ import readyplayer2.minecraft.background.VisitPlacePayload;
 import readyplayer2.minecraft.client.avatar.AvatarLink;
 import readyplayer2.minecraft.client.avatar.AvatarProto;
 import readyplayer2.minecraft.client.avatar.SkyrimControls;
+import readyplayer2.minecraft.visit.SkyrimWater;
 
 /**
  * Step 5e-4, Minecraft movement (master design principle 5): while Steve is on a trip to Skyrim (his Minecraft body is in
@@ -37,6 +38,7 @@ public final class SteveVisit {
 	private static Player lastPlayer;
 	private static long qpcFreq;
 	private static boolean moving;
+	private static boolean wasInWater;
 
 	private SteveVisit() {}
 
@@ -83,6 +85,7 @@ public final class SteveVisit {
 			freezePos = null;
 		}
 		moving = false;
+		refreshWater();
 		if (!away) return;
 		if (!wanted) {
 			// Away, but Skyrim does not drive him (Skyrim is in the back, or Steve is hidden): keep him where he is.
@@ -104,6 +107,24 @@ public final class SteveVisit {
 		if (player.isSprinting()) flags |= AvatarProto.MCV_SPRINTING;
 		if (player.isSwimming()) flags |= AvatarProto.MCV_SWIMMING;
 		publish(minecraft, player, flags);
+		boolean inWater = player.isInWater();
+		if (inWater != wasInWater) {
+			wasInWater = inWater;
+			ReadyPlayer2.LOGGER.info("Steve visit: {} Skyrim's water (feet at y {}, surface here {}, air {})", inWater ? "in" : "out of",
+				String.format("%.2f", player.getY()), String.format("%.2f", SkyrimWater.surfaceAt(player.getBlockX(), player.getBlockZ())),
+				player.getAirSupply());
+		}
+	}
+
+	/** Skyrim's water around Steve for Minecraft's physics (SkyrimWater), while Minecraft moves him in Skyrim. */
+	private static void refreshWater() {
+		if (!wanted) {
+			SkyrimWater.clear();
+			return;
+		}
+		float[] surface = new float[AvatarProto.WATER_GRID_SIZE * AvatarProto.WATER_GRID_SIZE];
+		int[] origin = AvatarLink.readWaterGrid(surface);
+		if (origin != null) SkyrimWater.set(origin[0], origin[1], AvatarProto.WATER_GRID_SIZE, surface);
 	}
 
 	private static void place(LocalPlayer player, AvatarLink.SkyVisit sky) {

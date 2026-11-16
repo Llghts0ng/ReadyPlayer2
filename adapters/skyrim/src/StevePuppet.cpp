@@ -8,7 +8,7 @@
 // License; see third_party/skycraft.md. Changes for Ready Player-2 are GPL-3.0-or-later. Kept: the teleport handshake
 // (Skyrim decides where he is after doors, loads and fast travel; Minecraft waits there until Skyrim's ground has
 // arrived), the puppet itself, Skyrim taking him over for furniture, horses and kill moves, Minecraft's crouch as Skyrim's
-// sneak, and the interpolation of Minecraft's 20-a-second physics ticks on Skyrim's own frame clock. Left out: water,
+// sneak, the interpolation of Minecraft's 20-a-second physics ticks on Skyrim's own frame clock, and the water grid. Left out:
 // combat, digging, camera driving (our SteveCamera.cpp), diagnostics.
 
 #include "StevePuppet.h"
@@ -211,6 +211,43 @@ namespace StevePuppet
 			retry = 0.3f;  // the animation may refuse (mid-jump); try again in a moment
 		}
 
+		// Skyrim's water surface over the block columns around Steve, so Minecraft swims, floats and drowns in Skyrim's
+		// lakes and rivers (SkyCraft's WriteWaterGrid). Like SkyCraft, the cell's own lookup is used: SkyCraft found
+		// TES::GetWaterHeight missing from the 1.7 address library.
+		void WriteWaterGrid(RE::PlayerCharacter* a_player, const McSpace::Vec& a_centre)
+		{
+			auto* tes = RE::TES::GetSingleton();
+			auto* cell = a_player->GetParentCell();
+			if (!tes || !cell) return;
+			static AvatarLink::WaterGrid grid{};
+			constexpr int                kSize = AvatarLink::kWaterGridSize;
+			grid.originX = int(std::floor(a_centre.x)) - kSize / 2;
+			grid.originZ = int(std::floor(a_centre.z)) - kSize / 2;
+			grid.worldId = gWorldId;
+			const float probeZ = float(a_centre.y * McSpace::kUnitsPerBlock);
+			int         wet = 0;
+			for (int dz = 0; dz < kSize; ++dz) {
+				for (int dx = 0; dx < kSize; ++dx) {
+					auto pos = McSpace::McToSky(grid.originX + dx + 0.5, a_centre.y, grid.originZ + dz + 0.5);
+					pos.z = probeZ;
+					auto* columnCell = cell->IsInteriorCell() ? cell : tes->GetCell(pos);
+					float h = -std::numeric_limits<float>::max();
+					if (columnCell) columnCell->GetWaterHeight(pos, h);
+					const bool water = std::isfinite(h) && h > -1.0e6f;  // no water reads as a huge negative height (or NaN)
+					grid.surface[dz * kSize + dx] = water ? float(h / McSpace::kUnitsPerBlock) : AvatarLink::kNoWater;
+					wet += water;
+				}
+			}
+			AvatarLink::WriteWaterGrid(grid);
+			static int lastWet = -1;
+			if ((wet > 0) != (lastWet > 0)) {
+				SKSE::log::info("Steve puppet: {} ({} of {} columns around Steve; surface at Minecraft y {:.2f}, Steve's feet at {:.2f})",
+					wet ? "Skyrim water near Steve" : "no Skyrim water near Steve", wet, kSize * kSize,
+					grid.surface[(kSize / 2) * kSize + kSize / 2], a_centre.y);
+			}
+			lastWet = wet;
+		}
+
 		void PerFrame(RE::PlayerCharacter* a_player, float a_delta)
 		{
 			auto*      ui = RE::UI::GetSingleton();
@@ -332,6 +369,10 @@ namespace StevePuppet
 			// Skyrim's ground around Steve, while Minecraft wants it.
 			gSettle -= a_delta;
 			if (wanted && !loading && cell && gSettle <= 0.0f) SkyrimCollision::Update(puppet ? feetMc : skyMc);
+
+			// Skyrim's water around Steve, every third frame (as SkyCraft).
+			static int waterFrame = 0;
+			if (wanted && !loading && cell && ++waterFrame % 3 == 0) WriteWaterGrid(a_player, puppet ? feetMc : skyMc);
 		}
 
 		struct PlayerUpdateHook

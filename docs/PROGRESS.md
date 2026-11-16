@@ -29,7 +29,7 @@ The RP2 3 - Skyrim test shortcut installs the newest built plugin before startin
 
 **Now: step 5, avatar rendering** (master design section 12 and 4.4, item 1a). Method PROPOSED: pose streaming
 (the home game animates the parked character and streams the skeleton pose; the visited world draws the sampled
-body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed on land by the owner; water next** (see the newest session entry). Then lighting, then 5d.
+body). Owner's requirement (DECIDED): avatars move exactly as in their home game. Step 5a **finished**. Method DECIDED (owner delegated): Steve in Skyrim by geometry streaming from SkyCraft, Dragonborn in Minecraft by pose streaming. Steps 5b and 5c **confirmed by the owner** (Steve in Skyrim, moving like Steve; Y key). **Now: 5e, being Steve in Skyrim exactly like Minecraft** (owner; plan in Tasks). 5e-1 confirmed, with controls following the character (principle 20). **5e-4, Minecraft movement: confirmed on land by the owner; water built, waiting for the owner's test** (see the newest session entry). Then lighting, then 5d.
 
 Every step follows the same loop: Claude builds one piece, the owner tests it and reports, Claude
 fixes it, commits, and updates this file.
@@ -87,7 +87,7 @@ Steps after Phase 1b (master design section 12):
     - [ ] 5e-3. Sounds: the Dragonborn's own sounds muted; Steve's own sounds from Minecraft (footsteps, hurt, eat, swing);
       Minecraft's world sounds stay off, Skyrim's world sounds stay on.
     - [ ] Bug (owner, November 15): an object grabbed with right click floats in place instead of following Steve (third person).
-    - [~] 5e-4 (owner confirmed on land, November 15; water still to do). Minecraft movement (principle 5 changed): Skyrim's collision fed into Minecraft's, the Skyrim character
+    - [~] 5e-4 (owner confirmed on land, November 15; water built November 15, untested). Minecraft movement (principle 5 changed): Skyrim's collision fed into Minecraft's, the Skyrim character
       moved where Minecraft puts him (SkyCraft: CollisionField, PlayerPuppet, Collision.cpp, SkyCollision.java).
     - [ ] 5e-5. The rest of Steve: hunger and eating, bows, shields, item use; then Skyrim lighting on Steve.
   - [ ] 5d. Dragonborn in Minecraft (sampled body, posed by Skyrim).
@@ -97,6 +97,34 @@ Waiting on the owner:
 - [ ] Decide whether donations for server costs are allowed (section 5, server phase 3).
 
 ## Sessions
+
+### 2026-11-15 (night): step 5e-4, water for Steve in Skyrim (built, untested)
+
+**Done**
+- Adapted SkyCraft's water grid (`third_party/skycraft.md`). Skyrim plugin: every third frame `StevePuppet.cpp` asks
+  Skyrim for the water height over the 16 x 16 block columns around Steve (each column's cell lookup) and writes it to
+  shared memory (avatar link version 11; the grid sits in the visit area, `kOffVisit + 0x200`).
+- Minecraft: `SkyrimWater` (main code, so the built-in server's copy of Steve runs out of air and drowns too) and two
+  mixins, `EntityFluidInteractionMixin` and `EntitySwimMixin`: wherever the away dimension has air below Skyrim's water
+  surface, entities treat it as Minecraft water (swim, float, sprint-swim, air bubbles, drowning, splashes). No blocks
+  change. `SteveVisit` refreshes the map each tick while Minecraft moves Steve and clears it otherwise.
+- Logs: Skyrim says "Skyrim water near Steve" / "no Skyrim water near Steve" (with the surface height); Minecraft says
+  "Steve visit: in / out of Skyrim's water" (feet, surface, air).
+- Both build. The mixins are only checked when Minecraft starts.
+
+**Broken or unknown**
+- Untested. UNVERIFIED: that Skyrim's cell water lookup also finds placed water (some rivers and ponds are separate water
+  objects at their own height); if Steve walks along a river bed, the Skyrim log line will show "no water".
+- Skyrim may still count its own breath while Steve is under water (its hidden body is under water too); Steve's
+  Minecraft air (about 15 seconds) should run out first. If Skyrim health drops under water, that is the cause.
+- On a real (not single-player) server Steve swims but does not drown yet (the server has no Skyrim link).
+- Left out: placed Minecraft water flowing over Skyrim's ground (SkyCraft's FlowingFluidMixin), the log-pile sinking.
+
+**Next: owner test of water.** Start with the RP2 shortcuts, travel to Skyrim (`/bridge portal skyrim`), press Y, walk
+into a lake or river. Expected: Steve slows and floats as in Minecraft water; Space swims up; sprinting under water
+sprint-swims; air bubbles appear on Minecraft's HUD and he takes drowning damage when they run out; he climbs out at the
+shore. Send what differs and both logs (Skyrim: Documents\My Games\Skyrim Special Edition\SKSE\ReadyPlayer2.log;
+Minecraft: adapters\minecraft\run\logs\latest.log). Then the grabbed-object bug and 5e-2.
 
 ### 2026-11-15 (evening): step 5e-4, Minecraft movement for Steve in Skyrim (owner test 1: mostly good)
 

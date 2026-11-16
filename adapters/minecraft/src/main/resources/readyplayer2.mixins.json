@@ -4,7 +4,9 @@
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
 		"PlayerEdgeMixin",
-		"MinecraftServerFlightMixin"
+		"MinecraftServerFlightMixin",
+		"EntityFluidInteractionMixin",
+		"EntitySwimMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

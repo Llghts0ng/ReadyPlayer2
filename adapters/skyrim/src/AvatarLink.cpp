@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 10;
+		constexpr std::uint32_t kVersion = 11;
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -61,7 +61,7 @@ namespace AvatarLink
 		// Step 5e-4: the visit state (Skyrim's at +0, Minecraft's at +0x100, each led by a u32 sequence number that is odd
 		// while being written) and the collision ring (Skyrim -> Minecraft; SkyCraft's layout: head, tail, data).
 		constexpr std::uint64_t kOffVisit = kOffOverlayPixels + 3 * kOverlaySlotBytes;
-		constexpr std::uint64_t kOffSkyVisit = kOffVisit, kOffMcVisit = kOffVisit + 0x100;
+		constexpr std::uint64_t kOffSkyVisit = kOffVisit, kOffMcVisit = kOffVisit + 0x100, kOffWaterGrid = kOffVisit + 0x200;
 		constexpr std::uint64_t kOffCollision = kOffVisit + 0x1000;
 		constexpr std::uint64_t kCollisionBytes = 32ull << 20;
 		constexpr std::uint64_t kColHead = 0x00, kColTail = 0x40, kColData = 0x80;
@@ -437,6 +437,19 @@ namespace AvatarLink
 		seq.store(s + 1, std::memory_order_relaxed);  // odd: being written
 		std::atomic_thread_fence(std::memory_order_release);
 		std::memcpy(gView + kOffSkyVisit + 8, &a_visit, sizeof(a_visit));
+		seq.store(s + 2, std::memory_order_release);
+	}
+
+	static_assert(sizeof(WaterGrid) + 8 <= 0xE00);
+
+	void WriteWaterGrid(const WaterGrid& a_grid)
+	{
+		if (!gView) return;
+		auto       seq = std::atomic_ref<std::uint32_t>(*reinterpret_cast<std::uint32_t*>(gView + kOffWaterGrid));
+		const auto s = seq.load(std::memory_order_relaxed);
+		seq.store(s + 1, std::memory_order_relaxed);  // odd: being written
+		std::atomic_thread_fence(std::memory_order_release);
+		std::memcpy(gView + kOffWaterGrid + 8, &a_grid, sizeof(a_grid));
 		seq.store(s + 2, std::memory_order_release);
 	}
 

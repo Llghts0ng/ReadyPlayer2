@@ -96,6 +96,17 @@ namespace AvatarLink
 		float         fovDeg;               // Minecraft's vertical field of view now (its setting times its sprint and speed modifier)
 	};
 	bool ReadMcVisit(McVisit& a_out);  // false: nothing consistent to read (or no Minecraft)
+	// Skyrim's water (lakes, rivers, the sea) over the block columns around Steve, so Minecraft swims in it (SkyCraft's
+	// WaterGrid). surface[z * size + x]: Minecraft y of the water surface over column (originX + x, originZ + z).
+	constexpr int   kWaterGridSize = 16;
+	constexpr float kNoWater = -1.0e30f;
+	struct WaterGrid
+	{
+		std::int32_t  originX, originZ;
+		std::uint32_t worldId, pad;
+		float         surface[kWaterGridSize * kWaterGridSize];
+	};
+	void WriteWaterGrid(const WaterGrid& a_grid);
 	// Collision ring (Skyrim -> Minecraft): SkyCraft's ColType messages. False: the ring is full right now.
 	enum ColType : std::uint32_t { kColPad = 0, kColClear = 1, kColTris = 3 };
 	bool WriteCollision(ColType a_type, const void* a_payload, std::uint32_t a_bytes);

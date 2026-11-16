@@ -300,6 +300,26 @@ public final class AvatarLink {
 		return null;
 	}
 
+	/**
+	 * Skyrim's latest water grid around Steve into {@code surface} (WATER_GRID_SIZE squared floats); returns
+	 * {originX, originZ}, or null if there is none yet (or it was being written three times running).
+	 */
+	public static int[] readWaterGrid(float[] surface) {
+		MemorySegment s = shm;
+		if (s == null || !active()) return null;
+		long b = OFF_WATER_GRID;
+		for (int attempt = 0; attempt < 3; attempt++) {
+			int seq1 = (int) INT.getAcquire(s, b);
+			if (seq1 == 0) return null;  // Skyrim has not written one yet
+			if ((seq1 & 1) != 0) continue;
+			int originX = s.get(JAVA_INT, b + 8), originZ = s.get(JAVA_INT, b + 12);
+			for (int i = 0; i < surface.length; i++) surface[i] = s.get(JAVA_FLOAT, b + 24 + i * 4L);
+			java.lang.invoke.VarHandle.loadLoadFence();
+			if ((int) INT.getAcquire(s, b) == seq1) return new int[] { originX, originZ };
+		}
+		return null;
+	}
+
 	/** Tells Skyrim about Steve's latest physics tick (feet before and after it, with its time on Skyrim's clock). */
 	public static void writeMcVisit(int flags, int teleportAck, long tickQpc, double px, double py, double pz, double cx, double cy, double cz, float tickMs, float fovDeg) {
 		MemorySegment s = shm;
