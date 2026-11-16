@@ -130,7 +130,8 @@ static class MinecraftModelSampler
 		// with the Java that Minecraft's launcher installs.
 		var java = Directory.GetFiles(Path.Combine(repo, "Tools"), "java.exe", SearchOption.AllDirectories).FirstOrDefault();
 		if (java == null) { Console.WriteLine("Steve: no Java found in Tools\\ (see docs\\setup.md)."); return false; }
-		var start = new ProcessStartInfo(java) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+		// Working folder: the cache, since Minecraft's logger writes a logs folder where it runs.
+		var start = new ProcessStartInfo(java) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(output)! };
 		start.ArgumentList.Add("-cp");
 		start.ArgumentList.Add(classPath);
 		start.ArgumentList.Add(source);
