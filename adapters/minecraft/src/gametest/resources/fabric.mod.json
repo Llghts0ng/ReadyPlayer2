@@ -1,0 +1,18 @@
+{
+	"schemaVersion": 1,
+	"id": "readyplayer2-gametest",
+	"version": "1.0.0",
+	"name": "Ready Player-2 automated tests",
+	"description": "Automated client game tests with screenshots (test runs only; never shipped).",
+	"license": "GPL-3.0-or-later",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"readyplayer2.minecraft.gametest.AvatarGameTest"
+		]
+	},
+	"depends": {
+		"readyplayer2": "*",
+		"fabric-client-gametest-api-v1": "*"
+	}
+}

@@ -84,3 +84,15 @@ jar {
 	}
 }
 
+
+// Automated client game tests with screenshots (owner approved, November 16, 2026): source set src/gametest, run with
+// "gradlew runClientGameTest" or scripts\check-all.ps1 -GameTest. Test runs only; never part of the mod jar.
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "readyplayer2-gametest"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}

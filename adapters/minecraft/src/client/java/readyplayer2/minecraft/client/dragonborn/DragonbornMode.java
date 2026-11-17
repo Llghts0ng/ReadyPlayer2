@@ -158,10 +158,41 @@ public final class DragonbornMode {
 				angles.get(angles.size() / 2), headY);
 	}
 
+	// --- TEST ONLY: hooks for the automated client game tests (src/gametest; scripts\check-all.ps1) ---
+
+	/** A pose to use instead of Skyrim's (null: Skyrim's). Raise its frame number to apply a change. */
+	public static AvatarLink.@org.jspecify.annotations.Nullable PoseFrame testPose;
+
+	/** Shows the given body ("dragonborn" or "steve"), as the chat command would. */
+	public static void testShow(String which) {
+		if (!(on && which.equals(shown))) toggle(Minecraft.getInstance(), which);
+	}
+
+	/** Back to the normal player body. */
+	public static void testHide() {
+		if (on) toggle(Minecraft.getInstance(), shown);
+	}
+
+	/** The body being shown, or null. */
+	public static @org.jspecify.annotations.Nullable DragonbornModel testModel() {
+		return on && renderer != null ? renderer.model() : null;
+	}
+
+	private static boolean readPose() {
+		AvatarLink.PoseFrame source = testPose;
+		if (source == null) return AvatarLink.readPose(pose);
+		pose.skeletonVersion = source.skeletonVersion;
+		pose.boneCount = source.boneCount;
+		pose.frame = source.frame;
+		pose.names = source.names;
+		System.arraycopy(source.bones, 0, pose.bones, 0, source.boneCount * 8);
+		return true;
+	}
+
 	/** Each joint's matrix in model space: from Skyrim's newest pose where it sends that bone, else the rest pose. */
 	private static Matrix4f[] currentPose(Minecraft client) {
 		DragonbornModel model = renderer.model();
-		if (!AvatarLink.readPose(pose) || pose.boneCount == 0) return mappedVersion < 0 ? renderer.rest() : posed;
+		if (!readPose() || pose.boneCount == 0) return mappedVersion < 0 ? renderer.rest() : posed;
 		if (pose.skeletonVersion != mappedVersion) {
 			Map<String, Integer> byName = new HashMap<>();
 			for (int i = 0; i < pose.boneCount; i++) byName.put(pose.names[i], i);

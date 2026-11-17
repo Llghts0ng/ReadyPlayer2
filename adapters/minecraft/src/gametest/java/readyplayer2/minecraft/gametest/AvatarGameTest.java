@@ -1,0 +1,110 @@
+package readyplayer2.minecraft.gametest;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import readyplayer2.minecraft.client.avatar.AvatarLink;
+import readyplayer2.minecraft.client.dragonborn.DragonbornMode;
+import readyplayer2.minecraft.client.dragonborn.DragonbornModel;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Automated Minecraft check (owner approved, November 16, 2026): draws the avatars in a fresh test world and saves
+ * screenshots for Claude Code to look at before the owner tests. Run with {@code scripts\check-all.ps1 -GameTest}
+ * (or {@code gradlew runClientGameTest}); screenshots land in {@code build\run\clientGameTest\screenshots}.
+ *
+ * <p>Pictures: 1 plain Steve; 2 the Dragonborn at rest; 3 the Dragonborn with a fake Skyrim pose that only has the bones
+ * Skyrim's live skeleton really sends (no fingers or toes), right arm raised: hand and fingers must stay on the arm
+ * (the stretching bug of November 16); 4 the sampled Steve drawn by the same drawer.
+ */
+public class AvatarGameTest implements FabricClientGameTest {
+	/** The bones Skyrim's live third-person skeleton sends (plugin 0.18 log, November 16, 2026), minus the non-body nodes. */
+	private static final Set<String> SKYRIM_LIVE_BONES = Set.of(
+			"NPC Root [Root]", "NPC COM [COM ]", "NPC Pelvis [Pelv]", "NPC L Thigh [LThg]", "NPC L Calf [LClf]", "NPC L Foot [Lft ]",
+			"NPC R Thigh [RThg]", "NPC R Calf [RClf]", "NPC R Foot [Rft ]", "NPC Spine [Spn0]", "NPC Spine1 [Spn1]", "NPC Spine2 [Spn2]",
+			"NPC Neck [Neck]", "NPC Head [Head]", "NPC R Clavicle [RClv]", "NPC R UpperArm [RUar]", "NPC R Forearm [RLar]",
+			"NPC R Hand [RHnd]", "NPC R UpperarmTwist1 [RUt1]", "NPC R UpperarmTwist2 [RUt2]", "NPC L Clavicle [LClv]",
+			"NPC L UpperArm [LUar]", "NPC L Forearm [LLar]", "NPC L Hand [LHnd]", "NPC L UpperarmTwist1 [LUt1]",
+			"NPC L UpperarmTwist2 [LUt2]");
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		try (TestSingleplayerContext world = context.worldBuilder().create()) {
+			world.getConnection().waitForChunksRender();
+			context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+			context.waitTicks(20);
+			context.takeScreenshot("rp2-1-steve-vanilla");
+
+			context.runOnClient(client -> DragonbornMode.testShow("dragonborn"));
+			context.waitTicks(10);
+			context.takeScreenshot("rp2-2-dragonborn-rest");
+
+			context.runOnClient(client -> DragonbornMode.testPose = raisedArmPose(DragonbornMode.testModel()));
+			context.waitTicks(10);
+			context.takeScreenshot("rp2-3-dragonborn-skyrim-bones-arm-raised");
+			DragonbornMode.testPose = null;
+
+			context.runOnClient(client -> DragonbornMode.testShow("steve"));
+			context.waitTicks(10);
+			context.takeScreenshot("rp2-4-sampled-steve");
+
+			context.runOnClient(client -> DragonbornMode.testHide());
+		}
+	}
+
+	/**
+	 * A pose like Skyrim's: only {@link #SKYRIM_LIVE_BONES}, in model space, the right upper arm turned forward and up
+	 * by 80 degrees (the forearm and hand, which Skyrim does send, turn with it; the fingers, which it does not, must
+	 * follow by the drawer's rule).
+	 */
+	private static AvatarLink.PoseFrame raisedArmPose(DragonbornModel model) {
+		if (model == null) throw new IllegalStateException("the Dragonborn's body is not shown");
+		int n = model.jointNames.length;
+		Matrix4f[] world = new Matrix4f[n];
+		String arm = "NPC R UpperArm [RUar]";
+		for (int j : model.parentsFirst) {
+			int p = model.parentJoint[j];
+			if (model.jointNames[j].equals(arm)) {
+				Matrix4f rest = model.restWorld[j];
+				Vector3f pivot = rest.getTranslation(new Vector3f());
+				// Turn about the shoulder, around the model's X axis (forward and up).
+				world[j] = new Matrix4f().translation(pivot).rotateX((float) Math.toRadians(-80)).translate(pivot.negate(new Vector3f())).mul(rest);
+			} else if (p >= 0 && world[p] != null) {
+				world[j] = new Matrix4f(world[p]).mul(model.restFromParent[j]);
+			} else {
+				world[j] = new Matrix4f(model.restWorld[j]);
+			}
+		}
+		List<String> names = new ArrayList<>();
+		List<Matrix4f> bones = new ArrayList<>();
+		for (int j = 0; j < n; j++) {
+			if (SKYRIM_LIVE_BONES.contains(model.jointNames[j])) {
+				names.add(model.jointNames[j]);
+				bones.add(world[j]);
+			}
+		}
+		AvatarLink.PoseFrame frame = new AvatarLink.PoseFrame();
+		frame.skeletonVersion = 9001;
+		frame.boneCount = names.size();
+		frame.frame = 1;
+		frame.names = names.toArray(String[]::new);
+		Vector3f t = new Vector3f();
+		Quaternionf q = new Quaternionf();
+		for (int i = 0; i < names.size(); i++) {
+			bones.get(i).getTranslation(t);
+			bones.get(i).getNormalizedRotation(q);
+			int o = i * 8;
+			frame.bones[o] = t.x; frame.bones[o + 1] = t.y; frame.bones[o + 2] = t.z;
+			frame.bones[o + 3] = q.x; frame.bones[o + 4] = q.y; frame.bones[o + 5] = q.z; frame.bones[o + 6] = q.w;
+			frame.bones[o + 7] = 1f;
+		}
+		return frame;
+	}
+}

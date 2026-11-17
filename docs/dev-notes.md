@@ -109,3 +109,6 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 - `scripts\pose-check.ps1`: Minecraft's pose sender maths against `steve.glb`, using Minecraft's own classes from the
   launcher install (no game started). Must print 0 differences; keep `scripts/pose-check/PoseCheck.java` in step with
   `StevePoseSender.java`.
+- `scripts\check-all.ps1` (add `-GameTest` for the automated Minecraft screenshots): run it after every change, before
+  asking the owner to test, and look at the screenshots. Add a check there for every new self-check or pitfall.
+- `scripts\collect-logs.ps1`: after the owner tests, read the logs with it (short, repeats folded).
