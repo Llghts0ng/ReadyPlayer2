@@ -53,8 +53,10 @@ Postponed by the owner:
 - [~] GitHub: no push and no new repository until the owner says otherwise (local commits only).
 
 Tooling (owner, November 16: "do all"):
-- [ ] Log collector script; automatic checks after each build; automated Minecraft screenshots (Fabric client game
-  tests). Then a Minecraft test-menu button and a Skyrim help key (owner asked, "if easy").
+- [x] Log collector (`scripts\collect-logs.ps1`), checked on the owner's logs.
+- [ ] `scripts\check-all.ps1` and the Minecraft client game test (`src/gametest`, screenshots): written, NOT YET BUILT
+  OR RUN (the owner was testing). First run: `scripts\check-all.ps1 -GameTest`, fix what fails, look at the 4 pictures.
+- [ ] Then a Minecraft test-menu button and a Skyrim help key (owner asked, "if easy").
 
 Waiting on the owner:
 - [ ] Confirm master design 8.1 setup choices (PROPOSED).
