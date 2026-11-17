@@ -676,6 +676,7 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | 2026-11-13 | Damage crosses worlds as a share of health plus a type, with a defense cap (default 50%); the visited world decides death | 4.12. PROPOSED (O16); visitor death in Skyrim PROPOSED (O17) |
 | 2026-11-13 | Avatars may use sampled models, not only original ones | 4.4. Original models stay as the PROPOSED fallback for viewers without the source game and for animation. *Fallback superseded by principle 16* |
 | 2026-11-16 | Live exporter format (5d-5b): every model Minecraft draws for the player is its own set of bones (body parts keep their plain names, others get the model's name in front); held items ride rigidly on the hand bone; dye and tint colours travel as vertex colours (COLOR_0); the hurt flash travels as an overlay flag in the pose (link version 15) | `protocol/avatar-link.md` sections 4, 6 and 9. PROPOSED (Claude Code) |
+| 2026-11-16 | Build order after Steve moves to the shared method: first the Dragonborn really working in Minecraft (playable, not only drawn), then the Skyrim multiplayer layer | Section 12; `docs/PROGRESS.md`. DECIDED (owner) |
 
 ## 17. How We Use This Document
 

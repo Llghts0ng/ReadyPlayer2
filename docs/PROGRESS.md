@@ -21,7 +21,8 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **Checking:** run `scripts\check-all.ps1 -GameTest` after every change (10 checks incl. 6 Minecraft screenshots; all pass).
 - **5d-5b passed (owner, November 16: "I think everything else is working good"):** Minecraft's live exporter writes
   Steve's appearance file from what Minecraft draws (own skin, armour with trims and dye, held items, shield, cape; hurt
-  flash as a pose flag). **Next to build:** remove the old triangle path, then the Skyrim multiplayer layer (owner's order).
+  flash as a pose flag). **Next to build:** remove the old triangle path (5d-5c), then the Dragonborn really working in Minecraft (owner,
+  November 16), then the Skyrim multiplayer layer.
 - Current versions: Skyrim plugin 0.19, avatar link 15, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
