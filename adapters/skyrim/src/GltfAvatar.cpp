@@ -43,6 +43,9 @@ namespace GltfAvatar
 			std::vector<std::string> jointNames;
 			std::vector<Mat>         inverseBind;
 			std::vector<Mat>         rest;  // each joint's matrix in model space at rest (inverse of its bind matrix)
+			std::vector<int>         parent;          // nearest ancestor that is a joint, or -1
+			std::vector<Mat>         restFromParent;  // rest pose relative to that parent (or in model space without one)
+			std::vector<std::size_t> parentsFirst;    // joint order with parents before children
 			std::vector<Part>        parts;
 			std::unordered_map<std::uint32_t, AvatarLink::Texture> textures;
 		};
@@ -148,6 +151,27 @@ namespace GltfAvatar
 				model->inverseBind.push_back(ibm);
 				model->rest.push_back(Invert(ibm));
 			}
+			// Each joint's nearest joint ancestor, for joints the pose does not include (they follow it).
+			const cgltf_size jointCount = skin.joints_count;
+			model->parent.assign(jointCount, -1);
+			for (cgltf_size j = 0; j < jointCount; ++j) {
+				for (const cgltf_node* n = skin.joints[j]->parent; n && model->parent[j] < 0; n = n->parent) {
+					for (cgltf_size k = 0; k < jointCount; ++k) {
+						if (skin.joints[k] == n) {
+							model->parent[j] = static_cast<int>(k);
+							break;
+						}
+					}
+				}
+			}
+			std::vector<int> depth(jointCount, 0);
+			for (cgltf_size j = 0; j < jointCount; ++j) {
+				for (int p = model->parent[j]; p >= 0 && depth[j] <= static_cast<int>(jointCount); p = model->parent[p]) ++depth[j];
+				const int p = model->parent[j];
+				model->restFromParent.push_back(p < 0 ? model->rest[j] : Multiply(Invert(model->rest[p]), model->rest[j]));
+				model->parentsFirst.push_back(j);
+			}
+			std::stable_sort(model->parentsFirst.begin(), model->parentsFirst.end(), [&](std::size_t a, std::size_t b) { return depth[a] < depth[b]; });
 			std::unordered_map<cgltf_image*, std::uint32_t> imageIds;
 			for (cgltf_size m = 0; m < data->meshes_count; ++m) {
 				for (cgltf_size p = 0; p < data->meshes[m].primitives_count; ++p) {
@@ -211,12 +235,18 @@ namespace GltfAvatar
 
 		void Skin()
 		{
-			std::vector<Mat> skinning(gModel->jointNames.size());
-			for (std::size_t j = 0; j < skinning.size(); ++j) {
-				const int  b = j < gJointToBone.size() ? gJointToBone[j] : -1;
-				const Mat& world = (b >= 0 && b < static_cast<int>(gPose.bones.size())) ? FromBone(gPose.bones[b]) : gModel->rest[j];
-				skinning[j] = Multiply(world, gModel->inverseBind[j]);
+			// Each joint's matrix: from the pose, or (joints the pose lacks) following its nearest parent joint with its rest
+			// offset, so fingers move with the hand (protocol/avatar-link.md section 6). Parents first.
+			std::vector<Mat> world(gModel->jointNames.size());
+			for (const auto j : gModel->parentsFirst) {
+				const int b = j < gJointToBone.size() ? gJointToBone[j] : -1;
+				const int p = gModel->parent[j];
+				if (b >= 0 && b < static_cast<int>(gPose.bones.size())) world[j] = FromBone(gPose.bones[b]);
+				else if (p >= 0) world[j] = Multiply(world[p], gModel->restFromParent[j]);
+				else world[j] = gModel->rest[j];
 			}
+			std::vector<Mat> skinning(world.size());
+			for (std::size_t j = 0; j < skinning.size(); ++j) skinning[j] = Multiply(world[j], gModel->inverseBind[j]);
 			std::vector<AvatarLink::Batch>  batches;
 			std::vector<AvatarLink::Vertex> vertices;
 			for (const auto& part : gModel->parts) {

@@ -125,6 +125,11 @@ namespace PoseSender
 			gNames.swap(gScratchNames);
 			++gVersion;
 			SKSE::log::info("Pose sender: skeleton version {}, {} bones (root \"{}\")", gVersion, gNames.size(), root->name.c_str());
+			if (gVersion <= 3) {  // which bones the live skeleton has (owner's test: no fingers or toes arrived)
+				std::string list;
+				for (const auto& n : gNames) list += (list.empty() ? "" : " | ") + n;
+				SKSE::log::info("Pose sender: bones: {}", list);
+			}
 		}
 
 		gBones.resize(nodes.size());

@@ -145,24 +145,20 @@ Waiting on the owner:
 The owner's test queue, most important first. Each line says how to test and what to send back; the session entry
 named in brackets has the full instructions. Tick a line when the owner has reported on it.
 
-1. [ ] **5d-5a, Steve by the shared method (N key).** First try (November 16): Skyrim ran without the plugin because Steam
-   was not open yet (the RP2 3 shortcut now opens Steam first); try again. Both games (the hub is not needed), Skyrim plugin 0.17. Start Skyrim
-   (RP2 3) and Minecraft (RP2 2); open a world in Minecraft, load a save in Skyrim. In Skyrim press Y (Steve shown), go to
-   third person, walk, run, sneak, jump, swing. Press N: Steve is now drawn by the new method (his appearance file plus
-   his pose from Minecraft). Press N again to go back. Expected: the two look the same and move the same, except that the
-   new one has the default Steve skin (not yours), no armour, no held item and no red flash when hurt (5d-5b adds those).
-   Send: a screenshot of each (same spot), anything that differs in movement, and Skyrim's log lines "Shared avatar
-   drawer" (one is a check: "from 0.00 to about 1.9 blocks high"). [Session 2026-11-16 (7)]
-2. [ ] **5d-3, the Dragonborn in Minecraft moves exactly as in Skyrim.** Both games, side by side in windows (the hub is
-   not needed). Start Skyrim (RP2 3, installs plugin 0.17) and load a save outdoors; start Minecraft (RP2 2) and open a
-   world. In Minecraft: press F3+P once (stops Minecraft pausing when its window is not in front), type `/dragonborn`,
-   press F5 to see yourself. Then click into Skyrim and play: walk, run, sprint, sneak, jump, draw a weapon, attack,
-   power attack, sheathe, cast a spell, look around. Expected: the Dragonborn in Minecraft does every one of those
-   animations at the same moment, standing in place (he does not walk around Minecraft yet; where he stands and faces is
-   still Steve's). A chat line in Minecraft says how many bones matched, with a check: "median bone turn ... (expected
-   well under 45)" and "head at ... (expected about 1.7)". Send: a screenshot or two of him mid-animation (ideally both
-   windows), that chat line, anything that looks twisted, mirrored or delayed, and both logs (Skyrim's "Pose sender"
-   lines; Minecraft's "Dragonborn" lines in `adapters\minecraft\run\logs\latest.log`). [Session 2026-11-16 (5)]
+1. [ ] **5d-3 again (fixes from the first test), the Dragonborn copies Skyrim.** First test (November 16): poses arrive,
+   maths right (head at 1.72), but only 23 of his 59 bones were in Skyrim's pose, and the rest stayed behind, so fingers
+   and feet stretched. Fixed (plugin 0.18): missing bones now follow their parent bone. Steps as before: RP2 2 (Minecraft,
+   open a world, F3+P, `/dragonborn`, F5 until you see his front), RP2 3 (Skyrim, outdoor save), U in Skyrim, Alt+Tab to
+   Minecraft and watch. Expected: no stretching; hands and feet move with the arms and legs (fingers do not bend yet).
+   Then `/dragonborn` again to switch him off. Just say "done": Claude Code reads the logs (they now list the bones).
+2. [ ] **5d-5a again, on a trip (N key fixed).** First test: N worked only once (Minecraft took the key while Steve was
+   shown; fixed in 0.18), and it was not on a trip, so Steve moved and fought by Skyrim's rules: Claude Code's mistake in
+   the steps, not a regression (Minecraft's movement and combat only run on a trip). Steps: RP2 1 (hub), RP2 2
+   (Minecraft, open a world), RP2 3 (Skyrim, load a save). In Minecraft type `/bridge portal skyrim`: Skyrim comes to the
+   front. Press Y, then F5 for third person. Walk, sprint (Ctrl) and jump, swim, hit something: it should all feel like
+   Minecraft again (as in your earlier tests). Press N: the new Steve; same moves. Press N again: the old Steve must come
+   back. Expected: both look and move the same (new one: default skin, no held item, no red flash). Screenshots of each,
+   then say "done".
 3. [x] **5d-4 extra, one drawer for every character (`/dragonborn steve`).** Owner, November 16: "still Steve, just with no
    animations": as expected (the Dragonborn's drawer draws the sampled Steve; nothing poses him in Minecraft). Quick, only Minecraft. In a world:
    `/dragonborn steve`, F5. Expected: Steve exactly as Minecraft draws him (default skin), but built by the importer from
@@ -192,6 +188,35 @@ named in brackets has the full instructions. Tick a line when the owner has repo
    Steve stutters or the controls briefly return to the Dragonborn.
 
 ## Sessions
+
+### 2026-11-16 (9): owner's tests of 5d-3 and 5d-5a; fixes (Skyrim plugin 0.18), retests queued
+
+**Owner's tests**
+- 5d-3: "his fingers and feet don't move with the body, so the model stretches". Logs: poses arrive (about 600 in 10 s,
+  9 microseconds each), maths right (head at 1.72 blocks), but Skyrim's live skeleton has only 50 bones and only 23 of the
+  body's 59 joints matched; the other 36 stayed at their rest position in space. The bone list also changes as he draws
+  and sheathes (weapon nodes): harmless, the drawer re-matches.
+- 5d-5a: (1) combat, swimming, sprint-jump felt like Skyrim: the test was not on a trip, and without a trip Skyrim moves
+  Steve; Claude Code's mistake in the test steps, nothing regressed. (2) N worked once (Steve hidden) but not again with
+  Steve shown: Minecraft 26.3 lists its F3 debug shortcuts as bindings (F3+N), so Skyrim gave N to Minecraft. The new
+  method itself loaded fine (13 of 13 joints, height check 1.95).
+- `/dragonborn steve`: passed (earlier entry).
+
+**Fixes**
+- Drawer rule (spec section 6), in both drawers (Minecraft `DragonbornMode`/`DragonbornModel`, Skyrim `GltfAvatar.cpp`):
+  joints the pose lacks follow their nearest parent joint with their rest offset.
+- Skyrim `SteveControls.cpp`: test keys Y, N, J, K, L, H, O, U always stay Skyrim's (unless a Minecraft screen is open).
+- Diagnostics: Skyrim logs the bone names it sends (first 3 skeleton versions); Minecraft logs the body bones missing
+  from the pose, to find out why fingers and toes are not in the live skeleton.
+- Skyrim plugin 0.18, Minecraft mod built. dev-notes pitfalls 13 to 15; `docs/test-keys.md` (new cheat sheet).
+
+**Broken or unknown**
+- Fingers will move with the hands but not bend until the live skeleton's finger bones are found (next: read the names).
+- Owner's question "is this the best way, the other felt more native": answered in chat: the native feel comes from the
+  trip (Minecraft's movement and combat), which the new drawing method does not change.
+
+**Next:** owner retests 1 and 2. Then 5d-5b (live exporter); the owner asked for a Minecraft test-menu button and a Skyrim
+help key "if easy" (it is, for those two), after the retests.
 
 ### 2026-11-16 (8): owner's tests: /dragonborn steve passed; N key did nothing (Skyrim ran without the plugin)
 

@@ -86,6 +86,16 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 12. **Backslashes in sed and awk:** they turn backslash-f, backslash-t, backslash-s and similar inside replacement text
     into control characters or drop the backslash (it broke Windows paths four times on November 16). Edit lines that
     contain backslashes with the editor tool, never with sed or awk, and look at the result.
+13. **Keys while Steve is shown:** Skyrim gives every key Minecraft has bound to Minecraft, and Minecraft 26.3 lists its
+    F3 debug shortcuts as bindings (F3+N, F3+H, F3+L... appear as N, H, L in `run\options.txt`). Our Skyrim test keys are
+    therefore reserved in `SteveControls.cpp` (`IsTestKey`); add every new Skyrim test key there and to
+    `docs/test-keys.md`.
+14. **Y alone is not a trip:** with Y but no trip, Skyrim still moves Steve (Skyrim's movement, combat and swimming).
+    Minecraft's movement and combat (5e-2, 5e-4) only run on a trip (`/bridge portal skyrim` with the hub running). Test
+    instructions about how Steve moves or fights must start a trip (owner's test, November 16: "feels like Skyrim again").
+15. **Skyrim's live skeleton is smaller than its file:** about 50 nodes at run time against 99 in `skeleton.nif`
+    (fingers and toes missing; why is UNVERIFIED, names are logged by the pose sender). Drawers must make missing joints
+    follow their parents (spec section 6).
 
 ## Ways to check work without the owner
 

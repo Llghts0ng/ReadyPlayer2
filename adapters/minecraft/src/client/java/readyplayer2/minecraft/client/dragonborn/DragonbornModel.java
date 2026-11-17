@@ -48,14 +48,32 @@ public final class DragonbornModel {
 	public final Matrix4f[] inverseBind;
 	/** The skeleton's rest pose: each joint's matrix in model space. */
 	public final Matrix4f[] restWorld;
+	/** Each joint's nearest ancestor that is also a joint, or -1. */
+	public final int[] parentJoint;
+	/** Each joint's rest pose relative to that parent joint (its rest pose in model space when it has none). */
+	public final Matrix4f[] restFromParent;
+	/** Joint indices, parents before children. */
+	public final int[] parentsFirst;
 	public final int vertexCount;
 	public final int triangleCount;
 
-	private DragonbornModel(List<Part> parts, String[] jointNames, Matrix4f[] inverseBind, Matrix4f[] restWorld) {
+	private DragonbornModel(List<Part> parts, String[] jointNames, Matrix4f[] inverseBind, Matrix4f[] restWorld, int[] parentJoint) {
 		this.parts = parts;
 		this.jointNames = jointNames;
 		this.inverseBind = inverseBind;
 		this.restWorld = restWorld;
+		this.parentJoint = parentJoint;
+		this.restFromParent = new Matrix4f[restWorld.length];
+		for (int j = 0; j < restWorld.length; j++) {
+			int p = parentJoint[j];
+			this.restFromParent[j] = p < 0 ? new Matrix4f(restWorld[j]) : new Matrix4f(restWorld[p]).invert().mul(restWorld[j]);
+		}
+		int[] depth = new int[restWorld.length];
+		for (int j = 0; j < depth.length; j++) {
+			for (int p = parentJoint[j]; p >= 0 && depth[j] <= depth.length; p = parentJoint[p]) depth[j]++;
+		}
+		this.parentsFirst = java.util.stream.IntStream.range(0, depth.length).boxed()
+				.sorted(java.util.Comparator.comparingInt(j -> depth[j])).mapToInt(Integer::intValue).toArray();
 		this.vertexCount = parts.stream().mapToInt(Part::vertexCount).sum();
 		this.triangleCount = parts.stream().mapToInt(p -> p.triangles().length / 3).sum();
 	}
@@ -77,6 +95,19 @@ public final class DragonbornModel {
 			inverseBind[j] = new Matrix4f().set(skin.getInverseBindMatrix(j, m));  // glTF and JOML are both column-major
 			rest[j] = new Matrix4f().set(joints.get(j).computeGlobalTransform(m));
 		}
+		Map<NodeModel, Integer> jointIndex = new HashMap<>();
+		for (int j = 0; j < joints.size(); j++) jointIndex.put(joints.get(j), j);
+		int[] parentJoint = new int[joints.size()];
+		for (int j = 0; j < joints.size(); j++) {
+			parentJoint[j] = -1;
+			for (NodeModel n = joints.get(j).getParent(); n != null; n = n.getParent()) {
+				Integer p = jointIndex.get(n);
+				if (p != null) {
+					parentJoint[j] = p;
+					break;
+				}
+			}
+		}
 
 		Map<TextureModel, Identifier> textures = new HashMap<>();
 		List<Part> parts = new ArrayList<>();
@@ -97,7 +128,7 @@ public final class DragonbornModel {
 				parts.add(new Part(texture(primitive, textures, textureName), positions, normals, uvs, jointIds, weights, triangles));
 			}
 		}
-		return new DragonbornModel(parts, names, inverseBind, rest);
+		return new DragonbornModel(parts, names, inverseBind, rest, parentJoint);
 	}
 
 	private static Identifier texture(MeshPrimitiveModel primitive, Map<TextureModel, Identifier> textures, String textureName) throws IOException {

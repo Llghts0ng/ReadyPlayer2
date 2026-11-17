@@ -5,7 +5,7 @@
 project(
 	ReadyPlayer2
 	LANGUAGES CXX
-	VERSION 0.17.0
+	VERSION 0.18.0
 )
 
 set(CMAKE_CXX_STANDARD 23)

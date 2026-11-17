@@ -174,6 +174,12 @@ public final class DragonbornMode {
 				if (jointToBone[j] >= 0) matched++;
 			}
 			mappedVersion = pose.skeletonVersion;
+			if (!announced) {  // once: which body bones Skyrim's live skeleton lacks (they follow their parents instead)
+				List<String> missing = new ArrayList<>();
+				for (int j = 0; j < jointToBone.length; j++) if (jointToBone[j] < 0) missing.add(model.jointNames[j]);
+				LOG.info("Dragonborn pose: body bones not in Skyrim's pose ({}): {}", missing.size(), missing);
+				LOG.info("Dragonborn pose: bones Skyrim sends ({}): {}", pose.boneCount, java.util.Arrays.asList(pose.names));
+			}
 			String text = String.format("Dragonborn pose from Skyrim: %d bones received, %d of the body's %d bones matched. %s",
 					pose.boneCount, matched, jointToBone.length, selfCheck(model));
 			LOG.info(text);
@@ -189,6 +195,14 @@ public final class DragonbornMode {
 				if (i < 0) continue;
 				int o = i * 8;
 				posed[j].translationRotateScale(b[o], b[o + 1], b[o + 2], b[o + 3], b[o + 4], b[o + 5], b[o + 6], b[o + 7]);
+			}
+			// Joints the pose does not include follow their nearest parent joint, keeping their rest offset from it
+			// (protocol/avatar-link.md section 6), so fingers move with the hand (owner's test: they stayed behind).
+			for (int j : model.parentsFirst) {
+				if (jointToBone[j] >= 0) continue;
+				int p = model.parentJoint[j];
+				if (p < 0) posed[j].set(model.restWorld[j]);
+				else posed[p].mul(model.restFromParent[j], posed[j]);
 			}
 		}
 		return posed;

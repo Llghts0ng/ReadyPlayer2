@@ -127,8 +127,14 @@ One frame message per character per drawn frame (locally) or at a fixed rate wit
 | `morphs` | morphCount x f32 | weights, in the appearance file's morph order |
 | `hidden` | bit set, one bit per part | parts not drawn this frame (a sheathed weapon drawn separately, and so on) |
 
-Skyrim's 99-node skeleton is about 3 KB a frame; network compression comes later (estimate 10 to 20 KB per second per
-avatar, master design 4.4, UNVERIFIED).
+**Joints the pose does not include** (a drawer rule): they follow their nearest ancestor joint that the pose does
+include, keeping their rest offset from it; a joint with no such ancestor keeps its rest pose. Never leave a missing
+joint at its rest position in model space: the mesh then stretches between moving and still bones (owner's test,
+November 16, 2026: Skyrim's live skeleton sent 50 bones, the Dragonborn's body uses 59, and his fingers and feet stayed
+behind).
+
+Skyrim's live third-person skeleton has about 50 nodes (about 1.6 KB a frame); network compression comes later (estimate
+10 to 20 KB per second per avatar, master design 4.4, UNVERIFIED).
 
 ## 7. Shared material flags
 
