@@ -38,7 +38,10 @@ public class AvatarGameTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			world.getConnection().waitForChunksRender();
-			context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+			context.runOnClient(client -> {
+				client.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+				if (!client.gui.hud.isHidden()) client.gui.hud.toggle();  // like F1: no chat or hotbar over the body
+			});
 			context.waitTicks(20);
 			context.takeScreenshot("rp2-1-steve-vanilla");
 

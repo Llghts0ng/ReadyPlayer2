@@ -93,9 +93,13 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 14. **Y alone is not a trip:** with Y but no trip, Skyrim still moves Steve (Skyrim's movement, combat and swimming).
     Minecraft's movement and combat (5e-2, 5e-4) only run on a trip (`/bridge portal skyrim` with the hub running). Test
     instructions about how Steve moves or fights must start a trip (owner's test, November 16: "feels like Skyrim again").
-15. **Skyrim's live skeleton is smaller than its file:** about 50 nodes at run time against 99 in `skeleton.nif`
-    (fingers and toes missing; why is UNVERIFIED, names are logged by the pose sender). Drawers must make missing joints
-    follow their parents (spec section 6).
+15. **Skyrim's live skeleton is smaller than the importer's:** the test copy's live skeleton has 50 nodes and no finger
+    or toe bones; the importer read the Steam install's modded 99-node `skeleton.nif`. The importer must read the install
+    the game runs. Drawers must make missing joints follow their parents (spec section 6).
+16. **Client game test (Minecraft 26.3):** hide the HUD with `client.gui.hud.toggle()` (there is no
+    `options.hideGui` any more); screenshots are saved as `NNNN_<name>.png` in
+    `adapters\minecraft\build\run\clientGameTest\screenshots`, and the run folder is deleted at the start of each run.
+    Tests may drive the avatar drawer through the `test*` hooks in `DragonbornMode`.
 
 ## Ways to check work without the owner
 

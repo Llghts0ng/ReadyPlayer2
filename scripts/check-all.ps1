@@ -47,9 +47,9 @@ $mc = .\gradlew.bat build -q 2>&1 | Out-String
 Result 'Minecraft mod builds' ($LASTEXITCODE -eq 0) ''
 if ($GameTest) {
     $shots = Join-Path $repo 'adapters\minecraft\build\run\clientGameTest\screenshots'
-    if (Test-Path $shots) { Get-ChildItem $shots -Filter 'rp2-*' | Remove-Item -Force }
+    if (Test-Path $shots) { Get-ChildItem $shots -Filter '*rp2-*' | Remove-Item -Force }
     $gt = .\gradlew.bat runClientGameTest 2>&1 | Out-String
-    $taken = @(Get-ChildItem $shots -Filter 'rp2-*.png' -ErrorAction SilentlyContinue)
+    $taken = @(Get-ChildItem $shots -Filter '*rp2-*.png' -ErrorAction SilentlyContinue)
     Result 'Minecraft game test ran and took its screenshots' ($LASTEXITCODE -eq 0 -and $taken.Count -ge 4) "$($taken.Count) screenshots in $shots"
 }
 Pop-Location
@@ -57,7 +57,7 @@ Pop-Location
 # 5. Skyrim plugin builds.
 if (-not $NoSkyrim) {
     $sk = cmd /c (Join-Path $repo 'adapters\skyrim\build.cmd') 2>&1 | Out-String
-    Result 'Skyrim plugin builds' ($sk -match 'Built build') (($sk -split "`n" | Select-String 'error' | Select-Object -First 3) -join ' | ')
+    Result 'Skyrim plugin builds' ($sk -match 'Built build') (($sk -split "`n" | Select-String 'error C|error LNK|FAILED' | Select-Object -First 3) -join ' | ')
 }
 
 Write-Host ''
