@@ -19,10 +19,9 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **Steve on the shared method (5d-5a):** confirmed on a trip (owner: "all looked good"; N back to the old Steve: "worked,
   I think").
 - **Checking:** run `scripts\check-all.ps1 -GameTest` after every change (10 checks incl. 6 Minecraft screenshots; all pass).
-- **5d-5b built, waiting for the owner's test (test 1 below):** Minecraft's live exporter writes Steve's appearance file
-  from what Minecraft draws (own skin, armour with trims and dye, held items, shield, cape; hurt flash as a pose flag).
-  Game test pictures 5 and 6 match. After the owner confirms: remove the old triangle path, then the Skyrim multiplayer
-  layer (owner's order).
+- **5d-5b passed (owner, November 16: "I think everything else is working good"):** Minecraft's live exporter writes
+  Steve's appearance file from what Minecraft draws (own skin, armour with trims and dye, held items, shield, cape; hurt
+  flash as a pose flag). **Next to build:** remove the old triangle path, then the Skyrim multiplayer layer (owner's order).
 - Current versions: Skyrim plugin 0.19, avatar link 15, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
@@ -37,19 +36,21 @@ Step 5 (avatar rendering):
   copy now; the player's install later). Fingers then match what Skyrim really animates.
 - [ ] 5d-5. Steve on the shared method; triangle streaming stays until the new Steve looks identical.
   - [x] 5d-5a. Body (Minecraft pose sender, Skyrim drawer): owner confirmed on a trip, November 16.
-  - [ ] 5d-5b. Minecraft's live exporter: built (own skin, armour, held items, cape, hurt flash); owner test 1. Then
-    remove the old path. Not covered yet: a Fabric mesh on a held item (vanilla items do not use one), and items whose
+  - [x] 5d-5b. Minecraft's live exporter: owner's test passed, November 16.
+  - [ ] 5d-5c. Remove the old path (triangle streaming of Steve's body and the N key). Not covered yet by the exporter: a Fabric mesh on a held item (vanilla items do not use one), and items whose
     place in the hand changes while the item looks the same (the file keeps the place from the export).
-- [ ] 5d-0. Minecraft blocks in Skyrim's physics (J key): owner test 2; decides how the Dragonborn moves in Minecraft.
+- [ ] 5d-0. Minecraft blocks in Skyrim's physics (J key): owner test 1; decides how the Dragonborn moves in Minecraft.
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
   using the launcher's Java (today it needs the project's JDK).
-- [ ] 5e-3. Steve's footsteps fix: owner test 3.
+- [ ] 5e-3. Steve's footsteps fix: owner test 2.
 - [ ] 5e-5. The rest of Steve: hunger and eating, bows, shields, item use; then Skyrim lighting on Steve.
 - [ ] 5e-2 details for later: measure the real knockback distance; Minecraft's knockback hop; no red flash during the
   hurt cooldown.
 - [ ] 5e-4 detail (low priority): Steve sinks a little into rounded tops such as log piles.
+- [ ] Bug (owner, November 16, for later): while Steve is shown in Skyrim, Esc does not open Minecraft's pause menu.
+  Start in `SteveControls.cpp` (which keys Skyrim passes to Minecraft) and whether Skyrim's own menu takes Esc first.
 
 Postponed by the owner:
 - [~] 4b walk-in portals; 4c an item through the ledger (fold in: Minecraft's background return spot is kept only in
@@ -69,19 +70,14 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-5b, your own Steve in Skyrim (skin, armour, held items).** RP2 1, 2 and 3. In Minecraft, put on armour
-   (creative inventory; any mix, leather dyed if you like, a trimmed piece if you have one), hold a sword, a shield in the
-   other hand. Trip to Skyrim (`/bridge portal skyrim`), Y, then N for the new Steve. Expected: he looks exactly like
-   the old Steve (N again to compare): same armour, colours, sword and shield, and both flash red when hit. Change your
-   armour or held item in Minecraft while he is shown: the new Steve should follow within a second. Say what differs.
-2. [ ] **5d-0, Minecraft blocks in Skyrim's physics (J key; go/no-go for 5d).** Only Skyrim (RP2 3). Outdoors on
+1. [ ] **5d-0, Minecraft blocks in Skyrim's physics (J key; go/no-go for 5d).** Only Skyrim (RP2 3). Outdoors on
    flat-ish ground, Steve not shown, press J: walk through the lone control block, up the four steps (jump if walking
    fails), onto the platform, around the pillar, into the wall, down the hole; J again removes them. Say what works. Do
    not save with the blocks in place.
-3. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-4. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-5. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-6. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.
