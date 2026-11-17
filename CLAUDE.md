@@ -1,10 +1,12 @@
 # Ready Player-2: instructions for Claude Code
 
 ## Read first
-At the start of every session, read `docs/PROGRESS.md` to see what was done, what is broken, and
-what is next, and `docs/dev-notes.md` before building (how to build and check each part, and pitfalls already
-found, so fixes are never undone). At the end of every session, add an entry to PROGRESS.md with what was done, what is broken,
-and what is next, and update its task list.
+At the start of every session, read `docs/PROGRESS.md` (the live state: now, open tasks, the owner's test queue; short
+on purpose) and, before building, `docs/dev-notes.md` (how to build and check each part, and pitfalls already found, so
+fixes are never undone). Old detail lives in `docs/history/<year>-<month>.md` and `git log`: open them only when needed.
+
+After each finished step: update PROGRESS.md (keep it under about 150 lines; finished items leave it), add a 3 to 5
+line entry at the top of "Sessions" in the current month's history file, and add any non-obvious lesson to dev-notes.
 
 Before proposing changes, read the relevant sections of `MASTER_DESIGN.md` in this folder. It
 records every decision, open question, and unverified assumption for the project. This file is the
@@ -17,6 +19,8 @@ source of truth; the older copy in the project owner's claude.ai account is no l
 - Say when a task is routine (doc edits, measurements, small fixes) so the owner can switch to a
   lighter model with `/model`, and when to switch back for hard engineering.
 - Prefer small scripts in `scripts/` for repeated actions (launching test games, collecting logs).
+- After the owner tests, read the logs with `scripts\collect-logs.ps1` (only Ready Player-2's lines, repeats folded)
+  instead of whole log files.
 
 ## The project in one paragraph
 Ready Player-2 is an open-source (GPLv3) mod platform that links real games into one
