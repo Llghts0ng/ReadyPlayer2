@@ -145,7 +145,8 @@ Waiting on the owner:
 The owner's test queue, most important first. Each line says how to test and what to send back; the session entry
 named in brackets has the full instructions. Tick a line when the owner has reported on it.
 
-1. [ ] **5d-5a, Steve by the shared method (N key).** Both games (the hub is not needed), Skyrim plugin 0.17. Start Skyrim
+1. [ ] **5d-5a, Steve by the shared method (N key).** First try (November 16): Skyrim ran without the plugin because Steam
+   was not open yet (the RP2 3 shortcut now opens Steam first); try again. Both games (the hub is not needed), Skyrim plugin 0.17. Start Skyrim
    (RP2 3) and Minecraft (RP2 2); open a world in Minecraft, load a save in Skyrim. In Skyrim press Y (Steve shown), go to
    third person, walk, run, sneak, jump, swing. Press N: Steve is now drawn by the new method (his appearance file plus
    his pose from Minecraft). Press N again to go back. Expected: the two look the same and move the same, except that the
@@ -153,7 +154,7 @@ named in brackets has the full instructions. Tick a line when the owner has repo
    Send: a screenshot of each (same spot), anything that differs in movement, and Skyrim's log lines "Shared avatar
    drawer" (one is a check: "from 0.00 to about 1.9 blocks high"). [Session 2026-11-16 (7)]
 2. [ ] **5d-3, the Dragonborn in Minecraft moves exactly as in Skyrim.** Both games, side by side in windows (the hub is
-   not needed). Start Skyrim (RP2 3, installs plugin 0.16) and load a save outdoors; start Minecraft (RP2 2) and open a
+   not needed). Start Skyrim (RP2 3, installs plugin 0.17) and load a save outdoors; start Minecraft (RP2 2) and open a
    world. In Minecraft: press F3+P once (stops Minecraft pausing when its window is not in front), type `/dragonborn`,
    press F5 to see yourself. Then click into Skyrim and play: walk, run, sprint, sneak, jump, draw a weapon, attack,
    power attack, sheathe, cast a spell, look around. Expected: the Dragonborn in Minecraft does every one of those
@@ -162,7 +163,8 @@ named in brackets has the full instructions. Tick a line when the owner has repo
    well under 45)" and "head at ... (expected about 1.7)". Send: a screenshot or two of him mid-animation (ideally both
    windows), that chat line, anything that looks twisted, mirrored or delayed, and both logs (Skyrim's "Pose sender"
    lines; Minecraft's "Dragonborn" lines in `adapters\minecraft\run\logs\latest.log`). [Session 2026-11-16 (5)]
-3. [ ] **5d-4 extra, one drawer for every character (`/dragonborn steve`).** Quick, only Minecraft. In a world:
+3. [x] **5d-4 extra, one drawer for every character (`/dragonborn steve`).** Owner, November 16: "still Steve, just with no
+   animations": as expected (the Dragonborn's drawer draws the sampled Steve; nothing poses him in Minecraft). Quick, only Minecraft. In a world:
    `/dragonborn steve`, F5. Expected: Steve exactly as Minecraft draws him (default skin), but built by the importer from
    the Minecraft install and drawn by the Dragonborn's drawer; standing in place with arms straight down. `/dragonborn`
    switches to the Dragonborn, `/dragonborn steve` again switches off. Send a screenshot of each. [Session 2026-11-16 (6)]
@@ -190,6 +192,20 @@ named in brackets has the full instructions. Tick a line when the owner has repo
    Steve stutters or the controls briefly return to the Dragonborn.
 
 ## Sessions
+
+### 2026-11-16 (8): owner's tests: /dragonborn steve passed; N key did nothing (Skyrim ran without the plugin)
+
+- `/dragonborn steve`: "still Steve, just with no animations": as expected, passed (one drawer draws both characters).
+- N in Skyrim did nothing. Cause found from the files, not the code: `ReadyPlayer2.log` was last written November 15,
+  `skse64.log` was empty, and Steam's start time (16:54:29) equals the SKSE loader's. Steam was not open, so Skyrim
+  started it, Steam restarted Skyrim, and the restarted Skyrim ran without SKSE and the plugin. Fix:
+  `scripts\start-skyrim-test.cmd` (the RP2 3 shortcut) now starts Steam when needed and waits until a user is signed in
+  (`HKCU\Software\Valve\Steam\ActiveProcess\ActiveUser` not 0). Dry run checked with Steam open; the "Steam closed" path is
+  UNVERIFIED (not tested, to avoid closing the owner's Steam).
+- dev-notes: pitfalls 11 (Skyrim without its plugin: how to recognise it) and 12 (sed and awk eat backslashes: edit such
+  lines with the editor). Scanned today's files for damaged paths and control characters: none left.
+
+**Next:** owner retries tests 1 and 2 (both games, one sitting). Meanwhile 5d-5b (Minecraft's live exporter).
 
 ### 2026-11-16 (7): notes for continuity; 5d-5a, Steve's body on the shared method (built, untested)
 

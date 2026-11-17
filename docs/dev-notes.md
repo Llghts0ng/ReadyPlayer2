@@ -78,6 +78,15 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 10. **Mixin and accessor names** go in `src/client/resources/readyplayer2.client.mixins.json` (client) and must be added
     there, or they silently do nothing; a startup check proves they apply.
 
+11. **Skyrim without its plugin:** if Steam is not running and signed in when the test copy starts, Skyrim starts Steam,
+    Steam restarts Skyrim, and that Skyrim runs without SKSE or our plugin: no test key works, `ReadyPlayer2.log` is not
+    rewritten, `skse64.log` is empty, and Steam's start time equals the loader's (owner's test, November 16, 2026).
+    `scripts\start-skyrim-test.cmd` (the RP2 3 shortcut) now starts Steam and waits for sign-in first. When the owner
+    reports "nothing happens" in Skyrim, check the date of `ReadyPlayer2.log` before suspecting the code.
+12. **Backslashes in sed and awk:** they turn backslash-f, backslash-t, backslash-s and similar inside replacement text
+    into control characters or drop the backslash (it broke Windows paths four times on November 16). Edit lines that
+    contain backslashes with the editor tool, never with sed or awk, and look at the result.
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;
