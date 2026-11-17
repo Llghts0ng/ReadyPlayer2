@@ -40,12 +40,15 @@ Step 5 (avatar rendering):
   - [x] 5d-5b. Minecraft's live exporter: owner's test passed, November 16.
   - [ ] 5d-5c. Remove the old path (triangle streaming of Steve's body and the N key). Not covered yet by the exporter: a Fabric mesh on a held item (vanilla items do not use one), and items whose
     place in the hand changes while the item looks the same (the file keeps the place from the export).
-- [ ] 5d-0. Minecraft blocks in Skyrim's physics (J key): owner test 1; decides how the Dragonborn moves in Minecraft.
+- [~] 5d-0. Minecraft blocks in Skyrim's physics (J key), owner tested November 16: GO with one fix. Walls, pillar and
+  steps hold him (the control block let him through, as intended), cost under 1 microsecond an update. Bug: standing on
+  a block, Skyrim still thinks he is in the air (log: feet exactly on step 1 for 35 s, "in the air"), so no jumping
+  again. Cause: our planes push him out, but Skyrim's ground check does not see them. Fix first in the Dragonborn step.
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
   using the launcher's Java (today it needs the project's JDK).
-- [ ] 5e-3. Steve's footsteps fix: owner test 2.
+- [ ] 5e-3. Steve's footsteps fix: owner test 1.
 - [ ] 5e-5. The rest of Steve: hunger and eating, bows, shields, item use; then Skyrim lighting on Steve.
 - [ ] 5e-2 details for later: measure the real knockback distance; Minecraft's knockback hop; no red flash during the
   hurt cooldown.
@@ -71,14 +74,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-0, Minecraft blocks in Skyrim's physics (J key; go/no-go for 5d).** Only Skyrim (RP2 3). Outdoors on
-   flat-ish ground, Steve not shown, press J: walk through the lone control block, up the four steps (jump if walking
-   fails), onto the platform, around the pillar, into the wall, down the hole; J again removes them. Say what works. Do
-   not save with the blocks in place.
-2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.
