@@ -45,13 +45,14 @@ public final class DragonbornRenderer {
 			collector.submitCustomGeometry(poseStack, RenderTypes.entityCutout(part.texture()), (pose, buffer) -> {
 				int[] tris = part.triangles();
 				float[] uv = part.uvs();
+				int[] colors = part.colors();
 				int n3 = part.vertexCount() * 3;
 				// Entity drawing takes quads; each triangle is sent as a quad with its last corner repeated.
 				for (int t = 0; t < tris.length; t += 3) {
 					for (int k = 0; k < 4; k++) {
 						int v = tris[t + Math.min(k, 2)];
 						buffer.addVertex(pose, skinned[v * 3], skinned[v * 3 + 1], skinned[v * 3 + 2])
-								.setColor(-1)
+								.setColor(colors[v])
 								.setUv(uv[v * 2], uv[v * 2 + 1])
 								.setOverlay(overlay)
 								.setLight(light)

@@ -7,10 +7,13 @@ import net.minecraft.client.CameraType;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import readyplayer2.minecraft.client.avatar.AvatarExporter;
 import readyplayer2.minecraft.client.avatar.AvatarLink;
+import readyplayer2.minecraft.client.avatar.StevePoseSender;
 import readyplayer2.minecraft.client.dragonborn.DragonbornMode;
 import readyplayer2.minecraft.client.dragonborn.DragonbornModel;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -22,7 +25,8 @@ import java.util.Set;
  *
  * <p>Pictures: 1 plain Steve; 2 the Dragonborn at rest; 3 the Dragonborn with a fake Skyrim pose that only has the bones
  * Skyrim's live skeleton really sends (no fingers or toes), right arm raised: hand and fingers must stay on the arm
- * (the stretching bug of November 16); 4 the sampled Steve drawn by the same drawer.
+ * (the stretching bug of November 16); 4 the sampled Steve drawn by the same drawer; 5 Steve dressed (trimmed and dyed
+ * armour, sword, shield) as Minecraft draws him; 6 the same, drawn by the shared drawer from the live exporter's file.
  */
 public class AvatarGameTest implements FabricClientGameTest {
 	/** The bones Skyrim's live third-person skeleton sends (plugin 0.18 log, November 16, 2026), minus the non-body nodes. */
@@ -58,6 +62,35 @@ public class AvatarGameTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			context.takeScreenshot("rp2-4-sampled-steve");
 
+			context.runOnClient(client -> DragonbornMode.testHide());
+
+			// Step 5d-5b, Minecraft's live exporter: dressed as Minecraft draws him (trimmed chestplate, dyed leggings,
+			// sword, shield), then drawn by the shared drawer from the exported file in the exported pose. Both
+			// pictures must match; the file is also checked as glTF by check-all.ps1.
+			var server = world.getServer();
+			server.runCommand("item replace entity @a armor.head with minecraft:diamond_helmet");
+			server.runCommand("item replace entity @a armor.chest with minecraft:iron_chestplate[minecraft:trim={pattern:\"minecraft:coast\",material:\"minecraft:gold\"}]");
+			server.runCommand("item replace entity @a armor.legs with minecraft:leather_leggings[minecraft:dyed_color=16711680]");
+			server.runCommand("item replace entity @a armor.feet with minecraft:golden_boots");
+			server.runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword");
+			server.runCommand("item replace entity @a weapon.offhand with minecraft:shield");
+			context.waitTicks(20);
+			context.takeScreenshot("rp2-5-dressed-vanilla");
+
+			// One capture a tick, as Skyrim's link would ask every frame: the look must stay the same for two captures, and
+			// the trim texture is copied back from the graphics card first.
+			for (int i = 0; i < 100 && context.computeOnClient(client -> StevePoseSender.testLiveAppearance()) == null; i++) {
+				context.runOnClient(AvatarExporter::testCaptureLook);
+				context.waitTicks(1);
+			}
+			context.waitFor(client -> StevePoseSender.testLiveAppearance() != null, 200);
+			context.runOnClient(client -> {
+				DragonbornMode.testPose = StevePoseSender.testLastPose();
+				DragonbornMode.testShowFile("live-steve", Path.of(StevePoseSender.testLiveAppearance()));
+			});
+			context.waitTicks(10);
+			context.takeScreenshot("rp2-6-dressed-live-export");
+			DragonbornMode.testPose = null;
 			context.runOnClient(client -> DragonbornMode.testHide());
 		}
 	}

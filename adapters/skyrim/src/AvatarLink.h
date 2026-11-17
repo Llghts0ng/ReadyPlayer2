@@ -179,6 +179,7 @@ namespace AvatarLink
 		std::uint32_t            skeletonVersion = 0;  // 0: none read yet
 		std::uint32_t            frame = 0;
 		std::uint32_t            appearanceRevision = 0;
+		std::uint32_t            overlay = 0;          // version 15: 1 Minecraft's red hurt flash, 2 its white flash
 		std::string              appearancePath;       // the appearance file (.glb) this pose belongs to
 		std::vector<std::string> names;                // refreshed when skeletonVersion changes
 		std::vector<PoseBone>    bones;

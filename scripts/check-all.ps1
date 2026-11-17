@@ -50,7 +50,15 @@ if ($GameTest) {
     if (Test-Path $shots) { Get-ChildItem $shots -Filter '*rp2-*' | Remove-Item -Force }
     $gt = .\gradlew.bat runClientGameTest 2>&1 | Out-String
     $taken = @(Get-ChildItem $shots -Filter '*rp2-*.png' -ErrorAction SilentlyContinue)
-    Result 'Minecraft game test ran and took its screenshots' ($LASTEXITCODE -eq 0 -and $taken.Count -ge 4) "$($taken.Count) screenshots in $shots"
+    Result 'Minecraft game test ran and took its screenshots' ($LASTEXITCODE -eq 0 -and $taken.Count -ge 6) "$($taken.Count) screenshots in $shots"
+    # Step 5d-5b: the game test dresses Steve and the live exporter writes his appearance file; it must be valid glTF.
+    $live = Get-ChildItem (Join-Path $repo 'cache\minecraft\avatar\live') -Filter '*.glb' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($live) {
+        $out = & dotnet run --project "$PSScriptRoot\gltf-check" -c Release -- $live.FullName (Join-Path $pictures 'steve-live.png') 2>&1 | Out-String
+        Result "Minecraft's live export ($($live.Name)) is valid glTF" ($out -match 'valid glTF' -and $live.LastWriteTime -gt (Get-Date).AddMinutes(-15)) (($out -split "`n" | Select-String 'valid glTF').Line)
+    } else {
+        Result "Minecraft's live export is valid glTF" $false 'no file in cache\minecraft\avatar\live'
+    }
 }
 Pop-Location
 

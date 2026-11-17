@@ -16,7 +16,7 @@ replace them later. Keep this file open while testing.
 | Key | What it does | Step |
 | --- | --- | --- |
 | Y | Show Steve in place of your character (Minecraft must be running, in a world). Y again: back | 5b |
-| N | While Steve is shown: switch between the old Steve and the new method (5d-5a). N again: back | 5d-5 |
+| N | While Steve is shown: switch between the old Steve and the new method (5d-5a; since 5d-5b the new one wears your own skin, armour and held items). N again: back | 5d-5 |
 | F5 | While Steve is shown: first or third person (Steve's keys follow Minecraft's) | 5e-1 |
 | J | Build invisible Minecraft test blocks in front of you (steps, platform, hole, pillar, wall). J again: remove | 5d-0 |
 | K / L | Place a Minecraft stone block where you look / remove the block you look at | 1 |

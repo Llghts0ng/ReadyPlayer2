@@ -345,7 +345,7 @@ public final class AvatarLink {
 	 * when {@code names} is not null (a new skeleton version). {@code bones}: count x 8 floats as in {@link PoseFrame}.
 	 */
 	public static void writeMcPose(int skeletonVersion, String @Nullable [] names, float[] bones, int count, int frame,
-			int appearanceRevision, String appearancePath) {
+			int appearanceRevision, int overlay, String appearancePath) {
 		MemorySegment s = shm;
 		if (s == null || !active()) return;
 		long b = OFF_MC_POSE;
@@ -367,6 +367,7 @@ public final class AvatarLink {
 		}
 		MemorySegment.copy(bones, 0, s, JAVA_FLOAT, b + POSE_BONES, count * 8);
 		s.set(JAVA_INT, b + POSE_APPEARANCE, appearanceRevision);
+		s.set(JAVA_INT, b + POSE_OVERLAY, overlay);
 		s.asSlice(b + POSE_PATH, POSE_PATH_BYTES).fill((byte) 0);
 		byte[] path = appearancePath.getBytes(StandardCharsets.UTF_8);
 		MemorySegment.copy(path, 0, s, JAVA_BYTE, b + POSE_PATH, Math.min(path.length, POSE_PATH_BYTES - 1));

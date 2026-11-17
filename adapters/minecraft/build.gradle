@@ -39,6 +39,9 @@ dependencies {
 	// Step 5d: reads the Dragonborn's body (.glb from the importer). jglTF, MIT. Bundled inside the mod jar.
 	implementation "de.javagl:jgltf-model:2.0.4"
 	include "de.javagl:jgltf-model:2.0.4"
+	// Step 5d-5b: writes the player's live appearance file (jglTF's model builder, same library and licence).
+	implementation "de.javagl:jgltf-model-builder:2.0.4"
+	include "de.javagl:jgltf-model-builder:2.0.4"
 	include "de.javagl:jgltf-impl-v1:2.0.4"
 	include "de.javagl:jgltf-impl-v2:2.0.4"
 	include "com.fasterxml.jackson.core:jackson-databind:2.13.4.2"

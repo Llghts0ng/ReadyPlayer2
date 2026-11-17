@@ -80,7 +80,7 @@ import org.jspecify.annotations.Nullable;
  * move, ...) and all particles) relative to a block near the camera. Arrows,
  * dropped items and thrown items have their own lighter path (WorldExporter). Render thread only.
  */
-final class AvatarExporter implements SubmitNodeCollector {
+public final class AvatarExporter implements SubmitNodeCollector {
 	// Vertex flags: cutout, full-detail texture, lit by its own faces / without a normal / blended.
 	private static final int SOLID = 1 | 8 | (7 << 4);
 	private static final int PARTICLE = 1 | 8;
@@ -108,6 +108,7 @@ final class AvatarExporter implements SubmitNodeCollector {
 	private final Map<Long, Batch> batches = new HashMap<>();
 	private final Capture capture = new Capture();
 	private boolean shown;
+	private boolean lookOnly;  // TEST ONLY: capture for the pose sender and live exporter alone (testCaptureLook)
 	private SkyAtlas atlas;
 	// Added to every position (particles and their groups come relative to the camera).
 	private float offX, offY, offZ;
@@ -212,7 +213,23 @@ final class AvatarExporter implements SubmitNodeCollector {
 			ReadyPlayer2.LOGGER.warn("Avatar: couldn't capture the player model", e);
 			return;
 		}
+		if (this.lookOnly) {
+			return;
+		}
 		this.send(AvatarProto.REN_AVATAR, null);
+	}
+
+	/**
+	 * TEST ONLY (src/gametest): runs the player capture once without Skyrim, feeding only the pose sender and the live
+	 * exporter (no triangles, no textures sent).
+	 */
+	public static void testCaptureLook(Minecraft minecraft) {
+		AVATAR.lookOnly = true;
+		try {
+			AVATAR.exportAvatar(minecraft, null, 1.0F);
+		} finally {
+			AVATAR.lookOnly = false;
+		}
 	}
 
 	private void begin() {
@@ -425,18 +442,19 @@ final class AvatarExporter implements SubmitNodeCollector {
 
 	// ---- textures --------------------------------------------------------------------------------
 
-	/** The batch for a render type's texture, sending the texture to Skyrim the first time. Null: can't show it. */
-	private @Nullable Batch batchFor(RenderType renderType) {
+	/** A render type's texture; null for what is not part of the look (glint, outline, shadow) or has no texture. */
+	private static @Nullable Identifier textureOf(RenderType renderType) {
 		RenderTypeAccessor type = (RenderTypeAccessor) renderType;
 		String name = type.readyplayer2$name();
 		if (name.contains("glint") || name.contains("outline") || name.contains("shadow")) {
 			return null;
 		}
 		Object binding = ((RenderSetupAccessor) (Object) type.readyplayer2$state()).readyplayer2$textures().get("Sampler0");
-		if (binding == null) {
-			return null;
-		}
-		Identifier texture = ((TextureBindingAccessor) binding).readyplayer2$location();
+		return binding == null ? null : ((TextureBindingAccessor) binding).readyplayer2$location();
+	}
+
+	/** The batch for a texture, sending the texture to Skyrim the first time. Null: can't show it. */
+	private @Nullable Batch batchFor(Identifier texture) {
 		if (texture.equals(TextureAtlas.LOCATION_BLOCKS)) {
 			return this.batch(0, UV_BLOCK_ATLAS, SOLID);
 		}
@@ -484,7 +502,7 @@ final class AvatarExporter implements SubmitNodeCollector {
 	}
 
 	/** A texture's pixels: resource packs, a runtime texture (downloaded skins), or an atlas. Caller closes it. */
-	private static @Nullable NativeImage readTexture(Identifier texture) {
+	static @Nullable NativeImage readTexture(Identifier texture) {
 		Minecraft minecraft = Minecraft.getInstance();
 		var resource = minecraft.getResourceManager().getResource(texture);
 		if (resource.isPresent()) {
@@ -532,14 +550,22 @@ final class AvatarExporter implements SubmitNodeCollector {
 	@Override
 	public <S> void submitModel(Model<? super S> model, S state, PoseStack poseStack, RenderType renderType, int lightCoords, int overlayCoords,
 		int tintedColor, @Nullable UvMapping uvMapping, int outlineColor) {
-		Batch batch = this.batchFor(renderType);
+		Identifier texture = textureOf(renderType);
+		if (texture == null) {
+			return;
+		}
+		model.setupAnim(state);
+		// Steps 5d-5 and 5d-5b: the shared pose and the live appearance file, read from the same drawing.
+		if (this == AVATAR) StevePoseSender.model(model, poseStack, texture, uvMapping, tintedColor, overlayCoords);
+		if (this.lookOnly) {
+			return;
+		}
+		Batch batch = this.batchFor(texture);
 		if (batch == null) {
 			return;
 		}
 		this.capture.begin(batch);
 		VertexConsumer buffer = uvMapping != null ? uvMapping.wrap(this.capture) : this.capture;
-		model.setupAnim(state);
-		if (this == AVATAR) StevePoseSender.model(model, poseStack);  // step 5d-5
 		model.renderToBuffer(poseStack, buffer, lightCoords, overlayCoords, tintedColor);
 		this.capture.flush();
 	}
@@ -547,6 +573,10 @@ final class AvatarExporter implements SubmitNodeCollector {
 	@Override
 	public void submitItem(PoseStack poseStack, ItemDisplayContext displayContext, int lightCoords, int overlayCoords, int outlineColor, int[] tintLayers,
 		ItemQuads quads, ItemStackRenderState.FoilType foilType) {
+		if (this == AVATAR) StevePoseSender.item(poseStack, displayContext, tintLayers, quads.all());  // step 5d-5b
+		if (this.lookOnly) {
+			return;
+		}
 		this.capture.flush();
 		Batch batch = this.batch(0, UV_RAW, SOLID);
 		Matrix4f pose = poseStack.last().pose();
@@ -559,6 +589,9 @@ final class AvatarExporter implements SubmitNodeCollector {
 	@Override
 	public void submitBlockModel(PoseStack poseStack, RenderType renderType, List<BlockStateModelPart> parts, int[] tintLayers, int lightCoords, int overlayCoords,
 		int outlineColor) {
+		if (this.lookOnly) {
+			return;
+		}
 		this.capture.flush();
 		Batch batch = this.batch(0, UV_RAW, SOLID);
 		Matrix4f pose = poseStack.last().pose();
@@ -596,7 +629,7 @@ final class AvatarExporter implements SubmitNodeCollector {
 
 	/** A Fabric mesh's quads (atlas UVs, per-vertex colour and light). */
 	private void addMesh(Matrix4f pose, @Nullable MeshView mesh, int lightCoords, int overlayCoords) {
-		if (mesh == null || mesh.size() == 0) {
+		if (this.lookOnly || mesh == null || mesh.size() == 0) {
 			return;
 		}
 		Vector3f p = new Vector3f();
@@ -613,6 +646,9 @@ final class AvatarExporter implements SubmitNodeCollector {
 	/** Falling sand, gravel, anvils, concrete powder: Minecraft's block renderer, posed. */
 	@Override
 	public void submitMovingBlock(PoseStack poseStack, MovingBlockRenderState state, int outlineColor) {
+		if (this.lookOnly) {
+			return;
+		}
 		this.capture.flush();
 		Minecraft minecraft = Minecraft.getInstance();
 		if (movingBlocks == null) {
@@ -638,6 +674,9 @@ final class AvatarExporter implements SubmitNodeCollector {
 	/** Particles: smoke, explosions, block debris, crits, ... in their atlas (particles, blocks or items). */
 	@Override
 	public void submitQuadParticleGroup(QuadParticleRenderState particles) {
+		if (this.lookOnly) {
+			return;
+		}
 		this.capture.flush();
 		for (var layer : particles.layers()) {
 			Identifier texture = layer.textureAtlasLocation();

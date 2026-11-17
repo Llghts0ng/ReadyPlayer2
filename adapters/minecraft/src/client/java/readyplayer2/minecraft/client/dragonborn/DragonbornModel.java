@@ -36,9 +36,12 @@ import java.util.Map;
  * rest pose. Units: glTF's (Y up, metres = blocks, front +Z). Nothing here is drawn; see {@link DragonbornRenderer}.
  */
 public final class DragonbornModel {
-	/** One drawable part: triangles sharing one texture. Arrays are per vertex (3 floats, 2 floats, 4 joints, 4 weights). */
+	/**
+	 * One drawable part: triangles sharing one texture. Arrays are per vertex (3 floats, 2 floats, 4 joints, 4 weights;
+	 * colours as ARGB, from COLOR_0, white without it: dye and tint colours, step 5d-5b).
+	 */
 	public record Part(Identifier texture, float[] positions, float[] normals, float[] uvs, int[] joints, float[] weights,
-			int[] triangles) {
+			int[] triangles, int[] colors) {
 		public int vertexCount() { return positions.length / 3; }
 	}
 
@@ -125,7 +128,8 @@ public final class DragonbornModel {
 				int n = positions.length / 3;
 				if (normals == null) normals = new float[n * 3];
 				if (uvs == null) uvs = new float[n * 2];
-				parts.add(new Part(texture(primitive, textures, textureName), positions, normals, uvs, jointIds, weights, triangles));
+				parts.add(new Part(texture(primitive, textures, textureName), positions, normals, uvs, jointIds, weights, triangles,
+						colors(a.get("COLOR_0"), n)));
 			}
 		}
 		return new DragonbornModel(parts, names, inverseBind, rest, parentJoint);
@@ -163,6 +167,22 @@ public final class DragonbornModel {
 					default -> 0f;
 				};
 			}
+		}
+		return out;
+	}
+
+	/** Per-vertex colours as ARGB from a COLOR_0 accessor (RGB or RGBA); white when the file has none. */
+	private static int[] colors(AccessorModel accessor, int vertexCount) {
+		int[] out = new int[vertexCount];
+		java.util.Arrays.fill(out, -1);
+		float[] c = floats(accessor);
+		if (c == null) return out;
+		int components = c.length / Math.max(1, vertexCount);
+		if (components < 3) return out;
+		for (int v = 0; v < vertexCount; v++) {
+			int o = v * components;
+			float a = components > 3 ? c[o + 3] : 1f;
+			out[v] = (Math.round(a * 255) << 24) | (Math.round(c[o] * 255) << 16) | (Math.round(c[o + 1] * 255) << 8) | Math.round(c[o + 2] * 255);
 		}
 		return out;
 	}

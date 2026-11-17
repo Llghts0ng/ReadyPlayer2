@@ -33,6 +33,7 @@ namespace GltfAvatar
 			std::vector<float>           uvs;        // 2 per vertex
 			std::vector<std::uint16_t>   joints;     // 4 per vertex
 			std::vector<float>           weights;    // 4 per vertex
+			std::vector<std::uint32_t>   colors;     // RGBA8 per vertex, from COLOR_0 (dye and tint colours; white without)
 			std::vector<std::uint32_t>   indices;
 		};
 
@@ -177,10 +178,11 @@ namespace GltfAvatar
 				for (cgltf_size p = 0; p < data->meshes[m].primitives_count; ++p) {
 					const auto& prim = data->meshes[m].primitives[p];
 					if (prim.type != cgltf_primitive_type_triangles) continue;
-					const cgltf_accessor *pos = nullptr, *uv = nullptr, *joints = nullptr, *weights = nullptr;
+					const cgltf_accessor *pos = nullptr, *uv = nullptr, *joints = nullptr, *weights = nullptr, *color = nullptr;
 					for (cgltf_size a = 0; a < prim.attributes_count; ++a) {
 						const auto& attr = prim.attributes[a];
-						if (attr.type == cgltf_attribute_type_position) pos = attr.data;
+						if (attr.type == cgltf_attribute_type_color && attr.index == 0) color = attr.data;
+						else if (attr.type == cgltf_attribute_type_position) pos = attr.data;
 						else if (attr.type == cgltf_attribute_type_texcoord && attr.index == 0) uv = attr.data;
 						else if (attr.type == cgltf_attribute_type_joints && attr.index == 0) joints = attr.data;
 						else if (attr.type == cgltf_attribute_type_weights && attr.index == 0) weights = attr.data;
@@ -192,7 +194,14 @@ namespace GltfAvatar
 					part.uvs.assign(n * 2, 0.0f);
 					part.joints.resize(n * 4);
 					part.weights.resize(n * 4);
+					part.colors.assign(n, 0xFFFFFFFF);
 					for (cgltf_size v = 0; v < n; ++v) {
+						if (color) {
+							float c[4]{ 1, 1, 1, 1 };
+							cgltf_accessor_read_float(color, v, c, cgltf_num_components(color->type));
+							auto b = [](float f) { return static_cast<std::uint32_t>(std::clamp(f, 0.0f, 1.0f) * 255.0f + 0.5f); };
+							part.colors[v] = b(c[0]) | (b(c[1]) << 8) | (b(c[2]) << 16) | (b(c[3]) << 24);
+						}
 						cgltf_accessor_read_float(pos, v, &part.positions[v * 3], 3);
 						if (uv) cgltf_accessor_read_float(uv, v, &part.uvs[v * 2], 2);
 						cgltf_uint jt[4]{};
@@ -249,6 +258,9 @@ namespace GltfAvatar
 			for (std::size_t j = 0; j < skinning.size(); ++j) skinning[j] = Multiply(world[j], gModel->inverseBind[j]);
 			std::vector<AvatarLink::Batch>  batches;
 			std::vector<AvatarLink::Vertex> vertices;
+			// Minecraft's red hurt flash (overlay flag 1), as the streamed triangles show it (AvatarExporter.java): green and
+			// blue at 55 percent. Its white flash (flag 2) would glow, but this mesh is drawn at full light already.
+			const bool hurt = (gPose.overlay & 1) != 0;
 			for (const auto& part : gModel->parts) {
 				const std::uint32_t first = static_cast<std::uint32_t>(vertices.size());
 				for (const auto index : part.indices) {
@@ -264,7 +276,12 @@ namespace GltfAvatar
 					AvatarLink::Vertex v{};
 					v.x = out[0], v.y = out[1], v.z = out[2];
 					v.u = part.uvs[index * 2], v.v = part.uvs[index * 2 + 1];
-					v.color = 0xFFFFFFFF;
+					std::uint32_t c = index < part.colors.size() ? part.colors[index] : 0xFFFFFFFF;
+					if (hurt) {
+						const std::uint32_t g = ((c >> 8) & 0xFF) * 55 / 100, b = ((c >> 16) & 0xFF) * 55 / 100;
+						c = (c & 0xFF0000FF) | (g << 8) | (b << 16);
+					}
+					v.color = c;
 					v.light = 0x0F0F;  // full block and sky light (Skyrim's lighting comes later, as for streamed Steve)
 					v.flags = kSolidFlags;
 					vertices.push_back(v);

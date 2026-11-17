@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 14;
+		constexpr std::uint32_t kVersion = 15;
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -85,7 +85,7 @@ namespace AvatarLink
 		// Step 5d-5, Steve's pose (Minecraft writes, we read; same layout), plus at kPoseAppearance: u32 appearance revision,
 		// u32 pad, then the appearance file's path (UTF-8, NUL-ended) at kPosePath.
 		constexpr std::uint64_t kOffMcPose = kOffPose + kPoseBytes;
-		constexpr std::uint64_t kPoseAppearance = 0x6040, kPosePath = 0x6048, kPosePathBytes = 1024;
+		constexpr std::uint64_t kPoseAppearance = 0x6040, kPoseOverlay = 0x6044, kPosePath = 0x6048, kPosePathBytes = 1024;
 		static_assert(kPosePath + kPosePathBytes <= kPoseBytes);
 		constexpr std::uint64_t kMappingBytes = kOffMcPose + kPoseBytes;
 		struct InputEntry
@@ -589,11 +589,12 @@ namespace AvatarLink
 			const auto s1 = seq.load(std::memory_order_acquire);
 			if (s1 == 0) return false;  // Minecraft has not written one yet
 			if (s1 & 1) continue;
-			std::uint32_t version, count, frame, revision;
+			std::uint32_t version, count, frame, revision, overlay;
 			std::memcpy(&version, base + 4, 4);
 			std::memcpy(&count, base + 8, 4);
 			std::memcpy(&frame, base + 12, 4);
 			std::memcpy(&revision, base + kPoseAppearance, 4);
+			std::memcpy(&overlay, base + kPoseOverlay, 4);
 			count = (std::min)(count, kMaxPoseBones);
 			std::vector<std::string> names;
 			if (version != a_into.skeletonVersion) {
@@ -613,6 +614,7 @@ namespace AvatarLink
 			a_into.skeletonVersion = version;
 			a_into.frame = frame;
 			a_into.appearanceRevision = revision;
+			a_into.overlay = overlay;
 			a_into.appearancePath = std::move(appearancePath);
 			a_into.bones = std::move(bones);
 			return true;

@@ -42,7 +42,7 @@ Three character pieces per game, each written once and working with every other 
 
 | Piece | Role | Job | First one built |
 | --- | --- | --- | --- |
-| **Exporter** | home | Writes the live character's appearance file and description when the look changes | Minecraft (Steve), to build |
+| **Exporter** | home | Writes the live character's appearance file and description when the look changes | Minecraft (Steve), built in 5d-5b (`SteveExporter.java`; description still to come) |
 | **Pose sender** | home | Reads the live skeleton every frame and sends it in this format | Skyrim (5a read; 5d-3 sends) |
 | **Sampler** | viewer | Builds appearance files from a description, from the viewer's own install (importer) | Skyrim (5d-1) |
 | **Drawer** | visited | Draws any appearance file with any pose stream | Minecraft (5d-2) |
@@ -160,7 +160,7 @@ Skyrim's live third-person skeleton has about 50 nodes (about 1.6 KB a frame); n
 ## 9. Transport
 
 - **On one PC:** shared memory, one pose slot per direction (newest pose only), in the Minecraft-Skyrim link (`AvatarProto.java`,
-  `AvatarLink.cpp`, version 14: Skyrim to Minecraft since 5d-3, Minecraft to Skyrim since 5d-5). Appearance files are written
+  `AvatarLink.cpp`, version 15: Skyrim to Minecraft since 5d-3, Minecraft to Skyrim since 5d-5; since 5d-5b the Minecraft slot also carries overlay flags, 1 for the red hurt flash and 2 for the white flash). Appearance files are written
   to the cache folder; the sender announces the file's path and revision in its pose slot.
 - **Between players:** through the nexus (later): descriptions and pose frames only, never appearance files.
 
@@ -175,6 +175,14 @@ Skyrim's live third-person skeleton has about 50 nodes (about 1.6 KB a frame); n
 3. **Steve in Skyrim on this method:** Minecraft's exporter (per model part, live) and pose sender; Skyrim's drawer
    skins the appearance file on the CPU and hands the triangles to the drawing code it already has. Today's
    triangle streaming stays until the new Steve looks identical, so nothing confirmed by the owner breaks meanwhile.
+   **Exporter built (5d-5b, PROPOSED details):** it records what Minecraft's own drawing of the player submits. Each model
+   (body, each armour piece, cape, shield, a parrot, anything another mod adds) is its own set of bones: the body keeps
+   the plain part paths, the others get the model's name in front (`PlayerModel#3:head`, `ShieldModel#1:plate`). Held
+   items are rigid on the hand (or head) bone. Dye and tint colours are vertex colours (`COLOR_0`). Large textures (the
+   item atlas, the paletted armour-trim atlas, which exists only on the graphics card and is copied back the way
+   Minecraft's texture dump does it) are cut to the area the look uses. A new file is written when the look changes and
+   stays the same for two frames, at most twice a second: `cache/minecraft/avatar/live/steve-live-<session>-<n>.glb`.
+   Checked by the client game test (picture 6 against picture 5) and `scripts\check-all.ps1`.
 4. Then the description and sampler for worn items (Skyrim armour first), and the surfaces and controls vocabularies.
 
 ## 11. Open questions

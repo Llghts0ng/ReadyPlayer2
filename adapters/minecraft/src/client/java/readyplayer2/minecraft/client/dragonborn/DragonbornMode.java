@@ -57,6 +57,8 @@ public final class DragonbornMode {
 	}
 
 	private static Path file(String which) {
+		Path test = testFiles.get(which);
+		if (test != null) return test;
 		return which.equals("steve")
 				? SampleCache.root().resolve("minecraft").resolve("avatar").resolve("steve.glb")
 				: SampleCache.root().resolve("skyrim").resolve("avatar").resolve("dragonborn.glb");
@@ -166,6 +168,15 @@ public final class DragonbornMode {
 	/** Shows the given body ("dragonborn" or "steve"), as the chat command would. */
 	public static void testShow(String which) {
 		if (!(on && which.equals(shown))) toggle(Minecraft.getInstance(), which);
+	}
+
+	private static final Map<String, Path> testFiles = new HashMap<>();
+
+	/** Shows any appearance file under a name (lower case, digits and dashes), for example the live exporter's newest. */
+	public static void testShowFile(String name, Path glb) {
+		testFiles.put(name, glb);
+		loaded.remove(name);
+		testShow(name);
 	}
 
 	/** Back to the normal player body. */

@@ -367,7 +367,7 @@ Use existing tools when they genuinely help, as long as they keep to our rules. 
 | CommonLibSSE-NG (alandtse fork) | GPL-3.0-or-later (checked November 14, 2026; earlier listed as MIT) | C++ foundation for the Skyrim adapter | In use: 16.5.0, pinned as a Git submodule; supports Skyrim 1.7.104 (`RUNTIME_SSE_1_7_104`). The GG fork is not needed |
 | NiflySharp (NuGet "Nifly") | GPL-3.0 | Reading and writing Skyrim meshes in the importer | In use (1.1.0): Steve blocks, and the Dragonborn's body (step 5d) |
 | SharpGLTF.Toolkit | MIT | Writing glTF files in the importer | In use from step 5d (1.0.7): the Dragonborn's body as `.glb` |
-| jglTF (de.javagl jgltf-model) 2.0.4, with Jackson 2.13.4 | MIT; Jackson Apache-2.0 | Reading the Dragonborn's .glb in the Minecraft mod | In use from step 5d-2; bundled inside the mod jar |
+| jglTF (de.javagl jgltf-model and jgltf-model-builder) 2.0.4, with Jackson 2.13.4 | MIT; Jackson Apache-2.0 | Reading .glb files in the Minecraft mod (step 5d-2); writing the player's live appearance file (builder, step 5d-5b) | In use; bundled inside the mod jar |
 | BCnEncoder.Net | MIT (UNVERIFIED) | Encoding and decoding DDS textures | In use (2.3.0) |
 | PyNifly (with Blender) | GPL-3.0 (UNVERIFIED) | Converting Skyrim meshes to glTF | Not needed: replaced by NiflySharp plus SharpGLTF in the importer (November 16, 2026) |
 | Universal Moder | MIT | Reference: playbooks, field notes, compositing example | Not installed; read on GitHub when needed |
@@ -675,6 +675,7 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | 2026-11-13 | Translation is the always-on base layer; home-world authority is an optional upgrade on the same common-language messages | 4.11. *"Optional upgrade" superseded the same day by principle 17 (required, pending Phase 1b).* One system with an upgrade, not two systems. PROPOSED |
 | 2026-11-13 | Damage crosses worlds as a share of health plus a type, with a defense cap (default 50%); the visited world decides death | 4.12. PROPOSED (O16); visitor death in Skyrim PROPOSED (O17) |
 | 2026-11-13 | Avatars may use sampled models, not only original ones | 4.4. Original models stay as the PROPOSED fallback for viewers without the source game and for animation. *Fallback superseded by principle 16* |
+| 2026-11-16 | Live exporter format (5d-5b): every model Minecraft draws for the player is its own set of bones (body parts keep their plain names, others get the model's name in front); held items ride rigidly on the hand bone; dye and tint colours travel as vertex colours (COLOR_0); the hurt flash travels as an overlay flag in the pose (link version 15) | `protocol/avatar-link.md` sections 4, 6 and 9. PROPOSED (Claude Code) |
 
 ## 17. How We Use This Document
 
