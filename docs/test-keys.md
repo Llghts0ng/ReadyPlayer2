@@ -1,0 +1,48 @@
+# Test keys and commands (cheat sheet)
+
+Everything you can press or type to test Ready Player-2. All of these are TEMPORARY test controls; real portals and menus
+replace them later. Keep this file open while testing.
+
+## Starting
+
+| Shortcut on the Desktop | What it starts |
+| --- | --- |
+| RP2 1 - Hub | The hub (the bridge between the games). Only needed for trips (O key, `/bridge`) |
+| RP2 2 - Minecraft test | The Minecraft test copy with the mod (`adapters\minecraft\run\`) |
+| RP2 3 - Skyrim test | The Skyrim test copy with the plugin. Opens Steam first and waits until you are signed in |
+
+## Skyrim keys (in the game, not in a menu)
+
+| Key | What it does | Step |
+| --- | --- | --- |
+| Y | Show Steve in place of your character (Minecraft must be running, in a world). Y again: back | 5b |
+| N | While Steve is shown: switch between the old Steve and the new method (5d-5a). N again: back | 5d-5 |
+| F5 | While Steve is shown: first or third person (Steve's keys follow Minecraft's) | 5e-1 |
+| J | Build invisible Minecraft test blocks in front of you (steps, platform, hole, pillar, wall). J again: remove | 5d-0 |
+| K / L | Place a Minecraft stone block where you look / remove the block you look at | 1 |
+| H | Send your character to the safe holding cell and back | 2 |
+| O | A trip to Minecraft (needs the hub) | 4a |
+| U | The 5a pose test (189 seconds of automatic actions). U again: stop | 5a |
+
+Skyrim's own keys that tests use (when Steve is not shown; Skyrim's defaults): C toggles auto-move (he keeps running),
+Alt held = sprint, Ctrl = sneak, R = draw or sheathe a weapon, F = first or third person, Space = jump.
+While Steve is shown his keys are Minecraft's: Ctrl = sprint, Shift = sneak, F5 = view.
+
+## Minecraft chat commands (press T, type, press Enter)
+
+| Command | What it does | Step |
+| --- | --- | --- |
+| `/dragonborn` | Your body becomes the Dragonborn (moves with Skyrim's Dragonborn while Skyrim runs). Again: back to Steve | 5d-2, 5d-3 |
+| `/dragonborn steve` | The Dragonborn's drawer shows Steve as sampled by the importer. Again: off | 5d-4 |
+| `/bridge` | Is the hub connected, and which games | 3 |
+| `/bridge say <text>` | Show a message in the other games | 3 |
+| `/bridge travel away` or `back` | Send the Skyrim character to the safe home, or back | 3 |
+| `/bridge portal skyrim` | A trip to Skyrim | 4a |
+
+Minecraft's own keys that tests use: F5 = first or third person, F3+P = stop pausing when the window is not in front.
+
+## Logs (what to send back)
+
+- Skyrim: `Documents\My Games\Skyrim Special Edition\SKSE\ReadyPlayer2.log`
+- Minecraft: `C:\ReadyPlayer2\adapters\minecraft\run\logs\latest.log`
+- Or just tell Claude Code "I tested it": it can read both files itself.
