@@ -29,8 +29,9 @@ tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (S
 ## Open tasks
 
 Step 5 (avatar rendering):
-- [ ] 5d-3. Dragonborn's pose from Skyrim: retest after the 0.18 fix (test 1). Find why Skyrim's live skeleton has 50
-  bones and no fingers or toes (names now logged), so fingers bend too.
+- [ ] 5d-3. Dragonborn's pose from Skyrim: retest after the 0.18 fix (test 1). Skyrim's live skeleton (test copy) has 50
+  nodes and no finger or toe bones at all, while the importer read the Steam install's (modded) 99-node skeleton: the
+  importer must read the install the game runs (the test copy now; the player's install later).
 - [ ] 5d-5. Steve on the shared method; triangle streaming stays until the new Steve looks identical.
   - [ ] 5d-5a. Body (Minecraft pose sender, Skyrim drawer, N key compares): retest on a trip (test 2).
   - [ ] 5d-5b. Minecraft's live exporter: the player's own skin, armour, held items, cape, hurt flash; then remove the
