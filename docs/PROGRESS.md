@@ -16,10 +16,11 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   movement and combat (on a trip), HUD and inventory, sounds. The old path stays until the shared method looks identical.
 - **Dragonborn in Minecraft (5d):** body sampled (5d-1), drawn (5d-2) and posed by Skyrim (5d-3) all confirmed by the owner
   (fingers follow the hands; they do not bend yet). Steve sampled from the Minecraft install (5d-4) passed.
-- **Steve on the shared method (5d-5a):** confirmed on a trip (owner: "all looked good"); N back to the old Steve untried.
+- **Steve on the shared method (5d-5a):** confirmed on a trip (owner: "all looked good"; N back to the old Steve: "worked,
+  I think").
 - **Checking:** run `scripts\check-all.ps1 -GameTest` after every change (9 checks incl. 4 Minecraft screenshots; all pass).
-- **Next to build:** the Minecraft test-menu button and the Skyrim help key (owner asked), then 5d-5b, Minecraft's live
-  exporter (own skin, armour, held items, hurt flash). Then the Skyrim multiplayer layer (owner's order).
+- **Next to build: 5d-5b**, Minecraft's live exporter (own skin, armour, held items, hurt flash). Then the Skyrim
+  multiplayer layer (owner's order).
 - Current versions: Skyrim plugin 0.18, avatar link 14, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
@@ -55,7 +56,7 @@ Postponed by the owner:
 Tooling (owner, November 16: "do all"):
 - [x] Log collector (`scripts\collect-logs.ps1`), checked on the owner's logs.
 - [x] `scripts\check-all.ps1` and the Minecraft client game test (`src/gametest`, 4 screenshots): all 9 checks pass.
-- [ ] A Minecraft test-menu button and a Skyrim help key (owner asked, "if easy").
+- [~] Test menus: dropped by the owner (November 16: "I'll just use the keys for now"; `docs/test-keys.md`).
 
 Waiting on the owner:
 - [ ] Confirm master design 8.1 setup choices (PROPOSED).
