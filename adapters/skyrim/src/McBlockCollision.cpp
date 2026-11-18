@@ -29,7 +29,7 @@ namespace McBlockCollision
 		constexpr float         kPlaneReach = 0.6f;   // Havok units: blocks this close to the proxy become planes
 		constexpr int           kWantUserPlanes = 16;  // planes each proxy may take (Havok's default: 4)
 		constexpr float         kGroundBelow = 0.25f;  // blocks: feet this far into a block top still stand on it (step 5d-0 fix)
-		constexpr float         kGroundAbove = 0.08f;  // blocks: and this far above it (Havok keeps a small gap)
+		constexpr float         kGroundAbove = 0.15f;  // blocks: and this far above it (Havok keeps a small gap)
 
 		// A box of Minecraft block cells, solid or not. Never changed once published (readers are Havok's threads).
 		struct Blocks
@@ -158,7 +158,8 @@ namespace McBlockCollision
 		// blocks are only planes, never contact points. After Skyrim's check, a character whose feet rest on top of a block
 		// is marked as standing on flat ground, as Skyrim would for a real floor. bhkCharacterController's vtable entry 0x0D
 		// (CheckSupportImpl in CommonLibSSE-NG; UNVERIFIED that every support check goes through it: the log counts calls).
-		std::atomic<std::uint64_t> gSupportChecks{ 0 }, gSupportGiven{ 0 };
+		std::atomic<std::uint64_t> gSupportChecks{ 0 }, gSupportGiven{ 0 }, gHavokSupported{ 0 }, gFlagSupported{ 0 };
+		std::atomic<float>         gPlayerBoxBottom{ 0.0f };  // Minecraft y of the player's physics box bottom, last seen unsupported
 
 		struct CheckSupportHook
 		{
@@ -169,12 +170,25 @@ namespace McBlockCollision
 				++gSupportChecks;
 				const auto blocks = gBlocks.load(std::memory_order_acquire);
 				if (!blocks || !a_this) return;
-				if (a_this->surfaceInfo.supportedState.get() == RE::hkpSurfaceInfo::SupportedState::kSupported) return;
+				// Owner's test, November 18: Skyrim's flag said "in the air" while Havok's own answer was not looked at (the
+				// first fix only stepped in when Havok said "unsupported", and almost never did). Both are now counted, and
+				// Skyrim's flag decides.
+				if (a_this->surfaceInfo.supportedState.get() == RE::hkpSurfaceInfo::SupportedState::kSupported) ++gHavokSupported;
+				if (a_this->flags.any(RE::CHARACTER_FLAGS::kSupport)) {
+					++gFlagSupported;
+					return;
+				}
 				auto* controller = skyrim_cast<RE::bhkCharProxyController*>(a_this);
 				auto* proxy = controller ? controller->GetCharacterProxy() : nullptr;
 				if (!proxy || !proxy->shapePhantom || !proxy->shapePhantom->collidable.shape) return;
 				RE::hkAabb box;
 				proxy->shapePhantom->collidable.shape->GetAabbImpl(proxy->shapePhantom->motionState.transform, 0.0f, box);
+				auto* player = RE::PlayerCharacter::GetSingleton();
+				if (player && player->GetCharController() == a_this) {  // for the log: where the player's physics box ends
+					alignas(16) float lo[4];
+					_mm_store_ps(lo, box.min.quad);
+					gPlayerBoxBottom.store(lo[2] * BlocksPerHavok(), std::memory_order_relaxed);
+				}
 				float gap = 0.0f;
 				if (!StandsOnBlock(*blocks, box, gap)) return;
 				auto& surface = a_this->surfaceInfo;
@@ -358,15 +372,17 @@ namespace McBlockCollision
 			auto*      player = RE::PlayerCharacter::GetSingleton();
 			if (!blocks || !player) return;
 			const auto calls = gCalls.exchange(0), planes = gPlanes.exchange(0), nanos = gNanos.exchange(0), maxNanos = gMaxNanos.exchange(0), full = gFull.exchange(0);
-			const auto checks = gSupportChecks.exchange(0), given = gSupportGiven.exchange(0);
+			const auto checks = gSupportChecks.exchange(0), given = gSupportGiven.exchange(0), havok = gHavokSupported.exchange(0),
+			           flagged = gFlagSupported.exchange(0);
 			const auto feet = McSpace::SkyToMc(player->GetPosition());
 			auto*      controller = player->GetCharController();
 			const bool onGround = controller && controller->flags.any(RE::CHARACTER_FLAGS::kSupport);
 			SKSE::log::info("Block physics test, last 5 s: {} physics updates, {} block planes added, {} with no room, {:.1f} us average, {:.1f} us worst | "
-							"player feet at y {:.2f} ({:+.2f} from the platform top), {} | support checks {}, {} standing on a block given "
-							"(expected: checks above 0, and 'standing' whenever the feet are on a block)",
+							"player feet at y {:.2f} ({:+.2f} from the platform top), {} | support checks {}: Havok said supported {}, "
+							"Skyrim's flag set {}, standing on a block given {}; physics box bottom at y {:.2f} "
+							"(expected: 'standing' whenever the feet are on a block)",
 				calls, planes, full, calls ? nanos / 1000.0 / calls : 0.0, maxNanos / 1000.0, feet.y, feet.y - blocks->platformTop, onGround ? "standing" : "in the air",
-				checks, given);
+				checks, havok, flagged, given, gPlayerBoxBottom.load());
 		}
 
 		class KeySink : public RE::BSTEventSink<RE::InputEvent*>
