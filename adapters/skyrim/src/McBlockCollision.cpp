@@ -15,7 +15,8 @@
 //
 // TEST (TEMPORARY, J key): J asks Minecraft for its terrain, moves the player into the space onto Minecraft's player's
 // spot, and holds him there until the boxes have loaded. J again removes the boxes and brings him back where he was.
-// The boxes are visible (sampled stone, tiled) so the owner can compare the shapes with Minecraft. Do not save during
+// The boxes are visible (sampled stone, tiled) so the owner can compare the shapes with Minecraft; Shift+J hides or shows
+// them (they stay solid). While there his jump reaches Minecraft's height (fJumpHeightMin). Do not save or load during
 // the test (the return spot is only kept in memory).
 
 #include "McBlockCollision.h"
@@ -49,6 +50,90 @@ namespace McBlockCollision
 		std::vector<RE::ObjectRefHandle> gShown, gPending;
 		RE::ObjectRefHandle              gReturn;  // XMarker where he stood before J
 		std::size_t                      gBoxes = 0;
+
+		// Owner's decisions (November 18, 2026, after the 5d-7a test): the Dragonborn's jump reaches Minecraft's height while
+		// he is in Minecraft (Minecraft's world rule: a player jumps onto one block; Skyrim's own jump of about 76 units, 1.09
+		// blocks, barely clears one), and the boxes are hidden but solid in the end, with a switch to show them for tests.
+		constexpr const char* kJumpSetting = "fJumpHeightMin";  // Skyrim's jump height in units (default 76; UNVERIFIED exactly the peak)
+		constexpr float       kMcJumpBlocks = 1.2522f;          // Minecraft player's jump peak (blocks)
+		float                 gOldJump = 0.0f;                  // Skyrim's own value while ours is set (0: not set)
+		bool                  gBoxesVisible = true;             // J test: shown; Shift+J switches (real trips will hide them)
+		// Jump measurement for the log: the highest rise above the ground he jumped from.
+		float                 gGroundZ = 0.0f, gPeakRise = 0.0f;
+		bool                  gWasStanding = true;
+
+		void SetJump(bool a_minecraft)
+		{
+			auto* setting = RE::GameSettingCollection::GetSingleton() ? RE::GameSettingCollection::GetSingleton()->GetSetting(kJumpSetting) : nullptr;
+			if (!setting) {
+				SKSE::log::warn("Minecraft terrain: game setting {} not found; jump height unchanged", kJumpSetting);
+				return;
+			}
+			if (a_minecraft && gOldJump == 0.0f) {
+				gOldJump = setting->data.f;
+				setting->data.f = kMcJumpBlocks * float(McSpace::kUnitsPerBlock);
+				SKSE::log::info("Minecraft terrain: jump height {:.1f} -> {:.1f} units (Minecraft's {:.2f} blocks)", gOldJump, setting->data.f, kMcJumpBlocks);
+			} else if (!a_minecraft && gOldJump != 0.0f) {
+				setting->data.f = gOldJump;
+				SKSE::log::info("Minecraft terrain: jump height back to Skyrim's {:.1f} units", gOldJump);
+				gOldJump = 0.0f;
+			}
+		}
+
+		// Step assist (owner, November 18: he must walk up slabs and stairs as Steve does). Minecraft's world rule: a walker
+		// steps up onto any ledge up to 0.6 blocks high without jumping. Skyrim has no step-up of its own (its stairs hide
+		// ramps in their collision; no step-height setting exists in SkyrimSE.exe), so when he walks into such a ledge with
+		// room above it, he is lifted onto it, from the boxes Minecraft sent (no extra shapes). PROPOSED by Claude Code in
+		// place of the hidden ramps the owner agreed to (same aim, simpler, exact for every shape); ramps stay the fallback.
+		struct Box16
+		{
+			int x0, y0, z0, x1, y1, z1;  // Minecraft sixteenths relative to the anchor
+		};
+		std::vector<Box16> gSolid;
+		Clock::time_point  gLastStep;
+		int                gSteps = 0;
+		constexpr int      kStepMax = 10;     // 0.6 blocks (9.6 sixteenths), rounded up
+		constexpr int      kHeadroom = 29;    // 1.8 blocks, Minecraft's player height
+		constexpr float    kProbeAhead = 0.35f, kProbeHalf = 0.25f;  // blocks: where his next footstep lands, and its size
+
+		bool StepUp(RE::PlayerCharacter* a_player, bool a_standing)
+		{
+			using namespace std::chrono_literals;
+			auto* controls = RE::PlayerControls::GetSingleton();
+			if (!a_standing || !controls || Clock::now() - gLastStep < 150ms) return false;
+			const auto in = controls->data.moveInputVec;
+			if (std::fabs(in.x) + std::fabs(in.y) < 0.1f) return false;
+			// Input (right, forward) -> Skyrim world -> Minecraft x, z.
+			const float h = a_player->data.angle.z;
+			const float wx = in.x * std::cos(h) + in.y * std::sin(h), wy = -in.x * std::sin(h) + in.y * std::cos(h);
+			const float len = std::sqrt(wx * wx + wy * wy);
+			const float dx = wx / len, dz = -wy / len;
+			const auto  p = a_player->GetPosition();
+			const auto  f = McSpace::SkyToMc(p);
+			const float feet = float(f.y) * 16.0f;
+			const float cx = (float(f.x) + dx * kProbeAhead) * 16.0f, cz = (float(f.z) + dz * kProbeAhead) * 16.0f, half = kProbeHalf * 16.0f;
+			auto over = [&](const Box16& b) { return b.x0 < cx + half && b.x1 > cx - half && b.z0 < cz + half && b.z1 > cz - half; };
+			int best = INT_MIN;
+			for (const auto& b : gSolid)
+				if (over(b) && b.y1 > feet + 1.0f && b.y1 <= feet + kStepMax && b.y1 > best) best = b.y1;
+			if (best == INT_MIN) return false;
+			for (const auto& b : gSolid)
+				if (over(b) && b.y1 > best && b.y0 < best + kHeadroom) return false;  // a wall, or no room to stand
+			auto up = p;
+			up.z = float(best) / 16.0f * float(McSpace::kUnitsPerBlock) + 0.5f;
+			a_player->SetPosition(up, true);
+			gLastStep = Clock::now();
+			++gSteps;
+			return true;
+		}
+
+		// Hidden objects keep their collision: only drawing is switched off.
+		void ApplyVisibility()
+		{
+			for (const auto& handle : gShown)
+				if (auto ref = handle.get())
+					if (auto* node = ref->Get3D()) node->CullNode(!gBoxesVisible);
+		}
 
 		RE::TESObjectCELL* SpaceCell() { return RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESObjectCELL>(kSpaceCellLocalId, kPlugin); }
 
@@ -88,6 +173,7 @@ namespace McBlockCollision
 			gShown.clear();
 			gPending.clear();
 			gBoxes = 0;
+			gSolid.clear();
 		}
 
 		void PlaceAll(RE::PlayerCharacter* a_player)
@@ -102,6 +188,7 @@ namespace McBlockCollision
 				const int oz = (section.sectionZ * 16 - gStart.anchorZ) * 16;
 				for (const auto& b : boxes) {
 					++gBoxes;
+					gSolid.push_back({ ox + b.x0, oy + b.y0, oz + b.z0, ox + b.x1, oy + b.y1, oz + b.z1 });
 					Cover(ox + b.x0, ox + b.x1, px);  // Skyrim x = Minecraft x
 					Cover(oz + b.z0, oz + b.z1, pz);  // Skyrim y = Minecraft -z
 					Cover(oy + b.y0, oy + b.y1, py);  // Skyrim z = Minecraft y
@@ -186,6 +273,7 @@ namespace McBlockCollision
 		void End(RE::PlayerCharacter* a_player)
 		{
 			RemoveShown();
+			SetJump(false);
 			gSections.clear();
 			gState = State::kIdle;
 			if (auto marker = gReturn.get()) {
@@ -247,19 +335,37 @@ namespace McBlockCollision
 					SKSE::log::info("Minecraft terrain: {} objects loaded with their collision {} ms after placing{}; he is free to move", gShown.size() - gPending.size(),
 						std::chrono::duration_cast<std::chrono::milliseconds>(waited).count(), gPending.empty() ? "" : " (some NOT loaded after 5 s)");
 					gSince = Clock::now();
+					ApplyVisibility();
+					SetJump(true);
+					gWasStanding = true;
+					gGroundZ = a_player->GetPosition().z;
+					gPeakRise = 0.0f;
 				}
 				break;
 			case State::kIn:
 				{
+					const auto p = a_player->GetPosition();
+					auto*      controller = a_player->GetCharController();
+					const bool standing = controller && controller->flags.any(RE::CHARACTER_FLAGS::kSupport);
+					if (StepUp(a_player, standing)) break;
+					// Jump measurement: from the ground he left to his highest point.
+					if (standing) {
+						if (!gWasStanding && gPeakRise > 0.2f * float(McSpace::kUnitsPerBlock))
+							SKSE::log::info("Minecraft terrain: jump peaked {:.2f} blocks above where he left the ground (expected about {:.2f})",
+								gPeakRise / McSpace::kUnitsPerBlock, kMcJumpBlocks);
+						gGroundZ = p.z;
+						gPeakRise = 0.0f;
+					} else {
+						gPeakRise = std::max(gPeakRise, p.z - gGroundZ);
+					}
+					gWasStanding = standing;
+
 					static auto next = Clock::now();
 					if (Clock::now() < next) break;
 					next = Clock::now() + std::chrono::seconds(5);
-					const auto  p = a_player->GetPosition();
-					auto*       controller = a_player->GetCharController();
-					const bool  standing = controller && controller->flags.any(RE::CHARACTER_FLAGS::kSupport);
-					const auto  mc = McSpace::SkyToMc(p);
-					SKSE::log::info("Minecraft terrain, last 5 s: feet at Minecraft ({:.2f}, {:.2f}, {:.2f}), {}", mc.x + gStart.anchorX, mc.y + gStart.anchorY,
-						mc.z + gStart.anchorZ, standing ? "standing" : "in the air");
+					const auto mc = McSpace::SkyToMc(p);
+					SKSE::log::info("Minecraft terrain, last 5 s: feet at Minecraft ({:.2f}, {:.2f}, {:.2f}), {}, {} step-ups", mc.x + gStart.anchorX, mc.y + gStart.anchorY,
+						mc.z + gStart.anchorZ, standing ? "standing" : "in the air", std::exchange(gSteps, 0));
 				}
 				break;
 			default: break;
@@ -282,7 +388,14 @@ namespace McBlockCollision
 					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || button->GetIDCode() != kTestKey ||
 						!SteveControls::ForSkyrim(button))
 						continue;
-					if (gState == State::kIdle) Begin(player);
+					auto*      input = RE::BSInputDeviceManager::GetSingleton();
+					auto*      keyboard = input ? input->GetKeyboard() : nullptr;
+					const bool shift = keyboard && (keyboard->IsPressed(0x2A) || keyboard->IsPressed(0x36));  // left or right Shift
+					if (shift) {
+						gBoxesVisible = !gBoxesVisible;
+						ApplyVisibility();
+						SKSE::log::info("Minecraft terrain: boxes {} (they stay solid)", gBoxesVisible ? "shown" : "hidden");
+					} else if (gState == State::kIdle) Begin(player);
 					else if (gState == State::kWaiting) {
 						gState = State::kIdle;
 						SKSE::log::info("Minecraft terrain: request cancelled");

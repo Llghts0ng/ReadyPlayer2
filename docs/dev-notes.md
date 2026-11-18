@@ -122,6 +122,10 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     z, so y is Minecraft's z). Keep that order in `TerrainSpace.cs` and `McBlockCollision.cpp` together. Rebuild them
     with `run-importer.cmd --only blocks` (a few seconds; skips shouts). NiflySharp's lighting shader already wraps
     textures (`_textureClampMode` defaults to WRAP_S_WRAP_T; there is no public setter on `BSLightingShaderProperty`).
+23. **Skyrim movement settings (5d-7a follow-up):** SkyrimSE.exe has `fJumpHeightMin` (jump height in units, default 76)
+    but no step-height or walkable-slope setting (searched its strings: only `fMaxStepVertError`, `fSmoothingStepHeight`
+    and `fCharacterControllerMultipleStepSpeed`, none a step-up height). Skyrim's own stairs climb by ramps in their
+    collision; ours use a step assist in `McBlockCollision.cpp`. Restore every changed game setting when leaving.
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
     Java comments): write whole files with the editor tool instead.
 

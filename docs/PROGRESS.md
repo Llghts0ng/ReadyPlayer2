@@ -25,9 +25,9 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **5d-5c passed (owner, November 18: Steve in Skyrim "worked"):** the old Steve (streamed body triangles) and the N key
   are removed. Branch `dragonborn-ground-check` (5d-5c plus 5d-0) is tested and ready for the owner to merge.
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
-  time"; option A DECIDED). **Now:** 5d-7a built (Minecraft's real terrain in Skyrim, J), waiting for the owner's test; then the Skyrim
+  time"; option A DECIDED). **Now:** 5d-7a passed (Minecraft's terrain in Skyrim, J); its jump and step follow-up waits for the owner; then the Skyrim
   multiplayer layer.
-- Current versions: Skyrim plugin 0.25 (branch `minecraft-terrain`), avatar link 17, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.26 (branch `minecraft-terrain`), avatar link 17, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -53,10 +53,12 @@ Step 5 (avatar rendering):
   5d-7b Skyrim moves Minecraft's player, 5d-7c new sections as he walks and changed blocks resent.
   **5d-7a test passed with notes (owner, November 18):** the ground matches; no water yet (must be Skyrim water so he
   swims the Skyrim way); he cannot walk up slabs or stairs as Steve does; jumping up a block is very hard; the stones
-  may be invisible in the end (kept for tests). Claude Code's proposals, waiting for the owner: his jump raised to
-  Minecraft's 1.25 blocks while in Minecraft (Skyrim's is about 1.09); hidden ramps only in front of ledges up to 0.6
-  blocks (Minecraft's step height; the targeted form of the bevel idea); Skyrim water objects over Minecraft's water;
-  boxes hidden but solid, with a test switch to show them (all PROPOSED).
+  may be invisible in the end (kept for tests). DECIDED (owner, November 18; order: jump and hidden boxes, then slabs
+  and stairs, water after 5d-7b): his jump raised to Minecraft's 1.25 blocks while in Minecraft; boxes hidden but solid
+  (Shift+J shows them); Skyrim water objects over Minecraft's water. **Built in plugin 0.26, waiting for the owner's
+  test:** the jump, Shift+J, and a step assist for ledges up to 0.6 blocks (Skyrim has no step-up setting, so Claude
+  Code lifts him onto them from the box list instead of the agreed hidden ramps: same aim, simpler; PROPOSED, ramps are
+  the fallback). Water: research first (how Skyrim places water from code).
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
@@ -88,10 +90,14 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **5d-7a follow-up: jump, slabs and stairs (J, plugin 0.26).** RP2 2 (Minecraft) in your hilly world with the
+   slabs, stairs and fence, F3+P once; RP2 3 (Skyrim), load a save, J. Expected: he jumps onto one block easily and walks
+   up slabs and stairs without jumping (a small hop up, as in Minecraft), but not up a full block or the fence. Shift+J
+   hides the stones (still solid), Shift+J again shows them. Say how it feels. J brings you back; do not save there.
+2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.
