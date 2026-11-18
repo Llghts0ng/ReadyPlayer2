@@ -45,13 +45,12 @@ Step 5 (avatar rendering):
   - [x] 5d-5c. Old path removed: owner's test passed, November 18. Still not covered by the exporter (nothing falls back):
     a Fabric mesh on a held item (vanilla items do not use one), and items whose place in the hand changes while the item
     looks the same (the file keeps the place from the export). The first-person arm is still streamed as triangles.
-- [ ] **5d-7 NEXT: Minecraft's real terrain as collision objects in Skyrim** (option A, owner November 18; the J-key
-  real-block trial passed). Plan first: which blocks around the Dragonborn's Minecraft position, how they reach Skyrim
-  (the link), how to merge them into fewer shapes (one object per block passed for 224 blocks: placed in 0.8 ms, loaded in
-  44 ms), and updating as blocks change. The invisible-planes code is removed (plugin 0.24). Owner's idea (November 18):
-  build on Minecraft's own chunks; Claude Code's proposal: only the chunk sections (16 x 16 x 16) near the Dragonborn,
-  each block's own collision boxes from Minecraft, one Skyrim object set per section, rebuilt when a block in it changes
-  (PROPOSED).
+- [ ] **5d-7 NEXT: Minecraft's real terrain as collision objects in Skyrim** (option A, owner November 18). Plan written,
+  waiting for the owner's OK: `docs/research/minecraft-terrain-in-skyrim.md` (PROPOSED; branch `minecraft-terrain`).
+  Nearby chunk sections (owner's idea), each block's own collision boxes, merged in Minecraft into large boxes, placed in
+  Skyrim from a generated set of invisible box sizes, in a new empty cell. Sub-steps: 5d-7a terrain arrives (test without
+  a trip), 5d-7b Skyrim moves Minecraft's player, 5d-7c new sections as he walks and changed blocks resent. Owner's bevel
+  idea: added only if he catches on edges in 5d-7a (PROPOSED).
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
