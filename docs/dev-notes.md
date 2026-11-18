@@ -114,6 +114,9 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 21. **Planes are not ground (5d-0):** planes added in `ProcessConstraintsCallback` stop a character, but Skyrim's
     ground check reads Havok's contact points, so it still says "in the air". `McBlockCollision.cpp` sets support itself
     after `CheckSupportImpl`. If the log shows "support checks 0", that vtable slot is not the ground check.
+    **That did not work (owner's tests 0.21 and 0.22, November 18):** Havok's own answer is already "supported"; setting
+    `kSupport` and the surface info after the check is undone later in Skyrim's update. Do not try more flag patches
+    without finding what clears it; real collision objects avoid the problem (PROPOSED).
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
     Java comments): write whole files with the editor tool instead.
 
