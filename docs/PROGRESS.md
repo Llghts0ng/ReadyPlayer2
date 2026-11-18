@@ -22,10 +22,11 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **5d-5b passed (owner, November 16: "I think everything else is working good"):** Minecraft's live exporter writes
   Steve's appearance file from what Minecraft draws (own skin, armour with trims and dye, held items, shield, cape; hurt
   flash as a pose flag).
-- **5d-5c built, waiting for the owner's test 1:** the old Steve (streamed body triangles) and the N key are removed.
+- **5d-5c passed (owner, November 18: Steve in Skyrim "worked"):** the old Steve (streamed body triangles) and the N key
+  are removed. Branch `dragonborn-ground-check` (5d-5c plus 5d-0) is tested and ready for the owner to merge.
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
   time"; option A DECIDED). **Next:** plan and build 5d-7 (Minecraft's real terrain in Skyrim), then the Skyrim
-  multiplayer layer. Branch `dragonborn-ground-check` holds 5d-5c and 5d-0; the owner merges it after test 1.
+  multiplayer layer.
 - Current versions: Skyrim plugin 0.24 (branch `dragonborn-ground-check`), avatar link 16, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
@@ -41,13 +42,16 @@ Step 5 (avatar rendering):
 - [ ] 5d-5. Steve on the shared method.
   - [x] 5d-5a. Body (Minecraft pose sender, Skyrim drawer): owner confirmed on a trip, November 16.
   - [x] 5d-5b. Minecraft's live exporter: owner's test passed, November 16.
-  - [~] 5d-5c. Old path removed (built; owner's test 1 below). Still not covered by the exporter (now nothing falls back):
+  - [x] 5d-5c. Old path removed: owner's test passed, November 18. Still not covered by the exporter (nothing falls back):
     a Fabric mesh on a held item (vanilla items do not use one), and items whose place in the hand changes while the item
     looks the same (the file keeps the place from the export). The first-person arm is still streamed as triangles.
 - [ ] **5d-7 NEXT: Minecraft's real terrain as collision objects in Skyrim** (option A, owner November 18; the J-key
   real-block trial passed). Plan first: which blocks around the Dragonborn's Minecraft position, how they reach Skyrim
   (the link), how to merge them into fewer shapes (one object per block passed for 224 blocks: placed in 0.8 ms, loaded in
-  44 ms), and updating as blocks change. The invisible-planes code is removed (plugin 0.24).
+  44 ms), and updating as blocks change. The invisible-planes code is removed (plugin 0.24). Owner's idea (November 18):
+  build on Minecraft's own chunks; Claude Code's proposal: only the chunk sections (16 x 16 x 16) near the Dragonborn,
+  each block's own collision boxes from Minecraft, one Skyrim object set per section, rebuilt when a block in it changes
+  (PROPOSED).
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
@@ -79,13 +83,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-5c, old Steve removed** (branch `remove-triangle-path`). RP2 1, 2 and 3 (RP2 3 installs plugin 0.20), trip to
-   Skyrim (`/bridge portal skyrim`), Y. Expected: Steve looks as in your last test (skin, armour, held item, shield),
-   walks, fights and turns as before; F5 to first person shows his arm and held item; N does nothing. Say what differs.
-2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.
