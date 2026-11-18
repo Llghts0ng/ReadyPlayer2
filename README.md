@@ -1,14 +1,13 @@
 # Ready Player-2
 
 An open-source, non-commercial mod platform that links real games into one network of worlds.
-You pick one persistent avatar (for example Steve or the Dragonborn), travel between games through
-portals, and keep your abilities and a cross-world inventory. First games: Minecraft Java Edition
+You pick one persistent avatar almost like choosing a class in an MMO. That decides how you play and how you interact with each world. Travel between games through
+portals, and keep your avatars abilities and a cross-world inventory. First games: Minecraft Java Edition
 (Fabric) and Skyrim Special Edition. Licensed under GPLv3.
 
 **Status:** early prototypes. Prototype 1 is done: the Dragonborn's Unrelenting Force works in
 Minecraft with its real words, timing, cooldowns, sounds, and spoken voice, sampled from the player's
-own Skyrim install (single player; visuals are still placeholders). Next: Phase 1b, testing whether
-a game can run in the background behind another.
+own Skyrim install (single player; visuals are still placeholders). Steve mostly works in Skyrim minus building and some combat issues.
 
 You need your own copies of every game used in your session. The project never includes or shares game files:
 it reads assets from your own installs at runtime ("sampling") into a private local cache.
