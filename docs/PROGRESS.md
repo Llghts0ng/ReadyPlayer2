@@ -48,10 +48,15 @@ Step 5 (avatar rendering):
 - [ ] **5d-7: Minecraft's real terrain as collision objects in Skyrim** (option A, owner November 18). Plan confirmed
   by the owner (November 18): `docs/research/minecraft-terrain-in-skyrim.md` (branch `minecraft-terrain`).
   Nearby chunk sections (owner's idea), each block's own collision boxes, merged in Minecraft into large boxes, placed in
-  Skyrim from a generated set of box sizes, in a new empty cell. Sub-steps: **5d-7a terrain arrives: built, waiting for
-  the owner's test (J; plugin 0.25, link 17, importer `--only blocks`)**; then
-  5d-7b Skyrim moves Minecraft's player, 5d-7c new sections as he walks and changed blocks resent. Owner's bevel
-  idea: added only if he catches on edges in 5d-7a (PROPOSED).
+  Skyrim from a generated set of box sizes, in a new empty cell. Sub-steps: 5d-7a terrain arrives (J; plugin 0.25, link
+  17, importer `--only blocks`); then
+  5d-7b Skyrim moves Minecraft's player, 5d-7c new sections as he walks and changed blocks resent.
+  **5d-7a test passed with notes (owner, November 18):** the ground matches; no water yet (must be Skyrim water so he
+  swims the Skyrim way); he cannot walk up slabs or stairs as Steve does; jumping up a block is very hard; the stones
+  may be invisible in the end (kept for tests). Claude Code's proposals, waiting for the owner: his jump raised to
+  Minecraft's 1.25 blocks while in Minecraft (Skyrim's is about 1.09); hidden ramps only in front of ledges up to 0.6
+  blocks (Minecraft's step height; the targeted form of the bevel idea); Skyrim water objects over Minecraft's water;
+  boxes hidden but solid, with a test switch to show them (all PROPOSED).
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
@@ -83,15 +88,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-7a, Minecraft's terrain in Skyrim (J).** RP2 2 (Minecraft): open a world with hills, and place a few slabs,
-   stairs and a fence near you; press F3+P once. Then RP2 3 (Skyrim): load a save, press J. Expected: a bright empty
-   space, you on Minecraft's player's spot and facing, standing on stone shapes matching the land around him. Walk, jump
-   up one-block steps, try the slabs, stairs and fence. Say: does it match, does he catch on edges (bevel idea), does he
-   fall through anywhere. J again brings you back. Do not save while there.
-2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.
