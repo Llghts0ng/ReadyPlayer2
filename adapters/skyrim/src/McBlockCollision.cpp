@@ -259,38 +259,50 @@ namespace McBlockCollision
 			static inline REL::Relocation<decltype(thunk)> func;
 		};
 
-		// ---- TEMPORARY go/no-go test structure (J key) --------------------------------------------------------------
-		// So the owner can see the test blocks, each gets a stone block from the Steve-block test (BlockTest, sampled
-		// Minecraft texture) with its own collision switched off: moved to Skyrim's "non-collidable" physics layer
-		// (NiAVObject::SetCollisionLayer) and flagged collision-disabled. Only the invisible planes hold anyone up. One
-		// extra "control" block is shown with nothing in the physics: walking through it proves the shown blocks do not
-		// collide themselves.
-		std::vector<RE::ObjectRefHandle> gShown, gPendingNoCollision;
+		// ---- TEMPORARY test structure (J key) ------------------------------------------------------------------------
+		// Each test block is shown with the stone block from the Steve-block test (BlockTest, sampled Minecraft texture).
+		//
+		// Since November 18, 2026 (owner's decision, option A; master design section 16): the blocks are REAL collision
+		// objects. Each stone block keeps its own Havok collision and the invisible planes are off, so Skyrim treats them
+		// like any rock (ground check, jumping, arrows, items). This first trial uses one placed object per block; merged
+		// shapes come later if it holds. kRealObjects = false brings back the 5d-0 planes for comparison: then each
+		// shown block's own collision is switched off (Skyrim's "non-collidable" layer) and one extra "control" block is
+		// shown with nothing in the physics.
+		constexpr bool kRealObjects = true;
+
+		std::atomic<std::shared_ptr<const Blocks>> gTestBlocks;  // the J structure, in either mode (for the log)
+		std::vector<RE::ObjectRefHandle>           gShown, gPending;
+		std::chrono::steady_clock::time_point      gPlacedAt;
 
 		void Show(RE::PlayerCharacter* a_player, RE::TESObjectSTAT* a_stone, int a_x, int a_y, int a_z)
 		{
-			auto ref = a_player->PlaceObjectAtMe(a_stone, false);
+			auto ref = a_player->PlaceObjectAtMe(a_stone, false);  // not persistent: not kept in the save
 			if (!ref) return;
-			ref->SetCollision(false);
+			if (!kRealObjects) ref->SetCollision(false);
 			ref->SetAngle({ 0.0f, 0.0f, 0.0f });
 			ref->SetPosition(McSpace::McToSky(a_x + 0.5, a_y + 0.5, a_z + 0.5));  // the stone mesh is centred on its origin
 			ref->Update3DPosition(true);
 			gShown.push_back(ref->GetHandle());
-			gPendingNoCollision.push_back(ref->GetHandle());
+			gPending.push_back(ref->GetHandle());
 		}
 
-		void SwitchOffShownCollision()
+		// Waits until every shown block has its 3D (and, as real objects, its collision) loaded; in the planes mode it
+		// then switches the block's own collision off.
+		void FinishShown()
 		{
-			if (gPendingNoCollision.empty()) return;
-			std::erase_if(gPendingNoCollision, [](const RE::ObjectRefHandle& a_handle) {
+			if (gPending.empty()) return;
+			std::erase_if(gPending, [](const RE::ObjectRefHandle& a_handle) {
 				auto ref = a_handle.get();
 				if (!ref) return true;
 				auto* root = ref->Get3D();
 				if (!root) return false;  // not loaded yet: next time
-				root->SetCollisionLayer(RE::COL_LAYER::kNonCollidable);
+				if (!kRealObjects) root->SetCollisionLayer(RE::COL_LAYER::kNonCollidable);
 				return true;
 			});
-			if (gPendingNoCollision.empty()) SKSE::log::info("Block physics test: {} shown blocks have their own collision switched off", gShown.size());
+			if (!gPending.empty()) return;
+			const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - gPlacedAt).count();
+			if (kRealObjects) SKSE::log::info("Block physics test: {} real blocks loaded with their own collision, {} ms after placing", gShown.size(), ms);
+			else SKSE::log::info("Block physics test: {} shown blocks have their own collision switched off", gShown.size());
 		}
 
 		void RemoveShown()
@@ -302,7 +314,7 @@ namespace McBlockCollision
 				}
 			}
 			gShown.clear();
-			gPendingNoCollision.clear();
+			gPending.clear();
 		}
 
 		void BuildTest(RE::PlayerCharacter* a_player)
@@ -344,22 +356,28 @@ namespace McBlockCollision
 			for (int y = fy + 4; y <= fy + 6; ++y) set(8, -4, y, true);  // a pillar, 3 high
 			for (int l = -6; l <= 6; ++l)                                // a wall at the far edge, 2 high
 				for (int y = fy + 4; y <= fy + 5; ++y) set(17, l, y, true);
-			gBlocks.store(blocks, std::memory_order_release);
+			gTestBlocks.store(blocks, std::memory_order_release);
+			if (!kRealObjects) gBlocks.store(blocks, std::memory_order_release);  // the planes only in the old mode
 			gCalls = gPlanes = gNanos = gMaxNanos = gFull = 0;
-			if (auto* stone = BlockTest::StoneBlock()) {
-				for (int y = 0; y < blocks->sy; ++y)
-					for (int z = 0; z < blocks->sz; ++z)
-						for (int x = 0; x < blocks->sx; ++x)
-							if (blocks->solid[(std::size_t(y) * blocks->sz + z) * blocks->sx + x]) Show(a_player, stone, blocks->x0 + x, blocks->y0 + y, blocks->z0 + z);
-				// The control block: shown, beside the second step, with nothing in the physics.
-				Show(a_player, stone, fx + dx * 2 - lx * 3, fy, fz + dz * 2 - lz * 3);
-				SwitchOffShownCollision();
-			} else {
-				SKSE::log::warn("Block physics test: the stone block was not found (run the importer); the test blocks stay invisible");
+			auto* stone = BlockTest::StoneBlock();
+			if (!stone) {
+				SKSE::log::warn("Block physics test: the stone block was not found (run the importer); {}",
+					kRealObjects ? "no real blocks can be placed" : "the test blocks stay invisible");
+				return;
 			}
-			SKSE::log::info("Block physics test: invisible test blocks built at Minecraft ({}, {}, {}), facing ({}, {}): steps up to a platform "
-							"(top at y {}) with a hole, a pillar and a wall",
-				fx, fy, fz, dx, dz, blocks->platformTop);
+			const auto start = std::chrono::steady_clock::now();
+			for (int y = 0; y < blocks->sy; ++y)
+				for (int z = 0; z < blocks->sz; ++z)
+					for (int x = 0; x < blocks->sx; ++x)
+						if (blocks->solid[(std::size_t(y) * blocks->sz + z) * blocks->sx + x]) Show(a_player, stone, blocks->x0 + x, blocks->y0 + y, blocks->z0 + z);
+			// The control block (planes mode only): shown, beside the second step, with nothing in the physics.
+			if (!kRealObjects) Show(a_player, stone, fx + dx * 2 - lx * 3, fy, fz + dz * 2 - lz * 3);
+			gPlacedAt = std::chrono::steady_clock::now();
+			const auto placeMs = std::chrono::duration<double, std::milli>(gPlacedAt - start).count();
+			FinishShown();
+			SKSE::log::info("Block physics test: {} test blocks built at Minecraft ({}, {}, {}), facing ({}, {}), placed in {:.1f} ms: steps up to a "
+							"platform (top at y {}) with a hole, a pillar and a wall",
+				kRealObjects ? "REAL" : "invisible (planes)", fx, fy, fz, dx, dz, placeMs, blocks->platformTop);
 		}
 
 		void Report()
@@ -368,9 +386,19 @@ namespace McBlockCollision
 			const auto  now = std::chrono::steady_clock::now();
 			if (now < next) return;
 			next = now + std::chrono::seconds(5);
-			const auto blocks = gBlocks.load();
+			const auto blocks = gTestBlocks.load();
 			auto*      player = RE::PlayerCharacter::GetSingleton();
 			if (!blocks || !player) return;
+			const auto feetNow = McSpace::SkyToMc(player->GetPosition());
+			auto*      ctrl = player->GetCharController();
+			if (kRealObjects) {
+				gCalls = gPlanes = gNanos = gMaxNanos = gFull = gSupportChecks = gSupportGiven = gHavokSupported = gFlagSupported = 0;
+				const bool standing = ctrl && ctrl->flags.any(RE::CHARACTER_FLAGS::kSupport);
+				SKSE::log::info("Block physics test (real blocks), last 5 s: player feet at y {:.2f} ({:+.2f} from the platform top), {} "
+								"(expected: 'standing' whenever the feet are on a block, so he can jump again)",
+					feetNow.y, feetNow.y - blocks->platformTop, standing ? "standing" : "in the air");
+				return;
+			}
 			const auto calls = gCalls.exchange(0), planes = gPlanes.exchange(0), nanos = gNanos.exchange(0), maxNanos = gMaxNanos.exchange(0), full = gFull.exchange(0);
 			const auto checks = gSupportChecks.exchange(0), given = gSupportGiven.exchange(0), havok = gHavokSupported.exchange(0),
 			           flagged = gFlagSupported.exchange(0);
@@ -391,7 +419,7 @@ namespace McBlockCollision
 			RE::BSEventNotifyControl ProcessEvent(RE::InputEvent* const* a_events, RE::BSTEventSource<RE::InputEvent*>*) override
 			{
 				Report();
-				SwitchOffShownCollision();
+				FinishShown();
 				if (!a_events) return RE::BSEventNotifyControl::kContinue;
 				auto* ui = RE::UI::GetSingleton();
 				if (ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME))) return RE::BSEventNotifyControl::kContinue;
@@ -400,7 +428,8 @@ namespace McBlockCollision
 					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || button->GetIDCode() != kTestKey ||
 						!SteveControls::ForSkyrim(button))
 						continue;
-					if (gBlocks.load()) {
+					if (gTestBlocks.load()) {
+						gTestBlocks.store(nullptr);
 						gBlocks.store(nullptr);
 						RemoveShown();
 						SKSE::log::info("Block physics test: test blocks removed");
@@ -422,6 +451,6 @@ namespace McBlockCollision
 		CheckSupportHook::func = characterPart.write_vfunc(0xD, CheckSupportHook::thunk);
 		static KeySink sink;
 		if (auto* input = RE::BSInputDeviceManager::GetSingleton()) input->AddEventSink(&sink);
-		SKSE::log::info("Block physics ready: Minecraft blocks can be surfaces for Skyrim's characters (test: J builds or removes invisible test blocks)");
+		SKSE::log::info("Block physics ready (test: J builds or removes {} test blocks)", kRealObjects ? "real" : "invisible (planes)");
 	}
 }
