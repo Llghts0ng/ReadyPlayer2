@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 16;  // 16: Steve's body no longer streamed as triangles (5d-5c)
+		constexpr std::uint32_t kVersion = 17;  // 17: Minecraft's terrain for the Dragonborn (5d-7a)
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -33,7 +33,7 @@ namespace AvatarLink
 			std::uint32_t mcBodyValid;  // Minecraft -> Skyrim: 1 while mcBodyYaw is in use
 			std::uint32_t attackCount;  // +1 for each swing Skyrim starts (Minecraft swings once per new count)
 			std::uint32_t wantPose;     // Minecraft -> Skyrim (step 5d-3): 1 while it draws the Dragonborn from our pose stream
-			std::uint32_t unused;       // was a hotbar key (now real key input, step 5e-1)
+			std::uint32_t terrainRequest;  // step 5d-7a, Skyrim -> Minecraft: changes to ask for its terrain around its player (0: none)
 			// Step 5e-1, being Steve in Skyrim
 			std::uint32_t skyrimFront;  // 1 while Skyrim is the front window
 			std::uint32_t viewportW, viewportH;  // Skyrim's picture size
@@ -101,7 +101,7 @@ namespace AvatarLink
 			kAtlas = 1,
 			kTexture = 4,
 			// 5 was Steve's body as triangles (retired in 5d-5c; the number stays unused)
-			kHand = 10  // ours: the first-person arm and held item, in Minecraft view space
+			kHand = 10  // ours: the first-person arm and held item, in Minecraft view space; 20 to 22: terrain (AvatarLink.h)
 		};
 
 
@@ -112,6 +112,7 @@ namespace AvatarLink
 		std::unordered_map<std::uint32_t, Texture> gTextures;
 		std::vector<Batch>  gHandBatches;  // his first-person hand this frame
 		std::vector<Vertex> gHandVertices;
+		std::vector<TerrainMessage> gTerrain;  // step 5d-7a: waiting for the main thread (TakeTerrain)
 		std::uint64_t       gHandMessages = 0, gEmptyHands = 0, gOtherMessages = 0, gBadMessages = 0;
 		bool                gMinecraftSeen = false;
 		std::uint32_t       gLastMcPid = 0;
@@ -307,6 +308,9 @@ namespace AvatarLink
 			case kTexture: OnTexture(payload, bytes); break;
 			case kAtlas: OnAtlas(payload, bytes); break;
 			case kHand: OnHand(payload, bytes); break;
+			case kTerrainStart:
+			case kTerrainSection:
+			case kTerrainEnd: gTerrain.push_back({ type, std::vector<std::uint8_t>(payload, payload + bytes) }); break;
 			default: ++gOtherMessages; break;
 			}
 			tail += (8ull + bytes + 7) & ~7ull;
@@ -328,6 +332,18 @@ namespace AvatarLink
 	void CountAttack()
 	{
 		if (gView) std::atomic_ref<std::uint32_t>(Head()->attackCount).fetch_add(1, std::memory_order_relaxed);
+	}
+
+	void RequestTerrain(std::uint32_t a_request)
+	{
+		if (gView) std::atomic_ref<std::uint32_t>(Head()->terrainRequest).store(a_request, std::memory_order_release);
+	}
+
+	void TakeTerrain(std::vector<TerrainMessage>& a_out)
+	{
+		std::scoped_lock lock(gLock);
+		a_out.insert(a_out.end(), std::make_move_iterator(gTerrain.begin()), std::make_move_iterator(gTerrain.end()));
+		gTerrain.clear();
 	}
 
 }

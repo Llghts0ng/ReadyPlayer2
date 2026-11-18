@@ -25,9 +25,9 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **5d-5c passed (owner, November 18: Steve in Skyrim "worked"):** the old Steve (streamed body triangles) and the N key
   are removed. Branch `dragonborn-ground-check` (5d-5c plus 5d-0) is tested and ready for the owner to merge.
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
-  time"; option A DECIDED). **Next:** plan and build 5d-7 (Minecraft's real terrain in Skyrim), then the Skyrim
+  time"; option A DECIDED). **Now:** 5d-7a built (Minecraft's real terrain in Skyrim, J), waiting for the owner's test; then the Skyrim
   multiplayer layer.
-- Current versions: Skyrim plugin 0.24 (branch `dragonborn-ground-check`), avatar link 16, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.25 (branch `minecraft-terrain`), avatar link 17, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -45,11 +45,12 @@ Step 5 (avatar rendering):
   - [x] 5d-5c. Old path removed: owner's test passed, November 18. Still not covered by the exporter (nothing falls back):
     a Fabric mesh on a held item (vanilla items do not use one), and items whose place in the hand changes while the item
     looks the same (the file keeps the place from the export). The first-person arm is still streamed as triangles.
-- [ ] **5d-7 NEXT: Minecraft's real terrain as collision objects in Skyrim** (option A, owner November 18). Plan written,
-  waiting for the owner's OK: `docs/research/minecraft-terrain-in-skyrim.md` (PROPOSED; branch `minecraft-terrain`).
+- [ ] **5d-7: Minecraft's real terrain as collision objects in Skyrim** (option A, owner November 18). Plan confirmed
+  by the owner (November 18): `docs/research/minecraft-terrain-in-skyrim.md` (branch `minecraft-terrain`).
   Nearby chunk sections (owner's idea), each block's own collision boxes, merged in Minecraft into large boxes, placed in
-  Skyrim from a generated set of invisible box sizes, in a new empty cell. Sub-steps: 5d-7a terrain arrives (test without
-  a trip), 5d-7b Skyrim moves Minecraft's player, 5d-7c new sections as he walks and changed blocks resent. Owner's bevel
+  Skyrim from a generated set of box sizes, in a new empty cell. Sub-steps: **5d-7a terrain arrives: built, waiting for
+  the owner's test (J; plugin 0.25, link 17, importer `--only blocks`)**; then
+  5d-7b Skyrim moves Minecraft's player, 5d-7c new sections as he walks and changed blocks resent. Owner's bevel
   idea: added only if he catches on edges in 5d-7a (PROPOSED).
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
@@ -82,10 +83,15 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **5d-7a, Minecraft's terrain in Skyrim (J).** RP2 2 (Minecraft): open a world with hills, and place a few slabs,
+   stairs and a fence near you; press F3+P once. Then RP2 3 (Skyrim): load a save, press J. Expected: a bright empty
+   space, you on Minecraft's player's spot and facing, standing on stone shapes matching the land around him. Walk, jump
+   up one-block steps, try the slabs, stairs and fence. Say: does it match, does he catch on edges (bevel idea), does he
+   fall through anywhere. J again brings you back. Do not save while there.
+2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.

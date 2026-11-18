@@ -12,6 +12,8 @@ import readyplayer2.minecraft.client.avatar.AvatarLink;
 import readyplayer2.minecraft.client.avatar.StevePoseSender;
 import readyplayer2.minecraft.client.dragonborn.DragonbornMode;
 import readyplayer2.minecraft.client.dragonborn.DragonbornModel;
+import readyplayer2.minecraft.client.dragonborn.TerrainSender;
+import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -92,6 +94,15 @@ public class AvatarGameTest implements FabricClientGameTest {
 			context.takeScreenshot("rp2-6-dressed-live-export");
 			DragonbornMode.testPose = null;
 			context.runOnClient(client -> DragonbornMode.testHide());
+
+			// Step 5d-7a, terrain for the Dragonborn: a slab, a fence and a 3 x 3 x 2 stone block next to the player; the
+			// merged boxes must cover exactly the full blocks, and the slab and fence must keep their own shapes.
+			server.runCommand("execute at @p run fill ~3 ~ ~3 ~5 ~1 ~5 minecraft:stone");
+			server.runCommand("execute at @p run setblock ~-3 ~ ~-3 minecraft:stone_slab");
+			server.runCommand("execute at @p run setblock ~-3 ~ ~3 minecraft:oak_fence");
+			context.waitTicks(10);
+			String terrain = context.computeOnClient(client -> TerrainSender.testCheck(client.level, client.player.blockPosition()));
+			LoggerFactory.getLogger("ReadyPlayer2/GameTest").info("Terrain check: {}", terrain);
 		}
 	}
 

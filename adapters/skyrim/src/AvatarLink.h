@@ -40,6 +40,42 @@ namespace AvatarLink
 	bool MinecraftBodyYaw(float& a_out);
 	void CountAttack();                        // a swing started in Skyrim: Minecraft swings once
 
+	// --- Step 5d-7a: Minecraft's terrain for the Dragonborn (docs/research/minecraft-terrain-in-skyrim.md) ---
+	// Skyrim asks by changing the request number; Minecraft answers through the message ring with one start message,
+	// one message per chunk section, and one end message. Little-endian, Minecraft coordinates.
+	enum TerrainType : std::uint32_t
+	{
+		kTerrainStart = 20,    // TerrainStart
+		kTerrainSection = 21,  // TerrainSection, then boxCount TerrainBox
+		kTerrainEnd = 22,      // u32 request, u32 sections sent
+	};
+	struct TerrainStart
+	{
+		std::uint32_t request;                 // the request answered
+		std::int32_t  anchorX, anchorY, anchorZ;  // block; Skyrim places everything relative to it
+		double        feetX, feetY, feetZ;     // Minecraft's player now
+		float         yaw;                     // Minecraft degrees
+		std::uint32_t pad;
+	};
+	static_assert(sizeof(TerrainStart) == 48);
+	struct TerrainSection
+	{
+		std::int32_t  sectionX, sectionY, sectionZ;  // chunk section (blocks / 16)
+		std::uint32_t boxCount;
+	};
+	struct TerrainBox  // in sixteenths of a block, relative to the section's lowest corner; may reach past the section
+	{
+		std::int16_t x0, y0, z0, x1, y1, z1;
+	};
+	static_assert(sizeof(TerrainBox) == 12);
+	struct TerrainMessage
+	{
+		std::uint32_t             type;  // TerrainType
+		std::vector<std::uint8_t> payload;
+	};
+	void RequestTerrain(std::uint32_t a_request);
+	void TakeTerrain(std::vector<TerrainMessage>& a_out);  // appends what arrived since the last call (main thread)
+
 	// --- Step 5e-1: being Steve in Skyrim ---
 	void SetSkyrimFront(bool a_front);  // Skyrim is (or is no longer) the front window
 	void SetViewport(std::uint32_t a_width, std::uint32_t a_height);  // Skyrim's picture size: Minecraft draws its HUD at it

@@ -17,7 +17,7 @@ replace them later. Keep this file open while testing.
 | --- | --- | --- |
 | Y | Show Steve in place of your character (Minecraft must be running, in a world). Y again: back | 5b |
 | F5 | While Steve is shown: first or third person (Steve's keys follow Minecraft's) | 5e-1 |
-| J | Build Minecraft test blocks in front of you (steps, platform, hole, pillar, wall), as real stone blocks since plugin 0.23. J again: remove | 5d-0 |
+| J | With Minecraft open in a world: go onto Minecraft's real terrain around Minecraft's player (visible stone boxes in an empty space). J again: back where you were. Do not save while there | 5d-7a |
 | K / L | Place a Minecraft stone block where you look / remove the block you look at | 1 |
 | H | Send your character to the safe holding cell and back | 2 |
 | O | A trip to Minecraft (needs the hub) | 4a |

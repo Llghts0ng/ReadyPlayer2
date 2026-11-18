@@ -128,6 +128,12 @@ public final class AvatarLink {
 		return s != null && (s.get(JAVA_INT, H_MOTION_FLAGS) & 1) != 0;
 	}
 
+	/** Step 5d-7a: Skyrim's terrain request number (changes when it wants our terrain; 0: none). */
+	public static int terrainRequest() {
+		MemorySegment s = shm;
+		return s != null && active() ? (int) INT.getAcquire(s, H_TERRAIN_REQUEST) : 0;
+	}
+
 	/** True while Skyrim shows Steve and so wants him captured. */
 	public static boolean wanted() {
 		MemorySegment s = shm;

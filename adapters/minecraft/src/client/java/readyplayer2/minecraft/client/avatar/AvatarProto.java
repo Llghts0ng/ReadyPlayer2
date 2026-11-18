@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 16;  // 16: Steve's body no longer streamed as triangles (5d-5c)
+	public static final int VERSION = 17;  // 17: Minecraft's terrain for the Dragonborn (5d-7a)
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -21,8 +21,9 @@ public final class AvatarProto {
 	public static final long H_MAGIC = 0, H_VERSION = 4, H_SKYRIM_PID = 8, H_MC_PID = 12, H_SKYRIM_HEARTBEAT = 16, H_MC_HEARTBEAT = 24, H_WANT_AVATAR = 32, H_SPEED = 36, H_MOTION_FLAGS = 40,
 		H_LOOK_YAW = 44, H_LOOK_PITCH = 48, H_MOVE_YAW = 52, H_MC_BODY_YAW = 56, H_MC_BODY_VALID = 60,
 		// attackCount (u32: +1 for each swing Skyrim starts); wantPose (u32, step 5d-3, written by Minecraft: 1 while it draws the
-		// Dragonborn from Skyrim's pose stream); 72 unused (was a hotbar key)
-		H_ATTACK_COUNT = 64, H_WANT_POSE = 68,
+		// Dragonborn from Skyrim's pose stream); terrainRequest (u32, step 5d-7a, written by Skyrim: changes when it wants the
+		// terrain around our player, see REN_TERRAIN_*; 0: none)
+		H_ATTACK_COUNT = 64, H_WANT_POSE = 68, H_TERRAIN_REQUEST = 72,
 		// Step 5e-1. skyrimFront (u32: 1 while Skyrim is the front window), viewportW/H (u32: Skyrim's picture size);
 		// written by Minecraft: mcFlags (u32, MC_*), mcGuiScale (u32)
 		H_SKYRIM_FRONT = 76, H_VIEWPORT_W = 80, H_VIEWPORT_H = 84, H_MC_FLAGS = 88, H_MC_GUI_SCALE = 92;
@@ -126,6 +127,12 @@ public final class AvatarProto {
 	// (u32 texture, first, count, flags) + vertices.
 	public static final int REN_HAND = 10;
 	public static final int REN_VERTEX_BYTES = 32;  // float x, y, z, u, v; u32 rgba, light, flags
+	// Step 5d-7a, Minecraft's terrain for the Dragonborn (answer to H_TERRAIN_REQUEST; docs/research/minecraft-terrain-in-skyrim.md):
+	// REN_TERRAIN_START {u32 request; i32 anchorX, anchorY, anchorZ (blocks); f64 feetX, feetY, feetZ; f32 yaw; u32 pad} (48 bytes),
+	// then one REN_TERRAIN_SECTION per chunk section {i32 sectionX, sectionY, sectionZ; u32 boxCount} + boxCount boxes
+	// {i16 x0, y0, z0, x1, y1, z1} in sixteenths of a block relative to the section's lowest corner, then
+	// REN_TERRAIN_END {u32 request, u32 sections}.
+	public static final int REN_TERRAIN_START = 20, REN_TERRAIN_SECTION = 21, REN_TERRAIN_END = 22;
 
 	public static final int PART_HEAD = 1, PART_BODY = 2, PART_RIGHT_ARM = 3, PART_LEFT_ARM = 4, PART_RIGHT_LEG = 5, PART_LEFT_LEG = 6;
 }

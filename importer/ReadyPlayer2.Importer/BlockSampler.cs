@@ -34,6 +34,8 @@ static class BlockSampler
     const int TextureSize = 256;
 
     public const string PluginName = "ReadyPlayer2.esl";
+    public const string StoneTexture = @"textures\readyplayer2\minecraft\block\stone.dds";
+    public const string StoneNormal = @"textures\readyplayer2\minecraft\block\stone_n.dds";
 
     /// Returns the files written, relative to the Skyrim folder, for the installed-files list.
     public static List<string> Build(string minecraftJar, string skyrimFolder)
@@ -74,6 +76,7 @@ static class BlockSampler
         }
 
         HoldingCell.Add(mod, stone ?? throw new InvalidOperationException("The holding cell's floor needs the stone block"));
+        written.AddRange(TerrainSpace.Add(mod, dataFolder));
 
         mod.BeginWrite.ToPath(Path.Combine(dataFolder, PluginName)).WithNoLoadOrder().Write();
         written.Add(@"Data\" + PluginName);
@@ -116,7 +119,12 @@ static class BlockSampler
 
     // --- Mesh -------------------------------------------------------------------------------------
 
-    static void WriteCube(string path, string diffuse, string normalMap)
+    static void WriteCube(string path, string diffuse, string normalMap) =>
+        WriteBox(path, new Vector3(BlockUnits), diffuse, normalMap, false);
+
+    // A box centred on its origin, a_size Skyrim units per side, with a matching box collision. tile: the texture repeats
+    // once per block (Minecraft terrain boxes, step 5d-7a) instead of stretching once over each face.
+    public static void WriteBox(string path, Vector3 size, string diffuse, string normalMap, bool tile, bool quiet = false)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var version = NiVersion.GetSSE();
@@ -127,7 +135,7 @@ static class BlockSampler
         nif.AddBlock(root);
 
         // Cube centered on its origin, 70 units per side; 4 vertices per face so each face has its own UVs and normal.
-        float h = BlockUnits / 2f;
+        var h = size / 2f;
         var faces = new (Vector3 normal, Vector3 u, Vector3 v)[]
         {
             (Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ), (-Vector3.UnitX, -Vector3.UnitY, Vector3.UnitZ),
@@ -146,7 +154,8 @@ static class BlockSampler
             {
                 vertices.Add((n + u * a + v * b) * h);
                 normals.Add(n);
-                uvs.Add(new TexCoord(tu, tv));
+                float su = tile ? Vector3.Dot(Vector3.Abs(u), size) / BlockUnits : 1f, sv = tile ? Vector3.Dot(Vector3.Abs(v), size) / BlockUnits : 1f;
+                uvs.Add(new TexCoord(tu * su, tv * sv));
             }
             triangles.Add(new Triangle(start, (ushort)(start + 1), (ushort)(start + 2)));
             triangles.Add(new Triangle(start, (ushort)(start + 2), (ushort)(start + 3)));
@@ -185,7 +194,7 @@ static class BlockSampler
         // Static box collision, so the player and NPCs bump into the block.
         var box = new bhkBoxShape
         {
-            Dimensions = new Vector3(h * HavokScale, h * HavokScale, h * HavokScale),
+            Dimensions = h * HavokScale,
             Radius = 0.01f,
             Material = new HavokMaterial { Material_SHM = SkyrimHavokMaterial.SKY_HAV_MAT_STONE },
         };
@@ -237,6 +246,6 @@ static class BlockSampler
         using var stream = File.OpenRead(path);
         var check = new NifFile(stream, new NifFileLoadOptions());
         var checkRoot = check.GetRootNode();
-        Console.WriteLine($"  mesh check: root {checkRoot?.GetType().Name}, scale {checkRoot?.Scale}, {check.GetShapes().Count()} shape(s)");
+        if (!quiet) Console.WriteLine($"  mesh check: root {checkRoot?.GetType().Name}, scale {checkRoot?.Scale}, {check.GetShapes().Count()} shape(s)");
     }
 }

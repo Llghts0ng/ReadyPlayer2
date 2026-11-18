@@ -167,7 +167,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 			StevePuppet::Install();  // step 5e-4: Minecraft movement
 			SteveCombat::Install();  // step 5e-2: Minecraft combat
 			SteveSounds::Install();  // step 5e-3: the Dragonborn's own sounds muted while Steve is shown
-			McBlockCollision::Install();  // step 5d: Minecraft blocks in Skyrim's character physics (go/no-go test, J)
+			McBlockCollision::Install();  // step 5d-7a: Minecraft's terrain as collision objects (test, J)
 			SKSE::log::info("Game data loaded; background mode switches on whenever Skyrim is not the front window");
 			WatchFocus();
 		}

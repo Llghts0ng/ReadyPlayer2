@@ -47,6 +47,8 @@ public static class Program
             return BodySampler.Build(env, links, dataFolder, who, options.CacheFolder, options.Weight);
         }
 
+        if (options.Only == "blocks") return BuildBlocks(options, links) ? 0 : 1;
+
         var sounds = new SoundSampler(dataFolder, options, SoundNamespace);
         var voiceLines = VoiceLines.Find(env, links);
         var shoutsOut = Path.Combine(options.CacheFolder, "skyrim", "shouts");
@@ -89,22 +91,33 @@ public static class Program
 
         sounds.WriteResourcePack(ResourcePackFormat);
 
-        // Steve-block test: Minecraft blocks as Skyrim objects, written into the Skyrim test copy.
-        if (options.MinecraftFolder != null && options.SkyrimPlayCopy != null)
-        {
-            var jar = Directory.GetFiles(Path.Combine(options.MinecraftFolder, "versions"), "*.jar", SearchOption.AllDirectories)
-                .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
-            if (jar == null) Console.WriteLine("No Minecraft game file found; blocks skipped.");
-            else
-            {
-                HoldingCell.CheckMarker(links);
-                Console.WriteLine($"Blocks from {Path.GetFileName(jar)} into {options.SkyrimPlayCopy}");
-                foreach (var f in BlockSampler.Build(jar, options.SkyrimPlayCopy)) Console.WriteLine($"  wrote {f}");
-                LoadOrder.EnsureListed(BlockSampler.PluginName);
-            }
-        }
+        BuildBlocks(options, links);
         Console.WriteLine($"Sampled {count} shouts and {sounds.EventCount} sound events ({sounds.FileCount} files).");
         return 0;
+    }
+
+    // Steve-block test, the holding cell and the Minecraft space with its terrain boxes (step 5d-7a): our own plugin
+    // ReadyPlayer2.esl, written into the Skyrim test copy. Alone: --only blocks.
+    static bool BuildBlocks(Options options, ILinkCache links)
+    {
+        if (options.MinecraftFolder == null || options.SkyrimPlayCopy == null)
+        {
+            Console.WriteLine("No Minecraft folder or Skyrim test copy configured; blocks skipped.");
+            return false;
+        }
+        var jar = Directory.GetFiles(Path.Combine(options.MinecraftFolder, "versions"), "*.jar", SearchOption.AllDirectories)
+            .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+        if (jar == null)
+        {
+            Console.WriteLine("No Minecraft game file found; blocks skipped.");
+            return false;
+        }
+        HoldingCell.CheckMarker(links);
+        Console.WriteLine($"Blocks from {Path.GetFileName(jar)} into {options.SkyrimPlayCopy}");
+        var written = BlockSampler.Build(jar, options.SkyrimPlayCopy);
+        Console.WriteLine($"  wrote {written.Count} files, for example {written[0]} and {written[^1]}");
+        LoadOrder.EnsureListed(BlockSampler.PluginName);
+        return true;
     }
 
     /// One shout as game-neutral facts: words, spells, effects, sounds. No Minecraft numbers here;
