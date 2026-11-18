@@ -1,11 +1,11 @@
-﻿cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.21)
 
 # Ready Player-2 Skyrim adapter: an SKSE plugin built on CommonLibSSE-NG (GPL-3.0-or-later),
 # pinned as a Git submodule in extern/CommonLibSSE-NG. Build with build.cmd.
 project(
 	ReadyPlayer2
 	LANGUAGES CXX
-	VERSION 0.19.0
+	VERSION 0.20.0
 )
 
 set(CMAKE_CXX_STANDARD 23)

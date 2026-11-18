@@ -155,10 +155,6 @@ namespace AvatarLink
 	void WithHand(const std::function<void(const std::vector<Batch>&, const std::vector<Vertex>&,
 			const std::unordered_map<std::uint32_t, Texture>&)>& a_use);
 
-	// Steve's latest frame, under the link's lock. Textures only ever grow (ids are not reused).
-	void WithAvatar(const std::function<void(const std::vector<Batch>&, const std::vector<Vertex>&,
-			const std::unordered_map<std::uint32_t, Texture>&)>& a_use);
-
 	// --- Step 5d-3: pose stream (protocol/avatar-link.md section 6), Skyrim -> Minecraft, newest only ---
 	constexpr std::uint32_t kMaxPoseBones = 256, kPoseNameBytes = 64;
 	struct PoseBone

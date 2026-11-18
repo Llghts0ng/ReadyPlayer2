@@ -12,9 +12,10 @@ import readyplayer2.minecraft.ReadyPlayer2;
 import readyplayer2.minecraft.client.visit.SteveVisit;
 
 /**
- * Steps 5b and 5c: every frame, while Skyrim shows Steve, capture him exactly as Minecraft poses and animates
- * him (skin, armor, held items) and send him to Skyrim over the avatar link. Geometry streaming, adapted from
- * SkyCraft (master design 4.4 item 1a; docs/research/avatar-rendering.md).
+ * Steps 5b, 5c and 5d-5: every frame, while Skyrim shows Steve, capture him exactly as Minecraft poses and animates
+ * him (skin, armor, held items): his pose and appearance file go to Skyrim by the shared method (StevePoseSender,
+ * SteveExporter), and in first person his arm and held item go as triangles (geometry streaming, adapted from
+ * SkyCraft; master design 4.4 items 1a and 1b). Streaming of his body was removed in 5d-5c.
  *
  * While Skyrim is the front window, Skyrim moves him (the visited world decides movement), so his walk is
  * driven by Skyrim's speed through Minecraft's own walk rules (vanilla WalkAnimationState: per tick, the
@@ -152,7 +153,7 @@ public final class AvatarStream {
 			atlas = SkyAtlas.build(minecraft);
 			atlasSentTo = 0;
 		}
-		// The block and item atlas (held items) goes once to each Skyrim; it is large, so it waits for ring space.
+		// The block and item atlas (items held in first person) goes once to each Skyrim; it is large, so it waits for ring space.
 		if (atlasSentTo != AvatarLink.skyrimPid()) {
 			ByteBuffer header = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(atlas.width).putInt(atlas.height).flip();
 			boolean ok = AvatarLink.writeRender(AvatarProto.REN_ATLAS, header, atlas.pixels.duplicate().clear());
@@ -164,7 +165,7 @@ public final class AvatarStream {
 		long now = System.currentTimeMillis();
 		if (now >= nextReport) {
 			if (nextReport != 0) {
-				ReadyPlayer2.LOGGER.info("Avatar link: sent Steve {} times in the last 10 seconds ({}; Skyrim speed {} units/s)", frames,
+				ReadyPlayer2.LOGGER.info("Avatar link: captured Steve {} times in the last 10 seconds ({}; Skyrim speed {} units/s)", frames,
 					drivenBySkyrim ? "moved by Skyrim" : "moved by Minecraft", Math.round(AvatarLink.skyrimSpeed()));
 			}
 			frames = 0;

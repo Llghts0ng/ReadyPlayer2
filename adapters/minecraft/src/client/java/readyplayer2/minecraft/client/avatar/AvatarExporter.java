@@ -101,19 +101,22 @@ public final class AvatarExporter implements SubmitNodeCollector {
 	private static @Nullable ModelBlockRenderer movingBlocks;
 	private static boolean warnedEntity;
 
-	private static final AvatarExporter AVATAR = new AvatarExporter();
-	private static final AvatarExporter HAND = new AvatarExporter();  // Ready Player-2: first-person hand
+	// Ready Player-2: the body capture only feeds the pose sender and the live exporter (step 5d-5; its triangles are no
+	// longer sent since 5d-5c); the first-person hand is still sent as triangles.
+	private static final AvatarExporter AVATAR = new AvatarExporter(true);
+	private static final AvatarExporter HAND = new AvatarExporter(false);
 	private static boolean warnedHand;
 
 	private final Map<Long, Batch> batches = new HashMap<>();
 	private final Capture capture = new Capture();
 	private boolean shown;
-	private boolean lookOnly;  // TEST ONLY: capture for the pose sender and live exporter alone (testCaptureLook)
+	private final boolean lookOnly;  // capture for the pose sender and live exporter alone: no triangles, no textures
 	private SkyAtlas atlas;
 	// Added to every position (particles and their groups come relative to the camera).
 	private float offX, offY, offZ;
 
-	private AvatarExporter() {
+	private AvatarExporter(boolean lookOnly) {
+		this.lookOnly = lookOnly;
 	}
 
 	/** Skyrim dropped everything (new link, new world, new atlas): textures go again. */
@@ -121,7 +124,6 @@ public final class AvatarExporter implements SubmitNodeCollector {
 		TEXTURE_IDS.clear();
 		UNUSABLE.clear();
 		nextTextureId = 1;
-		AVATAR.shown = false;
 		HAND.shown = false;
 		movingBlocks = null;
 	}
@@ -167,14 +169,13 @@ public final class AvatarExporter implements SubmitNodeCollector {
 		this.send(AvatarProto.REN_HAND, null);
 	}
 
-	// ---- the two captures -------------------------------------------------------------------------
+	// ---- the body capture (pose and appearance only) ------------------------------------------------
 
 	private void exportAvatar(Minecraft minecraft, SkyAtlas atlas, float partialTick) {
 		this.atlas = atlas;
 		var player = minecraft.player;
 		Camera camera = minecraft.gameRenderer.mainCamera();
 		if (player == null) {  // Ready Player-2: also in first person; Skyrim shows the body
-			this.sendEmpty(AvatarProto.REN_AVATAR, false);
 			return;
 		}
 		this.begin();
@@ -211,25 +212,12 @@ public final class AvatarExporter implements SubmitNodeCollector {
 			StevePoseSender.send();
 		} catch (RuntimeException e) {
 			ReadyPlayer2.LOGGER.warn("Avatar: couldn't capture the player model", e);
-			return;
 		}
-		if (this.lookOnly) {
-			return;
-		}
-		this.send(AvatarProto.REN_AVATAR, null);
 	}
 
-	/**
-	 * TEST ONLY (src/gametest): runs the player capture once without Skyrim, feeding only the pose sender and the live
-	 * exporter (no triangles, no textures sent).
-	 */
+	/** TEST ONLY (src/gametest): runs the player capture once without Skyrim, feeding the pose sender and the live exporter. */
 	public static void testCaptureLook(Minecraft minecraft) {
-		AVATAR.lookOnly = true;
-		try {
-			AVATAR.exportAvatar(minecraft, null, 1.0F);
-		} finally {
-			AVATAR.lookOnly = false;
-		}
+		AVATAR.exportAvatar(minecraft, null, 1.0F);
 	}
 
 	private void begin() {

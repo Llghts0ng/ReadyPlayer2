@@ -1,9 +1,9 @@
 // Skyrim's end of the avatar link (step 5b; master design 4.4 item 1a; docs/research/avatar-rendering.md).
 //
-// Minecraft sends Steve's body every frame exactly as Minecraft poses and animates it (skin, armor, held
-// items), as triangles with their textures: geometry streaming, adapted from SkyCraft (MIT,
-// third_party/skycraft.md), whose message layout this follows. Step 5b-1 only receives and checks the
-// data and logs what arrived; drawing it in place of the player's body is step 5b-2.
+// Steve's body comes by the shared method (appearance file plus pose, GltfAvatar.cpp; step 5d-5). The message ring
+// still carries his first-person arm and held item as triangles with their textures (geometry streaming, adapted
+// from SkyCraft (MIT, third_party/skycraft.md), whose message layout this follows), until first person moves to the
+// shared method too. Streaming of the body was removed in step 5d-5c (link version 16).
 //
 // Shared memory "Local\ReadyPlayer2_Avatar_v1", created here, opened by the Minecraft mod. The layout is
 // mirrored in adapters/minecraft/.../avatar/AvatarProto.java; change both together.
@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 15;
+		constexpr std::uint32_t kVersion = 16;  // 16: Steve's body no longer streamed as triangles (5d-5c)
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -100,7 +100,7 @@ namespace AvatarLink
 			kPad = 0,
 			kAtlas = 1,
 			kTexture = 4,
-			kAvatar = 5,
+			// 5 was Steve's body as triangles (retired in 5d-5c; the number stays unused)
 			kHand = 10  // ours: the first-person arm and held item, in Minecraft view space
 		};
 
@@ -110,11 +110,9 @@ namespace AvatarLink
 		// What arrived, for the log (once every 10 seconds) and for drawing (AvatarRender.cpp).
 		std::mutex gLock;
 		std::unordered_map<std::uint32_t, Texture> gTextures;
-		std::vector<Batch>  gBatches;   // Steve this frame
-		std::vector<Vertex> gVertices;
 		std::vector<Batch>  gHandBatches;  // his first-person hand this frame
 		std::vector<Vertex> gHandVertices;
-		std::uint64_t       gAvatarMessages = 0, gEmptyAvatars = 0, gOtherMessages = 0, gBadMessages = 0;
+		std::uint64_t       gHandMessages = 0, gEmptyHands = 0, gOtherMessages = 0, gBadMessages = 0;
 		bool                gMinecraftSeen = false;
 		std::uint32_t       gLastMcPid = 0;
 		auto                gNextReport = std::chrono::steady_clock::now();
@@ -126,7 +124,7 @@ namespace AvatarLink
 			return std::atomic_ref<std::uint64_t>(*reinterpret_cast<std::uint64_t*>(gView + kOffRing + offset));
 		}
 
-		// A mesh message (Steve's body, or his first-person hand): batches, then vertices.
+		// A mesh message (his first-person hand): batches, then vertices.
 		bool OnMesh(const std::uint8_t* p, std::uint32_t bytes, std::vector<Batch>& a_batches, std::vector<Vertex>& a_vertices)
 		{
 			if (bytes < 8) {
@@ -148,11 +146,11 @@ namespace AvatarLink
 			return true;
 		}
 
-		void OnAvatar(const std::uint8_t* p, std::uint32_t bytes)
+		void OnHand(const std::uint8_t* p, std::uint32_t bytes)
 		{
-			if (!OnMesh(p, bytes, gBatches, gVertices)) return;
-			++gAvatarMessages;
-			if (gBatches.empty()) ++gEmptyAvatars;
+			if (!OnMesh(p, bytes, gHandBatches, gHandVertices)) return;
+			++gHandMessages;
+			if (gHandBatches.empty()) ++gEmptyHands;
 		}
 
 		void Store(std::uint32_t a_id, std::uint32_t a_w, std::uint32_t a_h, const std::uint8_t* a_begin, const std::uint8_t* a_end)
@@ -206,27 +204,18 @@ namespace AvatarLink
 			const auto now = std::chrono::steady_clock::now();
 			if (now < gNextReport) return;
 			gNextReport = now + std::chrono::seconds(10);
-			if (!gAvatarMessages && !gOtherMessages && !gBadMessages) return;
-			// Steve's size this frame, in Minecraft blocks (should be about 0.6 wide and 1.8 tall).
-			float minY = 0, maxY = 0, minX = 0, maxX = 0;
-			for (std::size_t i = 0; i < gVertices.size(); ++i) {
-				const auto& v = gVertices[i];
-				if (i == 0 || v.y < minY) minY = v.y;
-				if (i == 0 || v.y > maxY) maxY = v.y;
-				if (i == 0 || v.x < minX) minX = v.x;
-				if (i == 0 || v.x > maxX) maxX = v.x;
+			if (!gHandMessages && !gOtherMessages && !gBadMessages) return;
+			std::size_t missingTextures = 0;
+			for (const auto& b : gHandBatches) {
+				if (b.texture != 0 && !gTextures.contains(b.texture)) ++missingTextures;
 			}
-			std::size_t atlasBatches = 0, missingTextures = 0;
-			for (const auto& b : gBatches) {
-				if (b.texture == 0) ++atlasBatches;
-				else if (!gTextures.contains(b.texture)) ++missingTextures;
-			}
+			// Kind 5 (the old streamed body) counts as "other": a Minecraft mod older than link version 16 would show here.
 			SKSE::log::info(
-				"Avatar link: in 10 s, {} frames of Steve ({} empty), {} other and {} bad messages. Last frame: {} batches, {} vertices, "
-				"{:.2f} blocks tall, {:.2f} wide; {} batches use the block atlas, {} use a missing texture; {} textures held",
-				gAvatarMessages, gEmptyAvatars, gOtherMessages, gBadMessages, gBatches.size(), gVertices.size(), maxY - minY, maxX - minX,
-				atlasBatches, missingTextures, gTextures.size());
-			gAvatarMessages = gEmptyAvatars = gOtherMessages = gBadMessages = 0;
+				"Avatar link: in 10 s, {} first-person hand frames ({} empty), {} other and {} bad messages. Last hand: {} batches, "
+				"{} vertices, {} use a missing texture; {} textures held",
+				gHandMessages, gEmptyHands, gOtherMessages, gBadMessages, gHandBatches.size(), gHandVertices.size(), missingTextures,
+				gTextures.size());
+			gHandMessages = gEmptyHands = gOtherMessages = gBadMessages = 0;
 		}
 	}
 
@@ -255,13 +244,6 @@ namespace AvatarLink
 		std::atomic_thread_fence(std::memory_order_release);
 		h->magic = kMagic;  // last: Minecraft only accepts the mapping once this is set
 		SKSE::log::info("Avatar link: shared memory ready ({} MB); waiting for Minecraft", kMappingBytes >> 20);
-	}
-
-	void WithAvatar(const std::function<void(const std::vector<Batch>&, const std::vector<Vertex>&,
-			const std::unordered_map<std::uint32_t, Texture>&)>& a_use)
-	{
-		std::scoped_lock lock(gLock);
-		a_use(gBatches, gVertices, gTextures);
 	}
 
 	void SetWanted(bool a_want)
@@ -322,10 +304,9 @@ namespace AvatarLink
 			}
 			const std::uint8_t* payload = data + pos + 8;
 			switch (type) {
-			case kAvatar: OnAvatar(payload, bytes); break;
 			case kTexture: OnTexture(payload, bytes); break;
 			case kAtlas: OnAtlas(payload, bytes); break;
-			case kHand: OnMesh(payload, bytes, gHandBatches, gHandVertices); break;
+			case kHand: OnHand(payload, bytes); break;
 			default: ++gOtherMessages; break;
 			}
 			tail += (8ull + bytes + 7) & ~7ull;

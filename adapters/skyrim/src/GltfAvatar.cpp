@@ -6,9 +6,9 @@
 //    with cgltf (MIT) and its PNG textures decoded with stb_image.
 //  - Pose bones are matched to the file's joints by name once per skeleton version; joints the pose lacks keep their
 //    rest pose.
-//  - Every frame the mesh is skinned on the CPU (up to 4 bones per vertex) into the same batches, vertices and
-//    textures that Steve's streamed triangles use, so AvatarRender.cpp draws it with the code it already has.
-// TEMPORARY: the N key switches between this and the streamed triangles, to compare them (AvatarRender.cpp).
+//  - Every frame the mesh is skinned on the CPU (up to 4 bones per vertex) into the batches, vertices and textures
+//    AvatarRender.cpp draws (the same form as the first-person hand Minecraft streams).
+// Since step 5d-5c this is the only way Steve's body is drawn in Skyrim (the streamed triangles and the N key are gone).
 
 #define CGLTF_IMPLEMENTATION
 #include <cgltf.h>
@@ -16,6 +16,7 @@
 #define STBI_ONLY_PNG
 #include <stb_image.h>
 
+#include "AvatarRender.h"
 #include "GltfAvatar.h"
 
 namespace GltfAvatar
@@ -23,7 +24,7 @@ namespace GltfAvatar
 	namespace
 	{
 		using Mat = std::array<float, 16>;  // column-major, as glTF
-		constexpr std::uint32_t kTextureBase = 0x7F000000;  // texture ids that never meet Minecraft's streamed ones
+		constexpr std::uint32_t kTextureBase = 0x7F000000;  // texture ids that never meet the ones Minecraft streams (hand)
 		constexpr std::uint32_t kSolidFlags = 1 | 8 | (7 << 4);  // as AvatarExporter.java's SOLID: cutout, full detail
 
 		struct Part
@@ -52,7 +53,6 @@ namespace GltfAvatar
 		};
 
 		std::mutex                                             gLock;  // guards the mesh shared with the drawing
-		bool                                                   gOn = false;
 		std::unique_ptr<Model>                                 gModel;
 		std::string                                            gFailedPath;
 		AvatarLink::McPose                                     gPose;
@@ -258,8 +258,8 @@ namespace GltfAvatar
 			for (std::size_t j = 0; j < skinning.size(); ++j) skinning[j] = Multiply(world[j], gModel->inverseBind[j]);
 			std::vector<AvatarLink::Batch>  batches;
 			std::vector<AvatarLink::Vertex> vertices;
-			// Minecraft's red hurt flash (overlay flag 1), as the streamed triangles show it (AvatarExporter.java): green and
-			// blue at 55 percent. Its white flash (flag 2) would glow, but this mesh is drawn at full light already.
+			// Minecraft's red hurt flash (overlay flag 1), as Minecraft's overlay texture tints it (the removed streamed triangles
+			// showed it so, AvatarExporter.java): green and blue at 55 percent. Its white flash (flag 2) would glow, but this mesh is drawn at full light already.
 			const bool hurt = (gPose.overlay & 1) != 0;
 			for (const auto& part : gModel->parts) {
 				const std::uint32_t first = static_cast<std::uint32_t>(vertices.size());
@@ -282,7 +282,7 @@ namespace GltfAvatar
 						c = (c & 0xFF0000FF) | (g << 8) | (b << 16);
 					}
 					v.color = c;
-					v.light = 0x0F0F;  // full block and sky light (Skyrim's lighting comes later, as for streamed Steve)
+					v.light = 0x0F0F;  // full block and sky light (Skyrim's lighting on Steve comes later)
 					v.flags = kSolidFlags;
 					vertices.push_back(v);
 				}
@@ -303,21 +303,9 @@ namespace GltfAvatar
 		}
 	}
 
-	void Toggle()
-	{
-		gOn = !gOn;
-		SKSE::log::info("Shared avatar drawer: {} (N key)", gOn ? "ON: Steve drawn from his appearance file and pose" : "off: streamed triangles");
-	}
-
-	bool Active()
-	{
-		std::lock_guard lock(gLock);
-		return gOn && gModel && !gVertices.empty();
-	}
-
 	void Frame()
 	{
-		if (!gOn) return;
+		if (!AvatarRender::SteveShown()) return;
 		if (!AvatarLink::ReadMcPose(gPose) || gPose.appearancePath.empty()) return;
 		if (!gModel || gModel->path != gPose.appearancePath || gModel->revision != gPose.appearanceRevision) {
 			if (gFailedPath == gPose.appearancePath) return;

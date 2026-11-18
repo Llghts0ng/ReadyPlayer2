@@ -160,7 +160,7 @@ Skyrim's live third-person skeleton has about 50 nodes (about 1.6 KB a frame); n
 ## 9. Transport
 
 - **On one PC:** shared memory, one pose slot per direction (newest pose only), in the Minecraft-Skyrim link (`AvatarProto.java`,
-  `AvatarLink.cpp`, version 15: Skyrim to Minecraft since 5d-3, Minecraft to Skyrim since 5d-5; since 5d-5b the Minecraft slot also carries overlay flags, 1 for the red hurt flash and 2 for the white flash). Appearance files are written
+  `AvatarLink.cpp`, version 16: Skyrim to Minecraft since 5d-3, Minecraft to Skyrim since 5d-5; since 5d-5b the Minecraft slot also carries overlay flags, 1 for the red hurt flash and 2 for the white flash). Appearance files are written
   to the cache folder; the sender announces the file's path and revision in its pose slot.
 - **Between players:** through the nexus (later): descriptions and pose frames only, never appearance files.
 
@@ -173,8 +173,9 @@ Skyrim's live third-person skeleton has about 50 nodes (about 1.6 KB a frame); n
    jar and asks Minecraft's own model code for the shapes (UNVERIFIED). Needed for other players' Steves; your own Steve
    comes from the live exporter anyway.
 3. **Steve in Skyrim on this method:** Minecraft's exporter (per model part, live) and pose sender; Skyrim's drawer
-   skins the appearance file on the CPU and hands the triangles to the drawing code it already has. Today's
-   triangle streaming stays until the new Steve looks identical, so nothing confirmed by the owner breaks meanwhile.
+   skins the appearance file on the CPU and hands the triangles to the drawing code it already has. Streaming of his
+   body's triangles was removed in 5d-5c (link version 16), after the owner confirmed the new Steve; only his
+   first-person arm and held item are still streamed, until first person moves to this method.
    **Exporter built (5d-5b, PROPOSED details):** it records what Minecraft's own drawing of the player submits. Each model
    (body, each armour piece, cape, shield, a parrot, anything another mod adds) is its own set of bones: the body keeps
    the plain part paths, the others get the model's name in front (`PlayerModel#3:head`, `ShieldModel#1:plate`). Held

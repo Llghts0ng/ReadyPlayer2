@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 15;
+	public static final int VERSION = 16;  // 16: Steve's body no longer streamed as triangles (5d-5c)
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -117,12 +117,14 @@ public final class AvatarProto {
 	public static final long MAPPING_BYTES = OFF_MC_POSE + POSE_BYTES;
 
 	public static final int REN_PAD = 0;
-	public static final int REN_ATLAS = 1;    // u32 width, height + RGBA8 pixels (not sent yet)
+	public static final int REN_ATLAS = 1;    // u32 width, height + RGBA8 pixels (the block and item atlas, texture 0)
 	public static final int REN_TEXTURE = 4;  // u32 id, width, height, pad + RGBA8 pixels
-	public static final int REN_AVATAR = 5;   // u32 batchCount, vertexCount + batches (u32 texture, first, count, flags) + vertices
+	// 5 was Steve's body as triangles (REN_AVATAR), retired in 5d-5c: his body goes by the pose stream and appearance file.
 	public static final int REN_SCENE = 6;    // unused here
 	public static final int REN_RAGDOLL = 9;  // unused here
-	public static final int REN_HAND = 10;    // like REN_AVATAR: the first-person arm and held item, in Minecraft view space (ours)
+	// The first-person arm and held item, in Minecraft view space (ours): u32 batchCount, vertexCount + batches
+	// (u32 texture, first, count, flags) + vertices.
+	public static final int REN_HAND = 10;
 	public static final int REN_VERTEX_BYTES = 32;  // float x, y, z, u, v; u32 rgba, light, flags
 
 	public static final int PART_HEAD = 1, PART_BODY = 2, PART_RIGHT_ARM = 3, PART_LEFT_ARM = 4, PART_RIGHT_LEG = 5, PART_LEFT_LEG = 6;

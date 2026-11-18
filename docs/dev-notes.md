@@ -33,7 +33,7 @@ design says what was decided. Add to this file whenever something non-obvious is
 | Avatar files (.glb) | made by the importer into `cache\` | `scripts\gltf-check.cmd <file.glb> <out.png> [bone degrees]...`: validates, lists bones and size, draws front and side views; bend bones to check pivots and weights. Then look at the picture |
 | Minecraft mod | `cd adapters\minecraft`, `JAVA_HOME` set, `.\gradlew build` | Startup check: `.\gradlew runClient` in the background, wait for "Sound engine started" in `run\logs\latest.log`, search it for mixin errors, then stop only the `KnotClient` process. Mixins are `defaultRequire 1`, so a wrong target crashes at load |
 | Skyrim plugin | from PowerShell: `cmd /c C:\ReadyPlayer2\adapters\skyrim\build.cmd` (from Bash `cmd //c build.cmd` does not find it) | Builds only; running it needs the owner. Raise `VERSION` in `CMakeLists.txt` with each change so logs show which build ran. The RP2 3 shortcut installs the newest build |
-| Avatar link (shared memory) | `AvatarProto.java` and `AvatarLink.cpp` mirror each other | Change both together and raise `VERSION` in both (15 since step 5d-5b: overlay flags in the Minecraft pose slot); Minecraft refuses a different version and logs it |
+| Avatar link (shared memory) | `AvatarProto.java` and `AvatarLink.cpp` mirror each other | Change both together and raise `VERSION` in both (16 since step 5d-5c: Steve's body no longer streamed, message kind 5 retired; only the first-person hand is still streamed); Minecraft refuses a different version and logs it |
 
 **Reading Minecraft's code:** unzip Loom's sources jar
 (`adapters\minecraft\.gradle\loom-cache\minecraftMaven\net\minecraft\minecraft-clientOnly-*\26.3\*-sources.jar`) into the
@@ -108,6 +108,9 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     Minecraft's `TextureUtil.writeAsPNG` does (`SteveExporter.gpuImage`; the result arrives a frame or two later).
 18. **Armour for the player is drawn with `PlayerModel` instances too** (not only the body): the live exporter treats
     the first `PlayerModel` submitted as the body, which holds because the body is drawn before its layers.
+20. **The body capture in `AvatarExporter` must stay** even though its triangles are no longer sent (5d-5c): it is what
+    feeds `StevePoseSender` and `SteveExporter` (pose and live appearance file). `AVATAR` is capture-only (`lookOnly`);
+    `HAND` still streams triangles and textures, and needs the block and item atlas (`REN_ATLAS`).
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
     Java comments): write whole files with the editor tool instead.
 

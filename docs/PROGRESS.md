@@ -13,7 +13,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   by each viewer's sampler; one drawer per visited game. Spec: `protocol/avatar-link.md`. Build for many games from the
   start; 3D games only for now.
 - **Steve in Skyrim (5b, 5c, 5e):** confirmed by the owner on the old method (triangle streaming from SkyCraft): look,
-  movement and combat (on a trip), HUD and inventory, sounds. The old path stays until the shared method looks identical.
+  movement and combat (on a trip), HUD and inventory, sounds. The old path is removed in 5d-5c (below).
 - **Dragonborn in Minecraft (5d):** body sampled (5d-1), drawn (5d-2) and posed by Skyrim (5d-3) all confirmed by the owner
   (fingers follow the hands; they do not bend yet). Steve sampled from the Minecraft install (5d-4) passed.
 - **Steve on the shared method (5d-5a):** confirmed on a trip (owner: "all looked good"; N back to the old Steve: "worked,
@@ -21,9 +21,11 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **Checking:** run `scripts\check-all.ps1 -GameTest` after every change (10 checks incl. 6 Minecraft screenshots; all pass).
 - **5d-5b passed (owner, November 16: "I think everything else is working good"):** Minecraft's live exporter writes
   Steve's appearance file from what Minecraft draws (own skin, armour with trims and dye, held items, shield, cape; hurt
-  flash as a pose flag). **Next to build:** remove the old triangle path (5d-5c), then the Dragonborn really working in Minecraft (owner,
-  November 16), then the Skyrim multiplayer layer.
-- Current versions: Skyrim plugin 0.19, avatar link 15, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+  flash as a pose flag).
+- **5d-5c built, waiting for the owner's test (branch `remove-triangle-path`, November 18):** the old Steve (streamed body
+  triangles) and the N key are removed; Steve's body comes only from his appearance file. **Next to build after the
+  test:** the Dragonborn really working in Minecraft (owner, November 16), then the Skyrim multiplayer layer.
+- Current versions: Skyrim plugin 0.20, avatar link 16, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -35,11 +37,12 @@ Step 5 (avatar rendering):
 - [ ] 5d-3 follow-up: Skyrim's live skeleton (test copy) has 50 nodes and no finger or toe bones at all, while the
   importer read the Steam install's (modded) 99-node skeleton: the importer must read the install the game runs (the test
   copy now; the player's install later). Fingers then match what Skyrim really animates.
-- [ ] 5d-5. Steve on the shared method; triangle streaming stays until the new Steve looks identical.
+- [ ] 5d-5. Steve on the shared method.
   - [x] 5d-5a. Body (Minecraft pose sender, Skyrim drawer): owner confirmed on a trip, November 16.
   - [x] 5d-5b. Minecraft's live exporter: owner's test passed, November 16.
-  - [ ] 5d-5c. Remove the old path (triangle streaming of Steve's body and the N key). Not covered yet by the exporter: a Fabric mesh on a held item (vanilla items do not use one), and items whose
-    place in the hand changes while the item looks the same (the file keeps the place from the export).
+  - [~] 5d-5c. Old path removed (built; owner's test 1 below). Still not covered by the exporter (now nothing falls back):
+    a Fabric mesh on a held item (vanilla items do not use one), and items whose place in the hand changes while the item
+    looks the same (the file keeps the place from the export). The first-person arm is still streamed as triangles.
 - [~] 5d-0. Minecraft blocks in Skyrim's physics (J key), owner tested November 16: GO with one fix. Walls, pillar and
   steps hold him (the control block let him through, as intended), cost under 1 microsecond an update. Bug: standing on
   a block, Skyrim still thinks he is in the air (log: feet exactly on step 1 for 35 s, "in the air"), so no jumping
@@ -75,10 +78,13 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **5d-5c, old Steve removed** (branch `remove-triangle-path`). RP2 1, 2 and 3 (RP2 3 installs plugin 0.20), trip to
+   Skyrim (`/bridge portal skyrim`), Y. Expected: Steve looks as in your last test (skin, armour, held item, shield),
+   walks, fights and turns as before; F5 to first person shows his arm and held item; N does nothing. Say what differs.
+2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.

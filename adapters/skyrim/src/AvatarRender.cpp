@@ -1,6 +1,8 @@
 // Step 5b-2: Steve in Skyrim, first look (master design 4.4 item 1a; docs/research/avatar-rendering.md).
 //
-// Minecraft sends Steve every frame exactly as it poses and animates him (AvatarLink.cpp). Here he is drawn
+// Steve's body comes from his appearance file posed by Minecraft's pose stream (GltfAvatar.cpp, step 5d-5; the
+// streamed triangles of the first look were removed in 5d-5c); his first-person arm still comes as triangles
+// (AvatarLink.cpp). Here he is drawn
 // inside Skyrim's own frame, right after Skyrim has drawn its 3D scene and before its post-processing (tone
 // mapping, bloom, grading), depth-tested against Skyrim's depth buffer, at the player's feet and turned to the
 // player's heading. The player's own third-person body is hidden (its meshes only; the skeleton keeps running,
@@ -28,7 +30,6 @@ namespace AvatarRender
 	namespace
 	{
 		constexpr std::uint32_t kToggleKey = 0x15;  // Y (DirectInput scan code)
-		constexpr std::uint32_t kSharedMethodKey = 0x31;  // N: TEMPORARY, Steve by the shared method or by streamed triangles (5d-5)
 		constexpr float         kUnitsPerBlock = 70.0f;
 
 		template <class T>
@@ -344,7 +345,7 @@ float4 PSMain(VSOut i) : SV_Target0
 			UINT                    width, height;
 		};
 
-		// One mesh from Minecraft (body or hand) with constants k: solid batches first, then see-through ones.
+		// One mesh (the skinned body, or the hand from Minecraft) with constants k: solid batches first, then see-through ones.
 		void DrawMesh(const Targets& a_t, const Constants& a_k, ID3D11DepthStencilState* a_depth, const std::vector<AvatarLink::Batch>& a_batches,
 			const std::vector<AvatarLink::Vertex>& a_vertices, const std::unordered_map<std::uint32_t, AvatarLink::Texture>& a_textures)
 		{
@@ -523,12 +524,10 @@ float4 PSMain(VSOut i) : SV_Target0
 			k.rot0[0] = -ch, k.rot0[2] = sh;
 			k.rot1[0] = sh, k.rot1[2] = ch;
 			k.rot2[1] = 1.0f;
-			const auto drawBody = [&](const auto& a_batches, const auto& a_vertices, const auto& a_textures) {
+			// Step 5d-5: the shared method (appearance file and pose). Until the first pose and file arrive, nothing is drawn.
+			GltfAvatar::WithMesh([&](const auto& a_batches, const auto& a_vertices, const auto& a_textures) {
 				DrawMesh(t, k, reversed ? gDepthReversed : gDepthStandard, a_batches, a_vertices, a_textures);
-			};
-			// Step 5d-5: the shared method (appearance file and pose) when switched on with N, else the streamed triangles.
-			if (GltfAvatar::Active()) GltfAvatar::WithMesh(drawBody);
-			else AvatarLink::WithAvatar(drawBody);
+			});
 		}
 
 		// Main::RenderWorld's call in the frame function: right after it, Skyrim's 3D scene is complete
@@ -555,10 +554,6 @@ float4 PSMain(VSOut i) : SV_Target0
 					auto* button = e->AsButtonEvent();
 					// While a Minecraft screen is open the Y key is Minecraft's (typing in chat), not ours.
 					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || !SteveControls::ForSkyrim(button)) continue;
-					if (button->GetIDCode() == kSharedMethodKey) {
-						GltfAvatar::Toggle();
-						continue;
-					}
 					if (button->GetIDCode() != kToggleKey) continue;
 					gShowSteve = !gShowSteve;
 					HideBody(gShowSteve);

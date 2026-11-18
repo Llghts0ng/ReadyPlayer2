@@ -98,13 +98,12 @@ namespace SteveControls
 		bool IsWheel(std::uint32_t a_mouseCode) { return a_mouseCode == 8 || a_mouseCode == 9; }
 
 		// TEMPORARY test keys (docs/test-keys.md): always Skyrim's while no Minecraft screen is open. Minecraft 26.3 lists
-		// its F3 debug shortcuts as key bindings (F3+N, F3+H, F3+L...), so without this, N, H and L went to Minecraft
-		// while Steve was shown (owner's test, November 16, 2026: the second N press did nothing).
+		// its F3 debug shortcuts as key bindings (F3+N, F3+H, F3+L...), so without this, keys such as H and L went to
+		// Minecraft while Steve was shown (owner's test, November 16, 2026, with the old N key: the second press did nothing).
 		bool IsTestKey(std::uint32_t a_dik)
 		{
 			switch (a_dik) {
 			case 0x15:  // Y: show Steve
-			case 0x31:  // N: shared method
 			case 0x24:  // J: block physics test
 			case 0x25:  // K: place a block
 			case 0x26:  // L: remove a block
