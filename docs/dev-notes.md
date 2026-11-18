@@ -111,6 +111,9 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 20. **The body capture in `AvatarExporter` must stay** even though its triangles are no longer sent (5d-5c): it is what
     feeds `StevePoseSender` and `SteveExporter` (pose and live appearance file). `AVATAR` is capture-only (`lookOnly`);
     `HAND` still streams triangles and textures, and needs the block and item atlas (`REN_ATLAS`).
+21. **Planes are not ground (5d-0):** planes added in `ProcessConstraintsCallback` stop a character, but Skyrim's
+    ground check reads Havok's contact points, so it still says "in the air". `McBlockCollision.cpp` sets support itself
+    after `CheckSupportImpl`. If the log shows "support checks 0", that vtable slot is not the ground check.
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
     Java comments): write whole files with the editor tool instead.
 

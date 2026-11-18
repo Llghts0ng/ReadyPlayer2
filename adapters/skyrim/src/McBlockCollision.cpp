@@ -28,6 +28,8 @@ namespace McBlockCollision
 		constexpr std::uint32_t kTestKey = 0x24;  // J (DirectInput scan code)
 		constexpr float         kPlaneReach = 0.6f;   // Havok units: blocks this close to the proxy become planes
 		constexpr int           kWantUserPlanes = 16;  // planes each proxy may take (Havok's default: 4)
+		constexpr float         kGroundBelow = 0.25f;  // blocks: feet this far into a block top still stand on it (step 5d-0 fix)
+		constexpr float         kGroundAbove = 0.08f;  // blocks: and this far above it (Havok keeps a small gap)
 
 		// A box of Minecraft block cells, solid or not. Never changed once published (readers are Havok's threads).
 		struct Blocks
@@ -122,6 +124,71 @@ namespace McBlockCollision
 				}
 			}
 		}
+
+		// Is the proxy (box a_box, Havok space) standing on top of one of the blocks? Its feet must be within a little of a
+		// block's top face (with open space above that block), over a cell its round footprint touches. a_gap: feet minus
+		// that top, in Havok units.
+		bool StandsOnBlock(const Blocks& a_blocks, const RE::hkAabb& a_box, float& a_gap)
+		{
+			alignas(16) float lo[4], hi[4];
+			_mm_store_ps(lo, a_box.min.quad);
+			_mm_store_ps(hi, a_box.max.quad);
+			const float k = BlocksPerHavok();
+			const float cx = (lo[0] + hi[0]) * 0.5f * k, cz = -(lo[1] + hi[1]) * 0.5f * k;  // Minecraft x and z of the centre
+			const float r = std::max(0.05f, std::min(hi[0] - lo[0], hi[1] - lo[1]) * 0.5f) * k * 0.9f;
+			const float feet = lo[2] * k;  // Minecraft y
+			const int   by = int(std::floor(feet - kGroundBelow));  // the block whose top may be under the feet
+			const float top = float(by + 1);
+			const float gap = feet - top;
+			if (gap < -kGroundBelow || gap > kGroundAbove) return false;
+			for (int bz = int(std::floor(cz - r)); bz <= int(std::floor(cz + r)); ++bz) {
+				for (int bx = int(std::floor(cx - r)); bx <= int(std::floor(cx + r)); ++bx) {
+					if (!a_blocks.At(bx, by, bz) || a_blocks.At(bx, by + 1, bz)) continue;
+					const float dx = cx - std::clamp(cx, float(bx), float(bx + 1)), dz = cz - std::clamp(cz, float(bz), float(bz + 1));
+					if (dx * dx + dz * dz > r * r) continue;
+					a_gap = gap / k;
+					return true;
+				}
+			}
+			return false;
+		}
+
+		// Step 5d-0 fix (owner's test, November 16, 2026: standing on a test block, Skyrim still said "in the air", so no
+		// jumping again). Skyrim's own support check finds the ground from the contact points Havok collected, and our
+		// blocks are only planes, never contact points. After Skyrim's check, a character whose feet rest on top of a block
+		// is marked as standing on flat ground, as Skyrim would for a real floor. bhkCharacterController's vtable entry 0x0D
+		// (CheckSupportImpl in CommonLibSSE-NG; UNVERIFIED that every support check goes through it: the log counts calls).
+		std::atomic<std::uint64_t> gSupportChecks{ 0 }, gSupportGiven{ 0 };
+
+		struct CheckSupportHook
+		{
+			// Declared with no parameters in CommonLibSSE-NG; any it might have are passed through untouched, to be safe.
+			static void thunk(RE::bhkCharacterController* a_this, void* a_2, void* a_3, void* a_4)
+			{
+				func(a_this, a_2, a_3, a_4);
+				++gSupportChecks;
+				const auto blocks = gBlocks.load(std::memory_order_acquire);
+				if (!blocks || !a_this) return;
+				if (a_this->surfaceInfo.supportedState.get() == RE::hkpSurfaceInfo::SupportedState::kSupported) return;
+				auto* controller = skyrim_cast<RE::bhkCharProxyController*>(a_this);
+				auto* proxy = controller ? controller->GetCharacterProxy() : nullptr;
+				if (!proxy || !proxy->shapePhantom || !proxy->shapePhantom->collidable.shape) return;
+				RE::hkAabb box;
+				proxy->shapePhantom->collidable.shape->GetAabbImpl(proxy->shapePhantom->motionState.transform, 0.0f, box);
+				float gap = 0.0f;
+				if (!StandsOnBlock(*blocks, box, gap)) return;
+				auto& surface = a_this->surfaceInfo;
+				surface.supportedState = RE::hkpSurfaceInfo::SupportedState::kSupported;
+				surface.surfaceNormal = RE::hkVector4(0.0f, 0.0f, 1.0f, 0.0f);
+				surface.surfaceVelocity = RE::hkVector4(0.0f, 0.0f, 0.0f, 0.0f);
+				surface.surfaceDistanceExcess = std::max(0.0f, gap - proxy->keepDistance);
+				surface.surfaceIsDynamic = false;
+				a_this->supportNorm = RE::hkVector4(0.0f, 0.0f, 1.0f, 0.0f);
+				a_this->flags.set(RE::CHARACTER_FLAGS::kSupport);
+				++gSupportGiven;
+			}
+			static inline REL::Relocation<decltype(thunk)> func;
+		};
 
 		struct ProcessConstraintsHook
 		{
@@ -291,12 +358,15 @@ namespace McBlockCollision
 			auto*      player = RE::PlayerCharacter::GetSingleton();
 			if (!blocks || !player) return;
 			const auto calls = gCalls.exchange(0), planes = gPlanes.exchange(0), nanos = gNanos.exchange(0), maxNanos = gMaxNanos.exchange(0), full = gFull.exchange(0);
+			const auto checks = gSupportChecks.exchange(0), given = gSupportGiven.exchange(0);
 			const auto feet = McSpace::SkyToMc(player->GetPosition());
 			auto*      controller = player->GetCharController();
 			const bool onGround = controller && controller->flags.any(RE::CHARACTER_FLAGS::kSupport);
 			SKSE::log::info("Block physics test, last 5 s: {} physics updates, {} block planes added, {} with no room, {:.1f} us average, {:.1f} us worst | "
-							"player feet at y {:.2f} ({:+.2f} from the platform top), {}",
-				calls, planes, full, calls ? nanos / 1000.0 / calls : 0.0, maxNanos / 1000.0, feet.y, feet.y - blocks->platformTop, onGround ? "standing" : "in the air");
+							"player feet at y {:.2f} ({:+.2f} from the platform top), {} | support checks {}, {} standing on a block given "
+							"(expected: checks above 0, and 'standing' whenever the feet are on a block)",
+				calls, planes, full, calls ? nanos / 1000.0 / calls : 0.0, maxNanos / 1000.0, feet.y, feet.y - blocks->platformTop, onGround ? "standing" : "in the air",
+				checks, given);
 		}
 
 		class KeySink : public RE::BSTEventSink<RE::InputEvent*>
@@ -331,6 +401,9 @@ namespace McBlockCollision
 	{
 		REL::Relocation<std::uintptr_t> controller{ RE::VTABLE_bhkCharProxyController[0] };
 		ProcessConstraintsHook::func = controller.write_vfunc(0x1, ProcessConstraintsHook::thunk);
+		// The same class's second function table: its bhkCharacterController part (step 5d-0 fix, ground check).
+		REL::Relocation<std::uintptr_t> characterPart{ RE::VTABLE_bhkCharProxyController[1] };
+		CheckSupportHook::func = characterPart.write_vfunc(0xD, CheckSupportHook::thunk);
 		static KeySink sink;
 		if (auto* input = RE::BSInputDeviceManager::GetSingleton()) input->AddEventSink(&sink);
 		SKSE::log::info("Block physics ready: Minecraft blocks can be surfaces for Skyrim's characters (test: J builds or removes invisible test blocks)");
