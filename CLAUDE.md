@@ -36,6 +36,18 @@ owner must act (install something, launch a game, click something), and tell the
 to send back (a screenshot, a log file, an error message). Never assume they know a term; define
 it briefly the first time.
 
+## Contributors (more than one person, each with an AI)
+The project owner (GitHub: Llghts0ng) decides; other contributors help with the code, usually through their own AI.
+- Ask who you are working with if it is unclear. With a contributor, explain at their level, but decisions are still the
+  owner's: record a contributor's or your own choice as PROPOSED, and only the owner's confirmed choices as DECIDED.
+- Work on a branch named for the task (for example `dragonborn-ground-check`), never directly on `main`. Pull `main`
+  before starting. The owner merges into `main` after testing.
+- Claim a task before building it: put your name on its line in `docs/PROGRESS.md` ("[name] working on this"), so two
+  people never build the same thing. Keep PROGRESS.md edits small, since everyone edits it.
+- In-game tests that need the owner's games and judgement (feel, Skyrim) go to "Tests waiting for the owner".
+- Commit messages say who worked on the change. Never commit game files, `cache/`, `Tools/` or `*.local.json`.
+- New contributors: set up with `docs/setup.md`.
+
 ## Working rules
 - Point out when an idea is weak or incorrect. Do not agree just to agree.
 - Always use the best method or tool available for a job (owner's standing rule). Prefer

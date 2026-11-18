@@ -59,7 +59,8 @@ Step 5 (avatar rendering):
 Postponed by the owner:
 - [~] 4b walk-in portals; 4c an item through the ledger (fold in: Minecraft's background return spot is kept only in
   memory). Effect player and demo video: after prototype 5. LAN check: later (single player first).
-- [~] GitHub: no push and no new repository until the owner says otherwise (local commits only).
+- [x] GitHub: owner allowed publishing, November 18, 2026 (account Llghts0ng); a friend joins to help with the code
+  (CLAUDE.md, "Contributors"; setup in `docs/setup.md`).
 
 Tooling: log collector and automatic checks done (`docs/dev-notes.md`); test menus dropped by the owner (keys only).
 

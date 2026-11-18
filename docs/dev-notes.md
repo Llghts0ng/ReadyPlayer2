@@ -21,7 +21,8 @@ design says what was decided. Add to this file whenever something non-obvious is
 - Commit with the project identity (no global identity is set):
   `git -c user.name="Ready Player-2" -c user.email="noreply@example.invalid" commit -m "..."`, ending the message with the
   Co-Authored-By line. Small commits, one step each.
-- Never push and never create a GitHub repository (owner, November 15, 2026).
+- GitHub: the owner allowed publishing on November 18, 2026, to the account Llghts0ng (`origin`). Push only commits the
+  owner has asked to share; contributors push their own branches, the owner merges into `main`.
 - `Ideas written by human.txt` at the root is the owner's own note: never commit or delete it.
 
 ## Building and checking each part
