@@ -111,12 +111,12 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 20. **The body capture in `AvatarExporter` must stay** even though its triangles are no longer sent (5d-5c): it is what
     feeds `StevePoseSender` and `SteveExporter` (pose and live appearance file). `AVATAR` is capture-only (`lookOnly`);
     `HAND` still streams triangles and textures, and needs the block and item atlas (`REN_ATLAS`).
-21. **Planes are not ground (5d-0):** planes added in `ProcessConstraintsCallback` stop a character, but Skyrim's
-    ground check reads Havok's contact points, so it still says "in the air". `McBlockCollision.cpp` sets support itself
-    after `CheckSupportImpl`. If the log shows "support checks 0", that vtable slot is not the ground check.
-    **That did not work (owner's tests 0.21 and 0.22, November 18):** Havok's own answer is already "supported"; setting
-    `kSupport` and the surface info after the check is undone later in Skyrim's update. Do not try more flag patches
-    without finding what clears it; real collision objects avoid the problem (PROPOSED).
+21. **Planes are not ground (5d-0); use real collision objects:** planes added in Havok's `ProcessConstraintsCallback`
+    stop a character, but Skyrim still says "in the air": Havok's own support answer was already "supported", and setting
+    `kSupport` and the surface info after `CheckSupportImpl` (vtable 0x0D, which does run every frame) is undone later in
+    Skyrim's update (owner's tests 0.21 and 0.22, November 18). Real objects with their own collision (placed statics with
+    a box in the NIF) work at once (0.23: 224 blocks placed in 0.8 ms, loaded in 44 ms). Owner chose real objects (option
+    A); the planes code was removed in 0.24 (in git history before that).
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
     Java comments): write whole files with the editor tool instead.
 

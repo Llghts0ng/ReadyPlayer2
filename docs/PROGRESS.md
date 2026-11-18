@@ -22,10 +22,11 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **5d-5b passed (owner, November 16: "I think everything else is working good"):** Minecraft's live exporter writes
   Steve's appearance file from what Minecraft draws (own skin, armour with trims and dye, held items, shield, cape; hurt
   flash as a pose flag).
-- **5d-5c built, waiting for the owner's test (branch `remove-triangle-path`, November 18):** the old Steve (streamed body
-  triangles) and the N key are removed; Steve's body comes only from his appearance file. **Next to build after the
-  test:** the Dragonborn really working in Minecraft (owner, November 16), then the Skyrim multiplayer layer.
-- Current versions: Skyrim plugin 0.23 (branch `dragonborn-ground-check`), avatar link 16, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- **5d-5c built, waiting for the owner's test 1:** the old Steve (streamed body triangles) and the N key are removed.
+- **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
+  time"; option A DECIDED). **Next:** plan and build 5d-7 (Minecraft's real terrain in Skyrim), then the Skyrim
+  multiplayer layer. Branch `dragonborn-ground-check` holds 5d-5c and 5d-0; the owner merges it after test 1.
+- Current versions: Skyrim plugin 0.24 (branch `dragonborn-ground-check`), avatar link 16, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -43,11 +44,10 @@ Step 5 (avatar rendering):
   - [~] 5d-5c. Old path removed (built; owner's test 1 below). Still not covered by the exporter (now nothing falls back):
     a Fabric mesh on a held item (vanilla items do not use one), and items whose place in the hand changes while the item
     looks the same (the file keeps the place from the export). The first-person arm is still streamed as triangles.
-- [~] 5d-0. Minecraft blocks in Skyrim's physics (J key). The invisible-planes method held him up but Skyrim always
-  said "in the air" (two fixes failed, November 18). **Owner decided option A (November 18): real collision objects.**
-  Trial built (plugin 0.23, branch `dragonborn-ground-check`): J places real stone blocks with their own collision, one
-  object per block, planes off (`kRealObjects` in `McBlockCollision.cpp`). Owner's test 2 below. If it holds: plan how
-  Minecraft's real terrain becomes objects near the player (merged boxes written like the importer's block mesh).
+- [ ] **5d-7 NEXT: Minecraft's real terrain as collision objects in Skyrim** (option A, owner November 18; the J-key
+  real-block trial passed). Plan first: which blocks around the Dragonborn's Minecraft position, how they reach Skyrim
+  (the link), how to merge them into fewer shapes (one object per block passed for 224 blocks: placed in 0.8 ms, loaded in
+  44 ms), and updating as blocks change. The invisible-planes code is removed (plugin 0.24).
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
@@ -82,14 +82,10 @@ is in the history file's session entries.
 1. [ ] **5d-5c, old Steve removed** (branch `remove-triangle-path`). RP2 1, 2 and 3 (RP2 3 installs plugin 0.20), trip to
    Skyrim (`/bridge portal skyrim`), Y. Expected: Steve looks as in your last test (skin, armour, held item, shield),
    walks, fights and turns as before; F5 to first person shows his arm and held item; N does nothing. Say what differs.
-2. [ ] **Real blocks trial (option A), jumping on Minecraft blocks** (branch `dragonborn-ground-check`, includes test 1's
-   change; plugin 0.23). RP2 3 only (as the Dragonborn, Y not pressed). Press J, jump up the four steps one by one, jump
-   on the platform, walk off its edge, drop into the hole, then J to remove. Expected: he can jump again from every
-   block, lands normally (no endless falling animation), and the game does not stutter when J places the blocks.
-3. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-4. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-5. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-6. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.
