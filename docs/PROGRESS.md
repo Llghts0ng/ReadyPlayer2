@@ -25,8 +25,8 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **5d-5c passed (owner, November 18: Steve in Skyrim "worked"):** the old Steve (streamed body triangles) and the N key
   are removed. Branch `dragonborn-ground-check` (5d-5c plus 5d-0) is tested and ready for the owner to merge.
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
-  time"; option A DECIDED). **Now:** 5d-7a and 5d-7b passed (Minecraft's player follows Skyrim's movement); 5d-7b2 (Minecraft's window plays him with Skyrim's keys) is built and waits for the owner's test; then the Skyrim
-  multiplayer layer.
+  time"; option A DECIDED). **Now:** 5d-7a, 5d-7b and 5d-7b2 passed (Minecraft's window plays him with Skyrim's keys and
+  movement); next 5d-7c (new sections as he walks, changed blocks resent), then water, then the Skyrim multiplayer layer.
 - Current versions: Skyrim plugin 0.32 (branch `minecraft-terrain`), avatar link 19, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
@@ -62,11 +62,11 @@ Step 5 (avatar rendering):
   owner: "fixed"): his convex hull was 0.61 x 1.93 blocks, now fitted to Minecraft's 0.6 x 1.8 player box while in
   Minecraft (body drawn unchanged). **5d-7b passed (owner, November 18: "everything went good"; plugin 0.31, link 18):** Skyrim writes where its movement has put him every
   frame; Minecraft's player follows instead of moving itself (`DragonbornVisit.java`, `PlayerTravelMixin`). Controlled
-  from Skyrim's window for now. **5d-7b2 built (plugin 0.32, link 19; waiting for the owner's test):** with Minecraft's
-  window in front, the keys Skyrim's own control map uses for movement (Forward, Back, Strafe, Jump, Sneak, Sprint, Run,
-  Always Run, Auto-Move, Toggle POV) and the mouse go to Skyrim, played in after Skyrim reads its own keyboard and mouse
-  (`DragonbornControls.cpp` and `.java`); Minecraft's camera follows Skyrim's camera every frame. Other keys and the mouse
-  buttons stay Minecraft's for now (PROPOSED). Then 5d-7c, then water (research first).
+  from Skyrim's window for now. **5d-7b2 passed (owner, November 19: "it lagged a bit if i moved very fast, other than
+  that its a pass"; plugin 0.32, link 19):** with Minecraft's window in front, Skyrim's own movement keys and the mouse go
+  to Skyrim (`DragonbornControls.cpp` and `.java`); Minecraft's camera follows Skyrim's. Other keys and the mouse buttons
+  stay Minecraft's for now (PROPOSED). Later improvement: the look lags on fast mouse moves (each turn goes to Skyrim and
+  back before Minecraft shows it). Then 5d-7c, then water (research first).
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
@@ -98,16 +98,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-7b2, playing the Dragonborn from Minecraft's window (J, plugin 0.32).** RP2 2 (Minecraft): open your world,
-   type `/dragonborn` in chat, press F5 to see him from behind. RP2 3 (Skyrim): load a save, press J. Then click into
-   Minecraft's window and play from there with Skyrim's keys (W A S D, Space jump, Ctrl sneak, Alt sprint, Shift walk, F
-   view) and the mouse to look. Expected: he moves, turns and looks the Skyrim way, Minecraft's view follows smoothly, and
-   F switches first and third person. Say how the mouse feels (smooth or laggy, too fast or slow) and whether any key
-   stays stuck. Mouse buttons, Esc and T are still Minecraft's. J (in Skyrim's window) brings you back; do not save there.
-2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.
