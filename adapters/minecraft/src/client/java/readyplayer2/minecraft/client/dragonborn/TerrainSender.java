@@ -207,8 +207,13 @@ public final class TerrainSender {
 		long now = System.currentTimeMillis();
 		if (now - lastReport >= 5000) {
 			lastReport = now;
-			LOG.info("Terrain, last 5 s: {} new sections sent, {} changed sections resent ({} block changes kept the same shapes), {} dropped; Skyrim holds {} sections; he is in section ({}, {}, {})",
-				newSent, resent, unchanged, dropped, sent.size(), sx, sy, sz);
+			int waiting = 0;
+			for (int cy = sy - BELOW; cy <= sy + ABOVE; cy++)
+				for (int cz = sz - RANGE_XZ; cz <= sz + RANGE_XZ; cz++)
+					for (int cx = sx - RANGE_XZ; cx <= sx + RANGE_XZ; cx++)
+						if (cy >= level.getMinSectionY() && cy <= level.getMaxSectionY() && !sent.containsKey(key(cx, cy, cz))) waiting++;
+			LOG.info("Terrain, last 5 s: {} new sections sent, {} changed sections resent ({} block changes kept the same shapes), {} dropped; Skyrim holds {} sections; he is in section ({}, {}, {}) (his own {}); {} sections in range not sent yet (chunk not loaded)",
+				newSent, resent, unchanged, dropped, sent.size(), sx, sy, sz, sent.containsKey(key(sx, sy, sz)) ? "sent" : "NOT SENT", waiting);
 			newSent = resent = unchanged = dropped = 0;
 		}
 	}

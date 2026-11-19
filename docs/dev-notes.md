@@ -140,6 +140,11 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     `level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false) != null`. Block changes on the client all pass
     through `ClientLevel.sendBlockUpdated`, and whole chunks through `onChunkLoaded` (`TerrainChangeMixin`); building one
     section's boxes takes about 0.5 ms, so never rescan sections on a timer.
+27. **Placing objects while the player moves (5d-7c):** with `PlaceObjectAtMe` then `SetPosition`, the owner's 0.33 test
+    saw stray boxes that are not in Minecraft and got stuck in the ground (suspected: the move is lost in a race with
+    the object's loading; UNVERIFIED). Since 0.34 boxes are created in place with
+    `TESDataHandler::CreateReferenceAtLocation`, and `Maintain` logs any box drawn away from its spot. A safety hold must
+    always have a time limit (0.33's hold froze him for good).
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
     Java comments): write whole files with the editor tool instead.
 

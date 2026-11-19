@@ -79,6 +79,9 @@ namespace McBlockCollision
 		std::size_t                   gObjects = 0, gMissing = 0;
 		bool                          gSolidDirty = false;
 		RE::NiPoint3                  gSafe;  // his last spot with solid sections under and around his feet
+		Clock::time_point             gHeldSince;
+		bool                          gHolding = false;
+		std::size_t                   gMisplaced = 0;  // boxes drawn away from their spot (check; expected 0)
 		// For the log, every 5 seconds.
 		std::size_t gNewSections = 0, gChangedSections = 0, gDroppedSections = 0, gKeptBoxes = 0, gNewBoxes = 0, gOldBoxes = 0, gHeldFrames = 0;
 
@@ -478,14 +481,15 @@ namespace McBlockCollision
 							++gMissing;
 							continue;
 						}
-						auto ref = a_player->PlaceObjectAtMe(form, false);  // not persistent
-						if (!ref) continue;
-						ref->SetAngle({ 0.0f, 0.0f, 0.0f });
-						// Each box mesh is centred on its origin.
-						ref->SetPosition(ToSpace(sx + (1 << kx) * 0.5, sy + (1 << ky) * 0.5, sz + (1 << kz) * 0.5));
-						ref->Update3DPosition(true);
-						a_placed.objects.push_back(ref->GetHandle());
-						a_pending.push_back(ref->GetHandle());
+						// Created at its own spot (each box mesh is centred on its origin), not placed at his feet and moved: owner's
+						// test of 0.33 saw stray boxes that are not in Minecraft and got stuck in the ground once boxes were placed
+						// while he walked (suspected: a move lost in a race with the object's loading; UNVERIFIED, Maintain checks).
+						const auto handle = RE::TESDataHandler::GetSingleton()->CreateReferenceAtLocation(form,
+							ToSpace(sx + (1 << kx) * 0.5, sy + (1 << ky) * 0.5, sz + (1 << kz) * 0.5), { 0.0f, 0.0f, 0.0f }, a_player->GetParentCell(), nullptr,
+							nullptr, nullptr, {}, false, true);  // not persistent
+						if (!handle) continue;
+						a_placed.objects.push_back(handle);
+						a_pending.push_back(handle);
 						++gObjects;
 					}
 		}
@@ -552,6 +556,11 @@ namespace McBlockCollision
 					auto* node = ref->Get3D();
 					if (!node) return false;
 					node->CullNode(!gBoxesVisible);
+					// Check (owner's test of 0.33, stray boxes): the loaded box must be drawn where it was created.
+					const auto at = ref->GetPosition(), drawn = node->world.translate;
+					if (std::fabs(at.x - drawn.x) + std::fabs(at.y - drawn.y) + std::fabs(at.z - drawn.z) > 1.0f && gMisplaced++ < 3)
+						SKSE::log::warn("Minecraft terrain: a box is drawn at ({:.0f}, {:.0f}, {:.0f}) but belongs at ({:.0f}, {:.0f}, {:.0f})", drawn.x, drawn.y, drawn.z,
+							at.x, at.y, at.z);
 					return true;
 				});
 				if (section.pending.empty() || now - section.changed > 1s) {
@@ -648,14 +657,18 @@ namespace McBlockCollision
 
 		// Step 5d-7c: the sections around his feet (his own and the one below) are there and solid. If he has reached one
 		// that has not arrived yet (Minecraft is slower than his feet), he is held at his last safe spot until it has.
-		bool GroundReady(const RE::NiPoint3& a_p)
+		bool GroundReady(const RE::NiPoint3& a_p, std::string* a_why = nullptr)
 		{
 			const auto mc = McSpace::SkyToMc(a_p);
 			const int  x = int(std::floor(mc.x + gStart.anchorX)) >> 4, z = int(std::floor(mc.z + gStart.anchorZ)) >> 4;
 			const int  y = int(std::floor(mc.y + gStart.anchorY)) >> 4, below = int(std::floor(mc.y + gStart.anchorY - 1.0)) >> 4;
 			for (const int sy : { y, below }) {
 				auto it = gWorld.find({ x, sy, z });
-				if (it == gWorld.end() || !it->second.solid) return false;
+				if (it != gWorld.end() && it->second.solid) continue;
+				if (a_why)
+					*a_why = fmt::format("section ({}, {}, {}) {} (his feet at Minecraft ({:.2f}, {:.2f}, {:.2f}))", x, sy, z,
+						it == gWorld.end() ? "has not arrived" : "is not solid yet", mc.x + gStart.anchorX, mc.y + gStart.anchorY, mc.z + gStart.anchorZ);
+				return false;
 			}
 			return true;
 		}
@@ -747,6 +760,8 @@ namespace McBlockCollision
 						std::chrono::duration_cast<std::chrono::milliseconds>(waited).count(), pending == 0 ? "" : " (some NOT loaded after 5 s)");
 					gSince = Clock::now();
 					gSafe = gTarget;
+					gHolding = false;
+					gMisplaced = 0;
 					gNewSections = gChangedSections = gDroppedSections = gKeptBoxes = gNewBoxes = gOldBoxes = gHeldFrames = 0;
 					ApplyVisibility();
 					SetJump(true);
@@ -762,13 +777,28 @@ namespace McBlockCollision
 					// Step 5d-7c: sections new in range, changed, or left behind.
 					ReadMessages(a_player, true);
 					Maintain();
-					auto p = a_player->GetPosition();
-					if (GroundReady(p)) gSafe = p;
-					else {
-						if (gHeldFrames++ == 0)
-							SKSE::log::info("Minecraft terrain: he reached a section that has not arrived yet; held at his last safe spot until it has");
+					// Held at most 2 seconds (owner's test of 0.33: held for good, stuck), then let go whatever is missing.
+					auto        p = a_player->GetPosition();
+					std::string why;
+					if (GroundReady(p, &why)) {
+						if (gHolding) SKSE::log::info("Minecraft terrain: let go after {} ms (the section arrived)", std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - gHeldSince).count());
+						gHolding = false;
+						gSafe = p;
+					} else if (!gHolding || Clock::now() - gHeldSince < std::chrono::seconds(2)) {
+						if (!gHolding) {
+							gHolding = true;
+							gHeldSince = Clock::now();
+							SKSE::log::info("Minecraft terrain: held at his last safe spot ({:.0f} units away): {}", (p - gSafe).Length(), why);
+						}
+						++gHeldFrames;
 						a_player->SetPosition(gSafe, true);
 						p = gSafe;
+					} else {
+						static Clock::time_point lastWarn;
+						if (Clock::now() - lastWarn > std::chrono::seconds(5)) {
+							lastWarn = Clock::now();
+							SKSE::log::warn("Minecraft terrain: held 2 s and the ground is still missing, so he is let go: {}", why);
+						}
 					}
 					auto*      controller = a_player->GetCharController();
 					const bool standing = controller && controller->flags.any(RE::CHARACTER_FLAGS::kSupport);
@@ -798,10 +828,11 @@ namespace McBlockCollision
 					const auto mc = McSpace::SkyToMc(p);
 					SKSE::log::info("Minecraft terrain, last 5 s: feet at Minecraft ({:.2f}, {:.2f}, {:.2f}), {}, {} step-ups", mc.x + gStart.anchorX, mc.y + gStart.anchorY,
 						mc.z + gStart.anchorZ, standing ? "standing" : "in the air", std::exchange(gSteps, 0));
-					SKSE::log::info("Minecraft terrain, last 5 s: {} new sections, {} changed ({} boxes kept, {} placed, {} removed), {} dropped; {} sections, {} objects now{}{}",
+					SKSE::log::info("Minecraft terrain, last 5 s: {} new sections, {} changed ({} boxes kept, {} placed, {} removed), {} dropped; {} sections, {} objects now{}{}{}",
 						std::exchange(gNewSections, 0), std::exchange(gChangedSections, 0), std::exchange(gKeptBoxes, 0), std::exchange(gNewBoxes, 0), std::exchange(gOldBoxes, 0),
 						std::exchange(gDroppedSections, 0), gWorld.size(), gObjects, gHeldFrames ? fmt::format("; held {} frames waiting for a section", gHeldFrames) : "",
-						gMissing ? fmt::format("; {} pieces NOT placed (over {} objects)", gMissing, kMaxObjects) : "");
+						gMissing ? fmt::format("; {} pieces NOT placed (over {} objects)", gMissing, kMaxObjects) : "",
+						gMisplaced ? fmt::format("; {} boxes drawn away from their spot (expected 0)", gMisplaced) : "");
 					gHeldFrames = 0;
 				}
 				break;
