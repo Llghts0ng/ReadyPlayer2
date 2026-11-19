@@ -25,6 +25,7 @@
 #include "McSpace.h"
 
 #include "RE/H/hkpCapsuleShape.h"
+#include "RE/H/hkpConvexVerticesShape.h"
 #include "RE/H/hkpListShape.h"
 #include "SteveControls.h"
 
@@ -156,12 +157,14 @@ namespace McBlockCollision
 			return true;
 		}
 
-		// Doorways (owner, November 18, test of 0.28: he cannot fit through 2-block-high holes, the size of Minecraft's doors;
-		// fix it without shrinking his model). Minecraft's world rule: a player's body is a box 0.6 blocks wide and 1.8 high.
-		// While he is in Minecraft his physics capsule (only the invisible shape Havok moves, not the body drawn) is trimmed to
-		// fit inside that box, never made larger, and restored when he leaves. Havok's units are 69.99 Skyrim units, so
-		// almost exactly one block. The log shows his shapes before and after (UNVERIFIED until then: whether the capsule is
-		// what blocks him, and whether Skyrim keeps our change).
+		// Doorways (owner, November 18: he cannot fit through 2-block-high holes, the size of Minecraft's doors; fix it without
+		// shrinking his model). Minecraft's world rule: a player's body is a box 0.6 blocks wide and 1.8 high. While he is in
+		// Minecraft his physics shapes (only the invisible shapes Havok moves, not the body drawn) are made to fit inside that
+		// box, never larger, keeping their bottom where it is, and restored when he leaves. Havok's unit is 69.99 Skyrim
+		// units, almost exactly a block.
+		// 0.29's log: two capsules (0.51 x 1.83 and 0.57 x 1.66 blocks) already fit, so they were not what blocked him; a
+		// convex hull (Havok type 6) was not measured. 0.30 measures and fits the hull too, and logs what he touches whenever
+		// he pushes forward without moving (Blocked), so the cause shows in the log either way.
 		constexpr float kMcHalfWidth = 0.3f, kMcBodyHeight = 1.8f;  // blocks (= Havok units, near enough)
 		struct SavedCapsule
 		{
@@ -169,7 +172,16 @@ namespace McBlockCollision
 			RE::hkVector4        a, b;
 			float                radius;
 		};
+		struct SavedHull
+		{
+			RE::hkpConvexVerticesShape*         shape;
+			RE::hkVector4                       halfExtents, centre;
+			std::vector<RE::hkFourTransposedPoints> vertices;
+			std::vector<RE::hkVector4>          planes;
+		};
 		std::vector<SavedCapsule> gSavedCapsules;
+		std::vector<SavedHull>    gSavedHulls;
+		bool                      gBodyFitted = false;
 
 		float Component(const RE::hkVector4& a_v, int a_i)
 		{
@@ -183,24 +195,91 @@ namespace McBlockCollision
 			return RE::hkVector4(Component(a_v, 0), Component(a_v, 1), a_z, Component(a_v, 3));
 		}
 
-		void FindCapsules(const RE::hkpShape* a_shape, std::vector<RE::hkpCapsuleShape*>& a_out, std::string& a_desc, int a_depth = 0)
+		void FindShapes(const RE::hkpShape* a_shape, std::vector<RE::hkpCapsuleShape*>& a_capsules, std::vector<RE::hkpConvexVerticesShape*>& a_hulls,
+			std::string& a_desc, int a_depth = 0)
 		{
 			if (!a_shape || a_depth > 4) return;
 			switch (a_shape->type) {
 			case RE::hkpShapeType::kCapsule:
 				{
 					auto* capsule = const_cast<RE::hkpCapsuleShape*>(static_cast<const RE::hkpCapsuleShape*>(a_shape));
-					a_out.push_back(capsule);
+					if (std::find(a_capsules.begin(), a_capsules.end(), capsule) == a_capsules.end()) a_capsules.push_back(capsule);
 					a_desc += fmt::format(" capsule(z {:.2f} to {:.2f}, radius {:.2f})", Component(capsule->vertexA, 2), Component(capsule->vertexB, 2), capsule->radius);
+				}
+				break;
+			case RE::hkpShapeType::kConvexVertices:
+				{
+					auto* hull = const_cast<RE::hkpConvexVerticesShape*>(static_cast<const RE::hkpConvexVerticesShape*>(a_shape));
+					if (std::find(a_hulls.begin(), a_hulls.end(), hull) == a_hulls.end()) a_hulls.push_back(hull);
+					a_desc += fmt::format(" hull({} vertices, half size {:.2f} x {:.2f} x {:.2f} around z {:.2f}, radius {:.2f})", hull->numVertices,
+						Component(hull->aabbHalfExtents, 0), Component(hull->aabbHalfExtents, 1), Component(hull->aabbHalfExtents, 2),
+						Component(hull->aabbCenter, 2), hull->radius);
 				}
 				break;
 			case RE::hkpShapeType::kList:
 				a_desc += " list[";
-				for (const auto& child : static_cast<const RE::hkpListShape*>(a_shape)->childInfo) FindCapsules(child.shape, a_out, a_desc, a_depth + 1);
+				for (const auto& child : static_cast<const RE::hkpListShape*>(a_shape)->childInfo) FindShapes(child.shape, a_capsules, a_hulls, a_desc, a_depth + 1);
 				a_desc += " ]";
 				break;
 			default: a_desc += fmt::format(" shape type {}", int(a_shape->type)); break;
 			}
+		}
+
+		void FitCapsule(RE::hkpCapsuleShape* a_c)
+		{
+			const float az = Component(a_c->vertexA, 2), bz = Component(a_c->vertexB, 2), r = a_c->radius;
+			const float low = std::min(az, bz) - r, high = std::max(az, bz) + r;
+			const float newR = std::min(r, kMcHalfWidth);
+			const float newHigh = low + std::min(high - low, kMcBodyHeight);
+			gSavedCapsules.push_back({ a_c, a_c->vertexA, a_c->vertexB, r });
+			const float lowCentre = low + newR, highCentre = std::max(lowCentre, newHigh - newR);
+			a_c->vertexA = WithZ(a_c->vertexA, az <= bz ? lowCentre : highCentre);
+			a_c->vertexB = WithZ(a_c->vertexB, az <= bz ? highCentre : lowCentre);
+			a_c->radius = newR;
+			SKSE::log::info("Minecraft terrain: capsule {:.2f} wide, {:.2f} high -> {:.2f} wide, {:.2f} high", 2 * r, high - low, 2 * newR, newHigh - low);
+		}
+
+		// Scales a hull about the middle of its bottom: its vertices, its face planes (n' = n / s, then normalised) and its box.
+		void FitHull(RE::hkpConvexVerticesShape* a_h)
+		{
+			const float hx = Component(a_h->aabbHalfExtents, 0), hy = Component(a_h->aabbHalfExtents, 1), hz = Component(a_h->aabbHalfExtents, 2);
+			const float cx = Component(a_h->aabbCenter, 0), cy = Component(a_h->aabbCenter, 1), cz = Component(a_h->aabbCenter, 2), r = a_h->radius;
+			const float width = 2 * std::max(hx, hy) + 2 * r, height = 2 * hz + 2 * r;
+			const float sh = width > 2 * kMcHalfWidth && hx > 0 ? std::max(0.1f, (2 * kMcHalfWidth - 2 * r) / (2 * std::max(hx, hy))) : 1.0f;
+			const float sz = height > kMcBodyHeight && hz > 0 ? std::max(0.1f, (kMcBodyHeight - 2 * r) / (2 * hz)) : 1.0f;
+			if (sh == 1.0f && sz == 1.0f) {
+				SKSE::log::info("Minecraft terrain: hull {:.2f} wide, {:.2f} high already fits", width, height);
+				return;
+			}
+			SavedHull saved{ a_h, a_h->aabbHalfExtents, a_h->aabbCenter, {}, {} };
+			saved.vertices.assign(a_h->rotatedVertices.data(), a_h->rotatedVertices.data() + a_h->rotatedVertices.size());
+			saved.planes.assign(a_h->planeEquations.data(), a_h->planeEquations.data() + a_h->planeEquations.size());
+			gSavedHulls.push_back(std::move(saved));
+			const float bz = cz - hz;  // scale about (cx, cy, bottom)
+			auto        scale = [&](const RE::hkVector4& a_v, float a_c, float a_s) {
+                float f[4];
+                std::memcpy(f, &a_v.quad, sizeof(f));
+                for (float& v : f) v = a_c + (v - a_c) * a_s;
+                return RE::hkVector4(f[0], f[1], f[2], f[3]);
+			};
+			for (int i = 0; i < a_h->rotatedVertices.size(); ++i) {
+				auto& four = a_h->rotatedVertices[i];
+				four.x = scale(four.x, cx, sh);
+				four.y = scale(four.y, cy, sh);
+				four.z = scale(four.z, bz, sz);
+			}
+			for (int i = 0; i < a_h->planeEquations.size(); ++i) {
+				auto&       plane = a_h->planeEquations[i];
+				const float nx = Component(plane, 0), ny = Component(plane, 1), nz = Component(plane, 2), d = Component(plane, 3);
+				const float mx = nx / sh, my = ny / sh, mz = nz / sz;
+				const float d2 = d + (nx * cx + ny * cy + nz * bz) - (mx * cx + my * cy + mz * bz);
+				const float len = std::sqrt(mx * mx + my * my + mz * mz);
+				plane = RE::hkVector4(mx / len, my / len, mz / len, d2 / len);
+			}
+			a_h->aabbHalfExtents = RE::hkVector4(hx * sh, hy * sh, hz * sz, Component(a_h->aabbHalfExtents, 3));
+			a_h->aabbCenter = RE::hkVector4(cx, cy, bz + hz * sz, Component(a_h->aabbCenter, 3));
+			SKSE::log::info("Minecraft terrain: hull {:.2f} wide, {:.2f} high -> {:.2f} wide, {:.2f} high", width, height,
+				2 * std::max(hx, hy) * sh + 2 * r, 2 * hz * sz + 2 * r);
 		}
 
 		void FitBody(RE::PlayerCharacter* a_player, bool a_minecraft)
@@ -211,34 +290,63 @@ namespace McBlockCollision
 					s.shape->vertexB = s.b;
 					s.shape->radius = s.radius;
 				}
-				if (!gSavedCapsules.empty()) SKSE::log::info("Minecraft terrain: his physics capsule is Skyrim's size again");
+				for (const auto& s : gSavedHulls) {
+					std::copy(s.vertices.begin(), s.vertices.end(), s.shape->rotatedVertices.data());
+					std::copy(s.planes.begin(), s.planes.end(), s.shape->planeEquations.data());
+					s.shape->aabbHalfExtents = s.halfExtents;
+					s.shape->aabbCenter = s.centre;
+				}
+				if (gBodyFitted) SKSE::log::info("Minecraft terrain: his physics shapes are Skyrim's size again");
 				gSavedCapsules.clear();
+				gSavedHulls.clear();
+				gBodyFitted = false;
 				return;
 			}
 			auto* controller = a_player->GetCharController();
-			if (!controller || !gSavedCapsules.empty()) return;
-			std::vector<RE::hkpCapsuleShape*> capsules;
-			std::string                       desc;
+			if (!controller || gBodyFitted) return;
+			std::vector<RE::hkpCapsuleShape*>        capsules;
+			std::vector<RE::hkpConvexVerticesShape*> hulls;
+			std::string                              desc;
 			for (const auto& shape : controller->shapes) {
 				if (!shape) continue;
-				FindCapsules(static_cast<const RE::hkpShape*>(shape->referencedObject.get()), capsules, desc);
+				FindShapes(static_cast<const RE::hkpShape*>(shape->referencedObject.get()), capsules, hulls, desc);
 			}
 			SKSE::log::info("Minecraft terrain: his physics shapes (Havok units, about a block each):{}; controller radius {:.3f}, height {:.3f}", desc,
 				controller->radius, controller->height);
-			for (auto* c : capsules) {
-				const float az = Component(c->vertexA, 2), bz = Component(c->vertexB, 2), r = c->radius;
-				const float low = std::min(az, bz) - r, high = std::max(az, bz) + r;
-				const float newR = std::min(r, kMcHalfWidth);
-				const float newHigh = low + std::min(high - low, kMcBodyHeight);
-				gSavedCapsules.push_back({ c, c->vertexA, c->vertexB, r });
-				const float lowCentre = low + newR, highCentre = std::max(lowCentre, newHigh - newR);
-				c->vertexA = WithZ(c->vertexA, az <= bz ? lowCentre : highCentre);
-				c->vertexB = WithZ(c->vertexB, az <= bz ? highCentre : lowCentre);
-				c->radius = newR;
-				SKSE::log::info("Minecraft terrain: capsule {:.2f} wide, {:.2f} high -> {:.2f} wide, {:.2f} high (Minecraft's player: 0.60 by 1.80; the body drawn is unchanged)",
-					2 * r, high - low, 2 * newR, newHigh - low);
+			for (auto* c : capsules) FitCapsule(c);
+			for (auto* h : hulls) FitHull(h);
+			gBodyFitted = true;
+		}
+
+		// What stops him (doorway diagnosis): while he pushes forward on the ground without moving, the blocks touching a
+		// box around him (0.45 blocks to each side, from just above his feet to 2 blocks up), relative to his feet.
+		void ReportBlocked(RE::PlayerCharacter* a_player, bool a_standing)
+		{
+			static RE::NiPoint3      last;
+			static Clock::time_point stuckSince, nextReport;
+			auto*                    controls = RE::PlayerControls::GetSingleton();
+			const auto               p = a_player->GetPosition();
+			const bool pushing = controls && std::fabs(controls->data.moveInputVec.x) + std::fabs(controls->data.moveInputVec.y) > 0.5f;
+			const float moved = std::hypot(p.x - last.x, p.y - last.y);
+			const auto  now = Clock::now();
+			if (!pushing || !a_standing || moved > 2.0f) {
+				last = p;
+				stuckSince = now;
+				return;
 			}
-			if (capsules.empty()) SKSE::log::warn("Minecraft terrain: no capsule found in his physics shapes; his size is unchanged");
+			if (now - stuckSince < std::chrono::milliseconds(500) || now < nextReport) return;
+			nextReport = now + std::chrono::seconds(2);
+			const auto  f = McSpace::SkyToMc(p);
+			const float fx = float(f.x) * 16, fy = float(f.y) * 16, fz = float(f.z) * 16;
+			std::string touching;
+			int         n = 0;
+			for (const auto& b : gSolid) {
+				if (b.x0 < fx + 7.2f && b.x1 > fx - 7.2f && b.z0 < fz + 7.2f && b.z1 > fz - 7.2f && b.y1 > fy + 1.0f && b.y0 < fy + 32.0f && n++ < 6)
+					touching += fmt::format(" [x {:+.2f}..{:+.2f}, up {:.2f}..{:.2f}, z {:+.2f}..{:+.2f}]", (b.x0 - fx) / 16, (b.x1 - fx) / 16,
+						(b.y0 - fy) / 16, (b.y1 - fy) / 16, (b.z0 - fz) / 16, (b.z1 - fz) / 16);
+			}
+			SKSE::log::info("Minecraft terrain: BLOCKED (pushing, not moving) at Minecraft ({:.2f}, {:.2f}, {:.2f}); blocks around him (blocks from his feet):{}",
+				f.x + gStart.anchorX, f.y + gStart.anchorY, f.z + gStart.anchorZ, n ? touching : " none");
 		}
 
 		// Hidden objects keep their collision: only drawing is switched off.
@@ -464,6 +572,7 @@ namespace McBlockCollision
 					const auto p = a_player->GetPosition();
 					auto*      controller = a_player->GetCharController();
 					const bool standing = controller && controller->flags.any(RE::CHARACTER_FLAGS::kSupport);
+					ReportBlocked(a_player, standing);
 					if (Lift(a_player) || StepUp(a_player, standing)) {
 						gPeakRise = 0.0f;  // a step is not a jump (0.26's log counted each step as a 0.49-block jump)
 						gWasStanding = true;
