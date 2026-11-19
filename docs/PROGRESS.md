@@ -67,7 +67,7 @@ Step 5 (avatar rendering):
   that its a pass"; plugin 0.32, link 19):** with Minecraft's window in front, Skyrim's own movement keys and the mouse go
   to Skyrim (`DragonbornControls.cpp` and `.java`); Minecraft's camera follows Skyrim's. Other keys and the mouse buttons
   stay Minecraft's for now (PROPOSED). Later improvement: the look lags on fast mouse moves (each turn goes to Skyrim and
-  back before Minecraft shows it). **5d-7c built (plugin 0.36, link 20; waiting for the owner's fourth test; 0.33 to 0.35: thrown back and stuck, see dev-notes 27 and 28):** while he is
+  back before Minecraft shows it). **5d-7c passed (owner, November 19: no longer stuck, breaking and building worked; plugin 0.36, link 20; 0.33 to 0.35 failures in dev-notes 27 and 28):** while he is
   there, Minecraft sends sections that come into range (5 high now: 2 below his feet to 2 above), resends a section when
   a block in it changes (`TerrainChangeMixin`), and drops sections 2 away; Skyrim swaps only the boxes that differ, keeps
   old ones until the new ones are solid, and holds him at his last safe spot if he reaches a section not yet there.
@@ -105,11 +105,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-0. [ ] **5d-7c, the ground keeps up (J, plugin 0.36; fourth try)** RP2 2 (Minecraft): open your world, `/dragonborn`, F5. RP2 3
-   (Skyrim): load a save, press J, then click into Minecraft's window. (a) Walk one way for a long time (100 blocks or
-   more), over hills and down into a valley: he must never fall through the ground, and should not freeze. (b) Break a
-   block next to him and walk into the hole; place a block and walk into it. Expected: the hole is there in Skyrim too
-   and the new block stops him. Say if he ever froze for a moment, fell, or walked through something.
+0. [ ] **Smoothness from Minecraft's window (J, plugin 0.36, mod rebuilt).** Same setup as 5d-7c (RP2 2: world,
+   `/dragonborn`, F5; RP2 3: load a save, J, click into Minecraft's window). Walk and turn. Expected: he and the view
+   move smoothly from Minecraft's window too, as in Skyrim's (the look may still lag a little on fast mouse moves, the
+   known round trip). Say whether it is smooth now.
 1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
 2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or

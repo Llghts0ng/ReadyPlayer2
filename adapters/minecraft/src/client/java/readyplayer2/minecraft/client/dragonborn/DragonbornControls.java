@@ -61,6 +61,13 @@ public final class DragonbornControls {
 	}
 
 	private static void follow(Minecraft minecraft, LocalPlayer player, AvatarLink.DragonVisit v) {
+		// Where Skyrim has him now, every frame, and as last tick's place too, so the camera and his body (drawn between the
+		// two) show exactly that (owner's test of 0.36: from our window he stuttered, smooth in Skyrim's; our 20 ticks a second
+		// caught Skyrim's 60 frames unevenly). DragonbornVisit still moves him once a tick for Minecraft's own logic.
+		player.setPos(v.x(), v.y(), v.z());
+		player.xo = v.x();
+		player.yo = v.y();
+		player.zo = v.z();
 		// Turn the shortest way (Skyrim's headings can pass 360 degrees), and set last frame's values too, so nothing lags.
 		float yaw = player.getYRot() + Mth.wrapDegrees(v.camYaw() - player.getYRot());
 		float pitch = Mth.clamp(v.camPitch(), -90.0F, 90.0F);

@@ -21,6 +21,7 @@ public final class DragonbornVisit {
 	private static boolean following;
 	private static int ticks;
 	private static long lastReport;
+	private static Vec3 lastTick;
 
 	private DragonbornVisit() {}
 
@@ -33,10 +34,15 @@ public final class DragonbornVisit {
 			following = active;
 			LOG.info(active ? "Dragonborn visit: our player now follows Skyrim's movement" : "Dragonborn visit: our player moves by itself again");
 		}
-		if (!active) return false;
-		Vec3 before = player.position();
+		if (!active) {
+			lastTick = null;
+			return false;
+		}
+		// From last tick's place, not player.position(): DragonbornControls also moves him every frame (5d-7c smoothing).
+		Vec3 before = lastTick != null ? lastTick : player.position();
 		player.setPos(v.x(), v.y(), v.z());
-		player.setDeltaMovement(player.position().subtract(before));  // this tick's movement, for Minecraft's walk animation and sounds
+		lastTick = player.position();
+		player.setDeltaMovement(lastTick.subtract(before));  // this tick's movement, for Minecraft's walk animation and sounds
 		// Facing and camera are set every frame from Skyrim's camera since 5d-7b2 (DragonbornControls), not once a tick here.
 		player.setOnGround((v.flags() & DV_STANDING) != 0);
 		player.setShiftKeyDown((v.flags() & DV_SNEAKING) != 0);
