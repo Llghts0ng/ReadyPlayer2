@@ -25,7 +25,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **5d-5c passed (owner, November 18: Steve in Skyrim "worked"):** the old Steve (streamed body triangles) and the N key
   are removed. Branch `dragonborn-ground-check` (5d-5c plus 5d-0) is tested and ready for the owner to merge.
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
-  time"; option A DECIDED). **Now:** 5d-7a passed (Minecraft's terrain in Skyrim, J); its jump and step follow-up waits for the owner; then the Skyrim
+  time"; option A DECIDED). **Now:** 5d-7a and its movement fixes passed (jump, steps, doorways); next 5d-7b, then water; then the Skyrim
   multiplayer layer.
 - Current versions: Skyrim plugin 0.30 (branch `minecraft-terrain`), avatar link 17, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
@@ -58,11 +58,9 @@ Step 5 (avatar rendering):
   (Shift+J shows them); Skyrim water objects over Minecraft's water. **Plugin 0.26 passed (owner, November 18: "it all
   worked")**: jump peaks 1.22 blocks; step assist (lifts him onto ledges up to 0.6 blocks; PROPOSED instead of ramps,
   since Skyrim has no step-up setting) passed with a 70 ms lift in 0.27 (owner: "everything is good now"; smoother stairs
-  are a later improvement). Jumping against a block no longer snags (0.28, owner: "a good fix"). **Doorways:** he does
-  not fit through 2-block-high holes (door size). 0.29 trimmed his capsules: no change (owner: "still didn't fit"); its
-  log shows they already fit (0.51 x 1.83 and 0.57 x 1.66 blocks), but a convex hull was not measured. **0.30 (waiting
-  for the owner):** fits the hull to 0.6 x 1.8 too, and logs "BLOCKED" with the blocks he touches whenever he pushes
-  without moving. Body drawn unchanged. Water: research first.
+  are a later improvement). Jumping against a block no longer snags (0.28, owner: "a good fix"). Doorways fixed (0.30,
+  owner: "fixed"): his convex hull was 0.61 x 1.93 blocks, now fitted to Minecraft's 0.6 x 1.8 player box while in
+  Minecraft (body drawn unchanged). **Next: 5d-7b** (Skyrim moves Minecraft's player), then water (research first).
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
@@ -94,14 +92,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **Doorways (J, plugin 0.30).** In Minecraft (RP2 2) make a few holes 1 block wide and 2 high through a wall,
-   one with a real door (open), F3+P once. RP2 3 (Skyrim), load a save, J. Walk and run through them, also diagonally.
-   Expected: he fits, and still cannot pass a 1-block-high gap. Also check jumping, slabs and stairs still feel the same.
-   J brings you back; do not save there.
-2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.

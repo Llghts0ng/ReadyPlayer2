@@ -126,6 +126,10 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     but no step-height or walkable-slope setting (searched its strings: only `fMaxStepVertError`, `fSmoothingStepHeight`
     and `fCharacterControllerMultipleStepSpeed`, none a step-up height). Skyrim's own stairs climb by ramps in their
     collision; ours use a step assist in `McBlockCollision.cpp`. Restore every changed game setting when leaving.
+24. **The player's physics shapes (5d-7a doorways):** `bhkCharacterController::shapes` holds two lists: [capsule 0.51 x
+    1.83, capsule 0.57 x 1.66] and [convex hull 0.61 x 1.93 (18 vertices), capsule] (Havok units, about a block). The
+    hull is what did not fit a 2-block hole; trimming only the capsules changed nothing (0.29). `McBlockCollision.cpp`
+    scales the hull (vertices, face planes, box) about its bottom and restores it on leaving.
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
     Java comments): write whole files with the editor tool instead.
 
