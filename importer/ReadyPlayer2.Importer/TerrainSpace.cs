@@ -19,6 +19,8 @@ static class TerrainSpace
     public const uint CellId = 0x980;
     public const uint MarkerId = 0x981;
     public const uint FirstBoxId = 0xA00;  // + (x * 9 + y) * 9 + z, each the size index along Skyrim's x, y, z
+    public const uint FirstCornerId = 0x982;  // 8 corner boxes that give the cell its size (5d-7c), 0x982 to 0x989
+    const float CornerReach = 20000f;         // Skyrim units from the centre (about 285 blocks)
     const int Sizes = 9;                   // 2^0 .. 2^8 sixteenths of a block
     const float UnitsPerSixteenth = 70f / 16f;
 
@@ -80,6 +82,26 @@ static class TerrainSpace
         };
         marker.Base.SetTo(MarkerBase);
         cell.Persistent.Add(marker);
+
+        // Step 5d-7c (owner's tests of plugins 0.33 to 0.35): whenever he walked past the first patch of terrain placed, Skyrim
+        // threw him back to the arrival marker, as it does with a player who leaves an interior cell's physics bounds. The
+        // cell seems to take its bounds from what it holds (only the marker, before our boxes; mechanism UNVERIFIED, from
+        // modders' reports). So the cell holds eight of the smallest solid boxes far out at its corners, CornerReach units
+        // from the centre each way (about 285 blocks; forum reports put a hard limit near 25,600 units up).
+        for (int i = 0; i < 8; i++)
+        {
+            var corner = new PlacedObject(new FormKey(mod.ModKey, FirstCornerId + (uint)i), release)
+            {
+                EditorID = $"RP2_MinecraftSpaceCorner{i}",
+                Placement = new Placement
+                {
+                    Position = new P3Float((i & 1) != 0 ? CornerReach : -CornerReach, (i & 2) != 0 ? CornerReach : -CornerReach, (i & 4) != 0 ? CornerReach : -CornerReach),
+                    Rotation = new P3Float(0f, 0f, 0f),
+                },
+            };
+            corner.Base.SetTo(new FormKey(mod.ModKey, FirstBoxId));
+            cell.Temporary.Add(corner);
+        }
 
         // Interior cells are filed in blocks and sub-blocks by the last two decimal digits of their form ID (as the holding
         // cell); join a group that already exists.

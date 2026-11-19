@@ -28,7 +28,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   time"; option A DECIDED). **Now:** 5d-7a, 5d-7b and 5d-7b2 passed (Minecraft's window plays him with Skyrim's keys and
   movement); 5d-7c (new sections as he walks, changed blocks resent) is built and waits for the owner's test; then
   water, then the Skyrim multiplayer layer.
-- Current versions: Skyrim plugin 0.35 (branch `minecraft-terrain`), avatar link 20, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.36 (branch `minecraft-terrain`), avatar link 20, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -67,7 +67,7 @@ Step 5 (avatar rendering):
   that its a pass"; plugin 0.32, link 19):** with Minecraft's window in front, Skyrim's own movement keys and the mouse go
   to Skyrim (`DragonbornControls.cpp` and `.java`); Minecraft's camera follows Skyrim's. Other keys and the mouse buttons
   stay Minecraft's for now (PROPOSED). Later improvement: the look lags on fast mouse moves (each turn goes to Skyrim and
-  back before Minecraft shows it). **5d-7c built (plugin 0.35, link 20; waiting for the owner's third test; 0.33 and 0.34: stuck in the ground, see dev-notes 27 and 28):** while he is
+  back before Minecraft shows it). **5d-7c built (plugin 0.36, link 20; waiting for the owner's fourth test; 0.33 to 0.35: thrown back and stuck, see dev-notes 27 and 28):** while he is
   there, Minecraft sends sections that come into range (5 high now: 2 below his feet to 2 above), resends a section when
   a block in it changes (`TerrainChangeMixin`), and drops sections 2 away; Skyrim swaps only the boxes that differ, keeps
   old ones until the new ones are solid, and holds him at his last safe spot if he reaches a section not yet there.
@@ -103,7 +103,7 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-0. [ ] **5d-7c, the ground keeps up (J, plugin 0.35; third try)** RP2 2 (Minecraft): open your world, `/dragonborn`, F5. RP2 3
+0. [ ] **5d-7c, the ground keeps up (J, plugin 0.36; fourth try)** RP2 2 (Minecraft): open your world, `/dragonborn`, F5. RP2 3
    (Skyrim): load a save, press J, then click into Minecraft's window. (a) Walk one way for a long time (100 blocks or
    more), over hills and down into a valley: he must never fall through the ground, and should not freeze. (b) Break a
    block next to him and walk into the hole; place a block and walk into it. Expected: the hole is there in Skyrim too

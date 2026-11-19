@@ -781,14 +781,22 @@ namespace McBlockCollision
 					// Held at most 2 seconds (owner's test of 0.33: held for good, stuck), then let go whatever is missing.
 					auto p = a_player->GetPosition();
 					// Skyrim moving him by itself (owner's test of 0.34: thrown back to the space's centre, then inside the ground):
-					// no walk or fall covers 5 blocks in one frame, so he is put back and it is logged.
+					// no walk or fall covers 5 blocks in one frame, so he is put back and it is logged. If Skyrim keeps doing it
+					// (owner's test of 0.35: put back every frame, hanging stuck), the visit ends instead (J's way back).
 					if ((p - gLast).Length() > 5.0f * float(McSpace::kUnitsPerBlock)) {
-						static Clock::time_point lastJumpLog;
-						if (Clock::now() - lastJumpLog > std::chrono::seconds(2)) {
-							lastJumpLog = Clock::now();
-							const auto from = McSpace::SkyToMc(gLast), to = McSpace::SkyToMc(p);
-							SKSE::log::warn("Minecraft terrain: Skyrim moved him by itself from Minecraft ({:.2f}, {:.2f}, {:.2f}) to ({:.2f}, {:.2f}, {:.2f}); put back",
-								from.x + gStart.anchorX, from.y + gStart.anchorY, from.z + gStart.anchorZ, to.x + gStart.anchorX, to.y + gStart.anchorY, to.z + gStart.anchorZ);
+						static Clock::time_point firstJump;
+						static int               jumps = 0;
+						if (Clock::now() - firstJump > std::chrono::seconds(2)) {
+							firstJump = Clock::now();
+							jumps = 0;
+						}
+						const auto from = McSpace::SkyToMc(gLast), to = McSpace::SkyToMc(p);
+						SKSE::log::warn("Minecraft terrain: Skyrim moved him by itself from Minecraft ({:.2f}, {:.2f}, {:.2f}) to ({:.2f}, {:.2f}, {:.2f}), {:.0f} units from the space's centre; {}",
+							from.x + gStart.anchorX, from.y + gStart.anchorY, from.z + gStart.anchorZ, to.x + gStart.anchorX, to.y + gStart.anchorY, to.z + gStart.anchorZ,
+							gLast.Length(), jumps < 2 ? "put back" : "third time in 2 s, so the visit ends");
+						if (++jumps >= 3) {
+							End(a_player);
+							break;
 						}
 						a_player->SetPosition(gLast, true);
 						p = gLast;

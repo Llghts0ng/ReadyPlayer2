@@ -97,10 +97,9 @@ public final class TerrainSender {
 		BlockPos feet = player.blockPosition();
 		int sx = feet.getX() >> 4, sy = feet.getY() >> 4, sz = feet.getZ() >> 4;
 		ByteBuffer start = ByteBuffer.allocate(48).order(ByteOrder.LITTLE_ENDIAN);
-		// The anchor's height is the bottom of the world, not his section (owner's test of plugin 0.34: whenever his feet went
-		// below the anchor, Skyrim threw him back to its space's centre, as if he had fallen out of the world, and he ended up
-		// inside the ground). So every block is above Skyrim's height 0.
-		start.putInt(request).putInt(sx * 16).putInt(level.getMinSectionY() * 16).putInt(sz * 16);
+		// The anchor is the corner of his section, so he starts near the centre of Skyrim's space (0.35 tried the bottom of the
+		// world for its height; the real cause of being thrown back was the space's size, see TerrainSpace.cs in the importer).
+		start.putInt(request).putInt(sx * 16).putInt(sy * 16).putInt(sz * 16);
 		start.putDouble(player.getX()).putDouble(player.getY()).putDouble(player.getZ()).putFloat(player.getYRot()).putInt(0).flip();
 		if (!AvatarLink.writeRender(REN_TERRAIN_START, start, null)) {
 			LOG.warn("Terrain: could not send to Skyrim (link full or closed)");

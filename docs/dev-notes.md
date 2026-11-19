@@ -145,10 +145,12 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     the object's loading; UNVERIFIED). Since 0.34 boxes are created in place with
     `TESDataHandler::CreateReferenceAtLocation`, and `Maintain` logs any box drawn away from its spot. A safety hold must
     always have a time limit (0.33's hold froze him for good).
-28. **Nothing may sit below the space's centre (5d-7c, owner's test of 0.34):** whenever his feet went below Skyrim height
-    0 in `RP2_MinecraftSpace` (where its arrival marker is), Skyrim threw him back to the marker, as if he had fallen out
-    of the world (exact rule UNVERIFIED). Since 0.35 the terrain anchor's height is the bottom of Minecraft's world, so
-    every block is above 0, and a jump of over 5 blocks in one frame is logged and undone.
+28. **The space's size (5d-7c, owner's tests of 0.33 to 0.35):** each time he walked past the first patch of terrain
+    placed, Skyrim threw him to `RP2_MinecraftSpace`'s arrival marker, as with a player leaving an interior cell's physics
+    bounds; the cell held only the marker. 0.35 blamed going below height 0 and was wrong (thrown back at height 8,890
+    too). Since 0.36 the importer puts 8 tiny solid boxes at the cell's corners, 20,000 units out (`TerrainSpace.cs`),
+    and the anchor is his section again. That the corners fix it is UNVERIFIED (from modders' reports; one says a hard
+    limit sits near 25,600 units up). A jump over 5 blocks in a frame is logged and undone; the third in 2 s ends the visit.
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
     Java comments): write whole files with the editor tool instead.
 
