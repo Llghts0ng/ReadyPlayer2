@@ -42,7 +42,6 @@ namespace McBlockCollision
 	{
 		using Clock = std::chrono::steady_clock;
 		constexpr std::uint32_t    kTestKey = 0x24;  // J (DirectInput scan code)
-		constexpr std::uint32_t    kWaterTestKey = 0x19;  // P: step 5d-8a's test pool (McWater.cpp)
 		constexpr std::string_view kPlugin = "ReadyPlayer2.esl";
 		constexpr RE::FormID       kSpaceCellLocalId = 0x980;    // importer: TerrainSpace.CellId
 		constexpr RE::FormID       kSpaceMarkerLocalId = 0x981;  // importer: TerrainSpace.MarkerId
@@ -58,6 +57,7 @@ namespace McBlockCollision
 		AvatarLink::TerrainStart         gStart{};
 		using SectionKey = std::tuple<int, int, int>;  // chunk section (Minecraft blocks / 16)
 		std::map<SectionKey, std::vector<AvatarLink::TerrainBox>> gSections;  // arrived before he is in the space
+		std::map<SectionKey, std::vector<AvatarLink::TerrainBox>> gSectionWater;  // their water (step 5d-8b, McWater.cpp)
 		RE::NiPoint3                     gTarget;  // his feet in the space
 		float                            gHeading = 0.0f;
 		RE::ObjectRefHandle              gReturn;  // XMarker where he stood before J
@@ -684,7 +684,9 @@ namespace McBlockCollision
 			const auto start = Clock::now();
 			gMissing = 0;
 			for (const auto& [key, boxes] : gSections) SetSection(a_player, key, boxes);
+			for (const auto& [key, water] : gSectionWater) McWater::SetSection(a_player, key, Origin(key), water);
 			gSections.clear();
+			gSectionWater.clear();
 			gNewSections = gKeptBoxes = gNewBoxes = gOldBoxes = 0;
 			const auto ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
 			SKSE::log::info("Minecraft terrain: {} sections, {} boxes from Minecraft, placed as {} objects in {:.1f} ms{}", gWorld.size(), BoxCount(), gObjects, ms,
@@ -705,21 +707,41 @@ namespace McBlockCollision
 					if (s.request != gRequest || a_live) continue;
 					gStart = s;
 					gSections.clear();
+					gSectionWater.clear();
 				} else if (m.type == AvatarLink::kTerrainSection && m.payload.size() >= sizeof(AvatarLink::TerrainSection) && gStart.request == gRequest) {
 					AvatarLink::TerrainSection s;
 					std::memcpy(&s, m.payload.data(), sizeof(s));
 					const std::size_t have = (m.payload.size() - sizeof(s)) / sizeof(AvatarLink::TerrainBox);
 					std::vector<AvatarLink::TerrainBox> boxes(std::min<std::size_t>(s.boxCount, have));
 					if (!boxes.empty()) std::memcpy(boxes.data(), m.payload.data() + sizeof(s), boxes.size() * sizeof(AvatarLink::TerrainBox));
+					// Step 5d-8b (link 21): then u32 waterCount and the water boxes, same format.
+					std::vector<AvatarLink::TerrainBox> water;
+					const std::size_t waterAt = sizeof(s) + boxes.size() * sizeof(AvatarLink::TerrainBox);
+					if (m.payload.size() >= waterAt + 4) {
+						std::uint32_t count;
+						std::memcpy(&count, m.payload.data() + waterAt, 4);
+						water.resize(std::min<std::size_t>(count, (m.payload.size() - waterAt - 4) / sizeof(AvatarLink::TerrainBox)));
+						if (!water.empty()) std::memcpy(water.data(), m.payload.data() + waterAt + 4, water.size() * sizeof(AvatarLink::TerrainBox));
+					}
 					const SectionKey key{ s.sectionX, s.sectionY, s.sectionZ };
-					if (a_live) SetSection(a_player, key, boxes);
-					else gSections[key] = std::move(boxes);
+					if (a_live) {
+						SetSection(a_player, key, boxes);
+						McWater::SetSection(a_player, key, Origin(key), water);
+					} else {
+						gSections[key] = std::move(boxes);
+						gSectionWater[key] = std::move(water);
+					}
 				} else if (m.type == AvatarLink::kTerrainDrop && m.payload.size() >= sizeof(AvatarLink::TerrainDrop) && gStart.request == gRequest) {
 					AvatarLink::TerrainDrop d;
 					std::memcpy(&d, m.payload.data(), sizeof(d));
 					const SectionKey key{ d.sectionX, d.sectionY, d.sectionZ };
-					if (a_live) DropSection(key);
-					else gSections.erase(key);
+					if (a_live) {
+						DropSection(key);
+						McWater::DropSection(key);
+					} else {
+						gSections.erase(key);
+						gSectionWater.erase(key);
+					}
 				} else if (m.type == AvatarLink::kTerrainEnd && m.payload.size() >= 4) {
 					std::uint32_t request;
 					std::memcpy(&request, m.payload.data(), 4);
@@ -781,6 +803,7 @@ namespace McBlockCollision
 			}
 			gStart.anchorX += gShiftX;
 			gStart.anchorZ += gShiftZ;
+			McWater::Shift(delta);  // water is not ground: moved in this frame, no copy needed
 			a_player->SetPosition(a_player->GetPosition() + delta, true);
 			gSafe += delta;
 			gLast += delta;
@@ -825,6 +848,7 @@ namespace McBlockCollision
 			gRequest = std::uint32_t(::GetTickCount64()) | 1;  // never 0, and new after a restart
 			gStart = {};
 			gSections.clear();
+			gSectionWater.clear();
 			AvatarLink::RequestTerrain(gRequest);
 			gState = State::kWaiting;
 			gSince = Clock::now();
@@ -841,6 +865,7 @@ namespace McBlockCollision
 			AvatarLink::WriteDragonVisit({});  // flags 0: Minecraft's player moves by itself again
 			DragonbornControls::SetVisiting(false);
 			gSections.clear();
+			gSectionWater.clear();
 			gState = State::kIdle;
 			if (auto marker = gReturn.get()) {
 				a_player->MoveTo(marker.get());
@@ -1036,12 +1061,6 @@ namespace McBlockCollision
 				if (ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME))) return RE::BSEventNotifyControl::kContinue;
 				for (auto* e = *a_events; e; e = e->next) {
 					auto* button = e->AsButtonEvent();
-					if (button && button->GetDevice() == RE::INPUT_DEVICE::kKeyboard && button->IsDown() && button->GetIDCode() == kWaterTestKey &&
-						SteveControls::ForSkyrim(button)) {
-						if (gState == State::kIn) McWater::TogglePool(player);
-						else SKSE::log::info("Minecraft water: P works only on Minecraft's terrain (press J first)");
-						continue;
-					}
 					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || button->GetIDCode() != kTestKey ||
 						!SteveControls::ForSkyrim(button))
 						continue;

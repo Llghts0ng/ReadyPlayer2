@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 20;  // 20: terrain kept up, REN_TERRAIN_DROP (5d-7c); 19: our keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for our player (5d-7b); 17: terrain (5d-7a)
+	public static final int VERSION = 21;  // 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up, REN_TERRAIN_DROP (5d-7c); 19: our keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for our player (5d-7b); 17: terrain (5d-7a)
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -139,7 +139,8 @@ public final class AvatarProto {
 	// Step 5d-7a, Minecraft's terrain for the Dragonborn (answer to H_TERRAIN_REQUEST; docs/research/minecraft-terrain-in-skyrim.md):
 	// REN_TERRAIN_START {u32 request; i32 anchorX, anchorY, anchorZ (blocks); f64 feetX, feetY, feetZ; f32 yaw; u32 pad} (48 bytes),
 	// then one REN_TERRAIN_SECTION per chunk section {i32 sectionX, sectionY, sectionZ; u32 boxCount} + boxCount boxes
-	// {i16 x0, y0, z0, x1, y1, z1} in sixteenths of a block relative to the section's lowest corner, then
+	// {i16 x0, y0, z0, x1, y1, z1} in sixteenths of a block relative to the section's lowest corner, then (since 21, 5d-8b) u32
+	// waterCount + waterCount water boxes in the same format (bottom of the water up to its real surface), then
 	// REN_TERRAIN_END {u32 request, u32 sections}.
 	// Step 5d-7c: after the answer, while he is there, more REN_TERRAIN_SECTION messages (a section new in range, or sent again
 	// because a block changed: Skyrim replaces what it had), and REN_TERRAIN_DROP {i32 sectionX, sectionY, sectionZ} for a

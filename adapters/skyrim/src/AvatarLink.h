@@ -46,7 +46,7 @@ namespace AvatarLink
 	enum TerrainType : std::uint32_t
 	{
 		kTerrainStart = 20,    // TerrainStart
-		kTerrainSection = 21,  // TerrainSection, then boxCount TerrainBox
+		kTerrainSection = 21,  // TerrainSection, then boxCount TerrainBox, then (link 21) u32 waterCount and waterCount TerrainBox of water
 		kTerrainEnd = 22,      // u32 request, u32 sections sent
 		// Step 5d-7c: after the end, while he is there, more kTerrainSection messages (new in range, or a block changed:
 		// replace what is there) and kTerrainDrop for a section left far behind.

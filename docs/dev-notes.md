@@ -33,7 +33,7 @@ design says what was decided. Add to this file whenever something non-obvious is
 | Avatar files (.glb) | made by the importer into `cache\` | `scripts\gltf-check.cmd <file.glb> <out.png> [bone degrees]...`: validates, lists bones and size, draws front and side views; bend bones to check pivots and weights. Then look at the picture |
 | Minecraft mod | `cd adapters\minecraft`, `JAVA_HOME` set, `.\gradlew build` | Startup check: `.\gradlew runClient` in the background, wait for "Sound engine started" in `run\logs\latest.log`, search it for mixin errors, then stop only the `KnotClient` process. Mixins are `defaultRequire 1`, so a wrong target crashes at load |
 | Skyrim plugin | from PowerShell: `cmd /c C:\ReadyPlayer2\adapters\skyrim\build.cmd` (from Bash `cmd //c build.cmd` does not find it) | Builds only; running it needs the owner. Raise `VERSION` in `CMakeLists.txt` with each change so logs show which build ran. The RP2 3 shortcut installs the newest build |
-| Avatar link (shared memory) | `AvatarProto.java` and `AvatarLink.cpp` mirror each other | Change both together and raise `VERSION` in both (20 since 5d-7c: message kind 23 drops a terrain section, and sections are resent while he is there; 19 since 5d-7b2: Minecraft's keys and mouse for the Dragonborn at +0x80 in that slot; 18 since step 5d-7b: the Dragonborn visit slot at the end, Skyrim to Minecraft; 17 added the terrain request and message kinds 20 to 22; 16 retired message kind 5); Minecraft refuses a different version and logs it |
+| Avatar link (shared memory) | `AvatarProto.java` and `AvatarLink.cpp` mirror each other | Change both together and raise `VERSION` in both (21 since 5d-8b: water boxes after each terrain section's boxes; 20 since 5d-7c: message kind 23 drops a terrain section, and sections are resent while he is there; 19 since 5d-7b2: Minecraft's keys and mouse for the Dragonborn at +0x80 in that slot; 18 since step 5d-7b: the Dragonborn visit slot at the end, Skyrim to Minecraft; 17 added the terrain request and message kinds 20 to 22; 16 retired message kind 5); Minecraft refuses a different version and logs it |
 
 **Reading Minecraft's code:** unzip Loom's sources jar
 (`adapters\minecraft\.gradle\loom-cache\minecraftMaven\net\minecraft\minecraft-clientOnly-*\26.3\*-sources.jar`) into the
@@ -171,6 +171,12 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     (`Water1024.nif`) has a water-shader plane at the origin and a `bhkSPCollisionObject` > `bhkSimpleShapePhantom`
     (layer `SKYL_WATER`) > `bhkTransformShape` > `bhkBoxShape` whose top is the surface: the box is the swimmable volume.
     Nexus Mods pages refuse automated reading (403); read the game's own data with a Mutagen or NiflySharp probe instead.
+    5d-8a confirmed ours in the space: Skyrim's water height is exactly the box's top, and a disabled object is dry.
+33. **Minecraft's water (5d-8b):** every water box's top must be the real surface (Skyrim takes the box's top as the
+    water's height), so `sectionWater` follows a column above its section to the surface; boxes of two stacked sections
+    overlap, which is fine. Water objects are never removed mid-visit (crash reports), only switched off and reused
+    (`McWater.cpp`). The game test's player stands on a chunk border: anything it checks can arrive as one box per
+    section, so checks count columns, not boxes.
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
     Java comments): write whole files with the editor tool instead.
 

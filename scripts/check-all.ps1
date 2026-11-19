@@ -53,7 +53,7 @@ if ($GameTest) {
     Result 'Minecraft game test ran and took its screenshots' ($LASTEXITCODE -eq 0 -and $taken.Count -ge 6) "$($taken.Count) screenshots in $shots"
     # Step 5d-7a: terrain for the Dragonborn (merged boxes hold exactly the full blocks; a slab and a fence keep their shapes).
     $terrain = ($gt -split "`n" | Select-String 'Terrain check:' | Select-Object -First 1).Line
-    Result 'Terrain boxes: merge check and partial blocks' ($terrain -match 'merge differences 0\).*slab box found; fence box found') "$terrain".Trim()
+    Result 'Terrain boxes: merge check, partial blocks and water' ($terrain -match 'merge differences 0\).*slab box found; fence box found.*test pool found') "$terrain".Trim()
     # Step 5d-5b: the game test dresses Steve and the live exporter writes his appearance file; it must be valid glTF.
     $live = Get-ChildItem (Join-Path $repo 'cache\minecraft\avatar\live') -Filter '*.glb' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($live) {

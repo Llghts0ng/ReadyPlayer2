@@ -100,6 +100,10 @@ public class AvatarGameTest implements FabricClientGameTest {
 			server.runCommand("execute at @p run fill ~3 ~ ~3 ~5 ~1 ~5 minecraft:stone");
 			server.runCommand("execute at @p run setblock ~-3 ~ ~-3 minecraft:stone_slab");
 			server.runCommand("execute at @p run setblock ~-3 ~ ~3 minecraft:oak_fence");
+			// Step 5d-8b: a glass tank holding 2 x 2 x 2 still water (x +7 to +8, z -1 to 0): one water box, its surface 8/9 of
+			// a block above the second layer (glass above it).
+			server.runCommand("execute at @p run fill ~6 ~-1 ~-2 ~9 ~2 ~1 minecraft:glass hollow");
+			server.runCommand("execute at @p run fill ~7 ~ ~-1 ~8 ~1 ~0 minecraft:water");
 			context.waitTicks(10);
 			String terrain = context.computeOnClient(client -> TerrainSender.testCheck(client.level, client.player.blockPosition()));
 			LoggerFactory.getLogger("ReadyPlayer2/GameTest").info("Terrain check: {}", terrain);

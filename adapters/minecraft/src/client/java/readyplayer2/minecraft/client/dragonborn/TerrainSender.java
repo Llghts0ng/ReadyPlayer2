@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -117,11 +118,12 @@ public final class TerrainSender {
 						continue;
 					}
 					List<short[]> list = sectionBoxes(level, cx, cy, cz);
-					if (!sendSection(cx, cy, cz, list)) {
+					List<short[]> water = sectionWater(level, cx, cy, cz);
+					if (!sendSection(cx, cy, cz, list, water)) {
 						dirty.add(k);
 						continue;
 					}
-					sent.put(k, hash(list));
+					sent.put(k, hash(list, water));
 					sections++;
 					boxes += list.size();
 					maxBoxes = Math.max(maxBoxes, list.size());
@@ -134,8 +136,9 @@ public final class TerrainSender {
 		requestTime = System.currentTimeMillis();
 		lastReport = requestTime;
 		newSent = resent = unchanged = dropped = 0;
-		LOG.info("Terrain: sent {} sections around ({}, {}, {}) as {} boxes (at most {} in one section) in {} ms (merge differences {}, expected 0); now keeping up as he walks",
-			sections, feet.getX(), feet.getY(), feet.getZ(), boxes, maxBoxes, (System.nanoTime() - started) / 1_000_000, checkFullBlocks - checkMergedVolume);
+		LOG.info("Terrain: sent {} sections around ({}, {}, {}) as {} boxes (at most {} in one section) and {} water boxes in {} ms (merge differences {}, expected 0); now keeping up as he walks",
+			sections, feet.getX(), feet.getY(), feet.getZ(), boxes, maxBoxes, waterSent, (System.nanoTime() - started) / 1_000_000, checkFullBlocks - checkMergedVolume);
+		waterSent = 0;
 	}
 
 	/** Step 5d-7c: new sections in range, far ones dropped, changed ones resent. */
@@ -177,12 +180,13 @@ public final class TerrainSender {
 						long k = key(cx, cy, cz);
 						if (sent.containsKey(k) || cy < level.getMinSectionY() || cy > level.getMaxSectionY() || !loaded(level, cx, cz)) continue;
 						List<short[]> list = sectionBoxes(level, cx, cy, cz);
+						List<short[]> water = sectionWater(level, cx, cy, cz);
 						budget--;
-						if (!sendSection(cx, cy, cz, list)) {
+						if (!sendSection(cx, cy, cz, list, water)) {
 							budget = 0;
 							break;
 						}
-						sent.put(k, hash(list));
+						sent.put(k, hash(list, water));
 						dirty.remove(k);
 						newSent++;
 					}
@@ -193,14 +197,15 @@ public final class TerrainSender {
 			int cx = keyX(k), cy = keyY(k), cz = keyZ(k);
 			if (!loaded(level, cx, cz)) continue;
 			List<short[]> list = sectionBoxes(level, cx, cy, cz);
+			List<short[]> water = sectionWater(level, cx, cy, cz);
 			budget--;
-			int h = hash(list);
+			int h = hash(list, water);
 			if (h == had) {
 				unchanged++;
 				it.remove();
 				continue;
 			}
-			if (!sendSection(cx, cy, cz, list)) break;
+			if (!sendSection(cx, cy, cz, list, water)) break;
 			sent.put(k, h);
 			it.remove();
 			resent++;
@@ -214,9 +219,9 @@ public final class TerrainSender {
 				for (int cz = sz - RANGE_XZ; cz <= sz + RANGE_XZ; cz++)
 					for (int cx = sx - RANGE_XZ; cx <= sx + RANGE_XZ; cx++)
 						if (cy >= level.getMinSectionY() && cy <= level.getMaxSectionY() && !sent.containsKey(key(cx, cy, cz))) waiting++;
-			LOG.info("Terrain, last 5 s: {} new sections sent, {} changed sections resent ({} block changes kept the same shapes), {} dropped; Skyrim holds {} sections; he is in section ({}, {}, {}) (his own {}); {} sections in range not sent yet (chunk not loaded)",
-				newSent, resent, unchanged, dropped, sent.size(), sx, sy, sz, sent.containsKey(key(sx, sy, sz)) ? "sent" : "NOT SENT", waiting);
-			newSent = resent = unchanged = dropped = 0;
+			LOG.info("Terrain, last 5 s: {} new sections sent, {} changed sections resent ({} block changes kept the same shapes), {} dropped, {} water boxes in what was sent; Skyrim holds {} sections; he is in section ({}, {}, {}) (his own {}); {} sections in range not sent yet (chunk not loaded)",
+				newSent, resent, unchanged, dropped, waterSent, sent.size(), sx, sy, sz, sent.containsKey(key(sx, sy, sz)) ? "sent" : "NOT SENT", waiting);
+			newSent = resent = unchanged = dropped = waterSent = 0;
 		}
 	}
 
@@ -230,21 +235,95 @@ public final class TerrainSender {
 		return level.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, false) != null;
 	}
 
-	private static boolean sendSection(int cx, int cy, int cz, List<short[]> list) {
-		ByteBuffer msg = ByteBuffer.allocate(16 + 12 * list.size()).order(ByteOrder.LITTLE_ENDIAN);
+	/** Step 5d-8b (avatar link 21): the solid boxes, then a u32 count and the water boxes, in the same box format. */
+	private static boolean sendSection(int cx, int cy, int cz, List<short[]> list, List<short[]> water) {
+		ByteBuffer msg = ByteBuffer.allocate(20 + 12 * (list.size() + water.size())).order(ByteOrder.LITTLE_ENDIAN);
 		msg.putInt(cx).putInt(cy).putInt(cz).putInt(list.size());
 		for (short[] b : list)
 			for (short s : b) msg.putShort(s);
+		msg.putInt(water.size());
+		for (short[] b : water)
+			for (short s : b) msg.putShort(s);
 		msg.flip();
+		waterSent += water.size();
 		if (AvatarLink.writeRender(REN_TERRAIN_SECTION, msg, null)) return true;
 		LOG.warn("Terrain: section ({}, {}, {}) could not be sent (link full); tried again next tick", cx, cy, cz);
 		return false;
 	}
 
-	private static int hash(List<short[]> list) {
+	private static int hash(List<short[]> list, List<short[]> water) {
 		int h = list.size();
 		for (short[] b : list) h = h * 31 + Arrays.hashCode(b);
+		h = h * 31 + water.size();
+		for (short[] b : water) h = h * 31 + Arrays.hashCode(b);
 		return h;
+	}
+
+	/** Water boxes sent since the last log line. */
+	private static int waterSent;
+	/** How far above a section a water column is followed to find its surface. */
+	private static final int SURFACE_SCAN = 64;
+
+	/**
+	 * Step 5d-8b (docs/research/minecraft-water-in-skyrim.md; DECIDED, owner, November 19, 2026): the section's water as
+	 * boxes, in sixteenths relative to its lowest corner, each from the bottom of a run of water blocks in this section up
+	 * to that run's real surface (followed above the section if the water goes on; Minecraft's own fluid height, 8/9 of a
+	 * block for still water). Every box's top is then a true surface, which is where Skyrim puts the water's height.
+	 * Neighbouring columns with the same bottom and surface are merged. Water includes waterlogged blocks. Public for tests.
+	 */
+	public static List<short[]> sectionWater(ClientLevel level, int cx, int cy, int cz) {
+		List<short[]> out = new ArrayList<>();
+		@SuppressWarnings("unchecked")
+		List<Integer>[] runs = new List[16 * 16];  // per column: bottom << 16 | top (sixteenths)
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+		int bx = cx * 16, by = cy * 16, bz = cz * 16;
+		boolean any = false;
+		for (int z = 0; z < 16; z++)
+			for (int x = 0; x < 16; x++) {
+				for (int y = 0; y < 16; y++) {
+					if (!isWater(level, pos.set(bx + x, by + y, bz + z))) continue;
+					int bottom = y;
+					while (y + 1 < 16 && isWater(level, pos.set(bx + x, by + y + 1, bz + z))) y++;
+					int topBlock = by + y;
+					if (y == 15)
+						while (topBlock + 1 < by + 16 + SURFACE_SCAN && isWater(level, pos.set(bx + x, topBlock + 1, bz + z))) topBlock++;
+					pos.set(bx + x, topBlock, bz + z);
+					float height = level.getFluidState(pos).getHeight(level, pos);
+					int top = Math.round((topBlock - by + height) * 16.0F);
+					if (runs[z * 16 + x] == null) runs[z * 16 + x] = new ArrayList<>(1);
+					runs[z * 16 + x].add((bottom * 16) << 16 | (top & 0xFFFF));
+					any = true;
+				}
+			}
+		if (!any) return out;
+		// Greedy merging of columns with the same run: grow along x, then z.
+		for (int z = 0; z < 16; z++)
+			for (int x = 0; x < 16; x++) {
+				List<Integer> here = runs[z * 16 + x];
+				while (here != null && !here.isEmpty()) {
+					Integer run = here.remove(0);
+					int x1 = x + 1;
+					while (x1 < 16 && runs[z * 16 + x1] != null && runs[z * 16 + x1].remove(run)) x1++;
+					int z1 = z + 1;
+					while (z1 < 16 && rowHasRun(runs, x, x1, z1, run)) {
+						for (int xx = x; xx < x1; xx++) runs[z1 * 16 + xx].remove(run);
+						z1++;
+					}
+					int bottom = run >>> 16, top = (short) (run & 0xFFFF);
+					out.add(new short[] { (short) (x * 16), (short) bottom, (short) (z * 16), (short) (x1 * 16), (short) top, (short) (z1 * 16) });
+				}
+			}
+		return out;
+	}
+
+	private static boolean rowHasRun(List<Integer>[] runs, int x0, int x1, int z, Integer run) {
+		for (int x = x0; x < x1; x++)
+			if (runs[z * 16 + x] == null || !runs[z * 16 + x].contains(run)) return false;
+		return true;
+	}
+
+	private static boolean isWater(ClientLevel level, BlockPos pos) {
+		return level.getFluidState(pos).is(FluidTags.WATER);
 	}
 
 	// Section key: 22 bits x, 20 bits y, 22 bits z (signed), like Minecraft's SectionPos.asLong.
@@ -311,8 +390,10 @@ public final class TerrainSender {
 	public static String testCheck(ClientLevel level, BlockPos at) {
 		checkFullBlocks = 0;
 		checkMergedVolume = 0;
-		int sx = at.getX() >> 4, sy = at.getY() >> 4, sz = at.getZ() >> 4, sections = 0, boxes = 0;
+		int sx = at.getX() >> 4, sy = at.getY() >> 4, sz = at.getZ() >> 4, sections = 0, boxes = 0, water = 0;
 		boolean slab = false, fence = false;
+		StringBuilder wetText = new StringBuilder();
+		int tankColumns = 0, wrongWater = 0;
 		for (int cy = sy - BELOW; cy <= sy + ABOVE; cy++)
 			for (int cz = sz - RANGE_XZ; cz <= sz + RANGE_XZ; cz++)
 				for (int cx = sx - RANGE_XZ; cx <= sx + RANGE_XZ; cx++) {
@@ -320,19 +401,33 @@ public final class TerrainSender {
 					List<short[]> list = sectionBoxes(level, cx, cy, cz);
 					sections++;
 					boxes += list.size();
+					List<short[]> wet = sectionWater(level, cx, cy, cz);
+					water += wet.size();
+					for (short[] b : wet) {
+						int x = cx * 16 + Math.floorDiv(b[0], 16), y = cy * 16 + Math.floorDiv(b[1], 16), z = cz * 16 + Math.floorDiv(b[2], 16);
+						wetText.append(String.format(" [%d %d %d size %d x %d x %d]", x - at.getX(), y - at.getY(), z - at.getZ(), b[3] - b[0], b[4] - b[1], b[5] - b[2]));
+						// The tank may lie across a section border (then it comes as one box per section): count its columns.
+						for (int xx = x; xx < x + (b[3] - b[0]) / 16; xx++)
+							for (int zz = z; zz < z + (b[5] - b[2]) / 16; zz++) {
+								boolean inTank = xx >= at.getX() + 7 && xx <= at.getX() + 8 && zz >= at.getZ() - 1 && zz <= at.getZ();
+								if (inTank && y == at.getY() && b[4] - b[1] == 30) tankColumns++;
+								else wrongWater++;
+							}
+					}
 					for (short[] b : list) {
 						int x = cx * 16 + Math.floorDiv(b[0], 16), y = cy * 16 + Math.floorDiv(b[1], 16), z = cz * 16 + Math.floorDiv(b[2], 16);
 						if (x == at.getX() - 3 && y == at.getY() && z == at.getZ() - 3 && b[1] % 16 == 0 && b[4] - b[1] == 8) slab = true;
 						if (x == at.getX() - 3 && y == at.getY() && z == at.getZ() + 3 && b[4] - b[1] == 24) fence = true;
 					}
 				}
+		boolean pool = tankColumns == 4 && wrongWater == 0;  // 2 x 2 columns, each 2 blocks of water with an 8/9 surface (30 sixteenths)
 		boolean keys = true;
 		for (int[] t : new int[][] { { 0, 0, 0 }, { -1, -4, -1 }, { 123456, 19, -654321 }, { -2097152, -524288, 2097151 } }) {
 			long k = key(t[0], t[1], t[2]);
 			if (keyX(k) != t[0] || keyY(k) != t[1] || keyZ(k) != t[2]) keys = false;
 		}
-		return String.format("%d sections, %d boxes; full blocks %d, in merged boxes %d (merge differences %d); slab box %s; fence box %s; section keys %s", sections,
-			boxes, checkFullBlocks, checkMergedVolume, checkFullBlocks - checkMergedVolume, slab ? "found" : "MISSING", fence ? "found" : "MISSING", keys ? "ok" : "WRONG");
+		return String.format("%d sections, %d boxes; full blocks %d, in merged boxes %d (merge differences %d); slab box %s; fence box %s; section keys %s; water boxes %d%s, test pool %s", sections,
+			boxes, checkFullBlocks, checkMergedVolume, checkFullBlocks - checkMergedVolume, slab ? "found" : "MISSING", fence ? "found" : "MISSING", keys ? "ok" : "WRONG", water, wetText, pool ? "found" : "MISSING");
 	}
 
 	/** Greedy box merging of full blocks: grow along x, then z, then y, while every block inside is full. */

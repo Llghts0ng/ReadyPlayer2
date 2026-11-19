@@ -1,19 +1,22 @@
 // Step 5d-8, Minecraft's water as Skyrim water, so the visiting Dragonborn swims the Skyrim way (owner's decision,
-// November 18, 2026; plan confirmed November 19: docs/research/minecraft-water-in-skyrim.md).
+// November 18, 2026; plan DECIDED November 19: docs/research/minecraft-water-in-skyrim.md).
 //
 // Skyrim's own placed water (measured in Skyrim.esm) is an activator with a water type whose mesh holds a water-shader
 // plane and an invisible box on Havok's water layer: whoever is inside the box is in water, and the box's top is the
 // surface. The importer makes our own set in power-of-two sizes (TerrainWater.cs): local IDs 0xD00 + (x * 5 + y) * 5 + z,
-// 2^x by 2^y blocks along Skyrim's x and y, 2^z blocks deep, origin at the centre of the surface.
+// 2^x by 2^y blocks along Skyrim's x and y, 2^z blocks deep, origin at the centre of the surface. 5d-8a (owner's test,
+// November 19, plugin 0.40) confirmed one such object in our space: in water and swimming inside, Skyrim's water height
+// exactly its top, dry when switched off, and the same object moved and switched on again worked.
+//
+// Step 5d-8b: Minecraft sends each section's water with its blocks (TerrainSender.sectionWater): boxes from the bottom
+// of a run of water up to its real surface, so every box's top is a true surface. Each box is covered exactly sideways
+// (at most 2 pieces per side, overlapping) and from its surface down, the depth rounded up to the next size (the extra
+// reaches into the ground under the water; water over air, such as a waterfall's edge, is a known small error). A box
+// deeper than 16 blocks gets a second layer below.
 //
 // Modders report crashes when water objects are removed while the game runs (a background thread can still be walking
-// Skyrim's list of water objects), so objects are never removed while he plays: an unused one is switched off and moved
-// when needed again. They are removed only when the visit ends.
-//
-// TEST (TEMPORARY, step 5d-8a, P key while on Minecraft's terrain with J): P places a 4 x 4 block pool, 2 blocks deep,
-// a few blocks in front of him, standing on the ground (it has no walls: walk into it from the side). P again switches it
-// off; P a third time moves the same object in front of him and switches it on (the reuse test). The log says when Skyrim
-// counts him in water and swimming, and how deep he is.
+// Skyrim's list of water objects), so objects are never removed while he plays: an unused one is switched off and kept,
+// and moved and switched on when a piece of the same size is needed. They are removed only when the visit ends.
 
 #include "McWater.h"
 
@@ -27,11 +30,22 @@ namespace McWater
 		constexpr std::string_view kPlugin = "ReadyPlayer2.esl";
 		constexpr RE::FormID       kFirstWaterLocalId = 0xD00;  // importer: TerrainWater.FirstWaterId
 		constexpr int              kWaterSizes = 5;             // 1 to 16 blocks
+		constexpr std::size_t      kMaxObjects = 6000;
 
-		RE::ObjectRefHandle gPool;
-		bool                gPoolOn = false;
-		float               gSurfaceZ = 0.0f;  // Skyrim units
-		int                 gUses = 0;
+		struct Placed
+		{
+			AvatarLink::TerrainBox           box;
+			std::vector<RE::ObjectRefHandle> objects;
+			bool                             placed = false;  // every piece exists
+		};
+		struct Section
+		{
+			std::array<int, 3>  origin;  // sixteenths, relative to the anchor (moved by Shift)
+			std::vector<Placed> boxes;
+		};
+		std::map<SectionKey, Section>                         gWater;
+		std::map<RE::FormID, std::vector<RE::ObjectRefHandle>> gFree;  // switched off, kept for reuse
+		std::size_t                                           gActive = 0, gFreeCount = 0, gCreated = 0, gReused = 0, gRefused = 0;
 
 		RE::TESObjectACTI* WaterForm(int a_x, int a_y, int a_depth)
 		{
@@ -39,111 +53,234 @@ namespace McWater
 				kFirstWaterLocalId + RE::FormID((a_x * kWaterSizes + a_y) * kWaterSizes + a_depth), kPlugin);
 		}
 
-		// The pool's spot: whole Minecraft blocks, about 4 blocks in front of him, its floor at his feet.
-		RE::NiPoint3 PoolSpot(RE::PlayerCharacter* a_player)
+		// Whole blocks [a_from, a_to) (in sixteenths, multiples of 16) as pieces of 2^k blocks: (start in sixteenths, k).
+		void Cover(int a_from, int a_to, std::vector<std::pair<int, int>>& a_out)
 		{
-			const float  heading = a_player->GetAngleZ();
-			auto         ahead = a_player->GetPosition();
-			const float  reach = 4.0f * float(McSpace::kUnitsPerBlock);
-			ahead.x += std::sin(heading) * reach;
-			ahead.y += std::cos(heading) * reach;
-			const auto mc = McSpace::SkyToMc(ahead);
-			const auto feet = McSpace::SkyToMc(a_player->GetPosition());
-			// The 4 x 4 pool's centre on a block corner, so its sides lie on Minecraft's block grid.
-			return McSpace::McToSky(std::round(mc.x), std::floor(feet.y + 0.05) + 2.0, std::round(mc.z));
+			a_out.clear();
+			const int length = (a_to - a_from) / 16;
+			if (length <= 0) return;
+			constexpr int kMax = 1 << (kWaterSizes - 1);
+			if (length > kMax) {
+				for (int at = a_from; at < a_to; at += kMax * 16) a_out.emplace_back(std::min(at, a_to - kMax * 16), kWaterSizes - 1);
+				return;
+			}
+			int k = 0;
+			while ((2 << k) <= length) ++k;
+			a_out.emplace_back(a_from, k);
+			if ((1 << k) < length) a_out.emplace_back(a_to - (1 << k) * 16, k);
 		}
 
-		struct SwimState
+		// The smallest size index whose depth (blocks) holds a_depth16 sixteenths.
+		int DepthIndex(int a_depth16)
 		{
-			bool  inWater = false, swimming = false, underwater = false;
-			float waterZ = -std::numeric_limits<float>::infinity();
-		};
+			int k = 0;
+			while (k < kWaterSizes - 1 && (1 << k) * 16 < a_depth16) ++k;
+			return k;
+		}
 
-		SwimState Read(RE::PlayerCharacter* a_player)
+		RE::ObjectRefHandle Take(RE::TESObjectACTI* a_form, const RE::NiPoint3& a_at, RE::TESObjectCELL* a_cell)
 		{
-			SwimState s;
-			const auto& data = a_player->GetActorRuntimeData();
-			s.inWater = data.boolBits.any(RE::Actor::BOOL_BITS::kInWater);
-			s.swimming = a_player->AsActorState() && a_player->AsActorState()->IsSwimming();
-			s.underwater = data.boolFlags.any(RE::Actor::BOOL_FLAGS::kUnderwater);
-			s.waterZ = a_player->GetWaterHeight();  // the water Skyrim says he is in (no game address needed)
-			return s;
+			auto& free = gFree[a_form->GetFormID()];
+			while (!free.empty()) {
+				const auto handle = free.back();
+				free.pop_back();
+				--gFreeCount;
+				if (auto ref = handle.get()) {
+					ref->SetPosition(a_at);
+					ref->Enable(false);
+					++gReused;
+					return handle;
+				}
+			}
+			const auto handle = RE::TESDataHandler::GetSingleton()->CreateReferenceAtLocation(a_form, a_at, { 0.0f, 0.0f, 0.0f }, a_cell, nullptr, nullptr,
+				nullptr, {}, false, true);  // not persistent
+			if (handle) ++gCreated;
+			return handle;
+		}
+
+		void Give(const RE::ObjectRefHandle& a_handle)
+		{
+			auto ref = a_handle.get();
+			if (!ref) return;
+			ref->Disable();
+			if (auto* base = ref->GetBaseObject()) {
+				gFree[base->GetFormID()].push_back(a_handle);
+				++gFreeCount;
+			}
+			if (gActive > 0) --gActive;
+		}
+
+		// One water box as pieces. True when every piece exists; otherwise the pieces made go back to the free list.
+		bool PlaceBox(RE::PlayerCharacter* a_player, const std::array<int, 3>& a_o, const AvatarLink::TerrainBox& a_box, std::vector<RE::ObjectRefHandle>& a_out)
+		{
+			static std::vector<std::pair<int, int>> px, pz;
+			const auto& b = a_box;
+			Cover(a_o[0] + b.x0, a_o[0] + b.x1, px);  // Skyrim x = Minecraft x
+			Cover(a_o[2] + b.z0, a_o[2] + b.z1, pz);  // Skyrim y = Minecraft -z (the pieces are square about their centre)
+			const int bottom = a_o[1] + b.y0;
+			auto*     cell = a_player->GetParentCell();
+			for (int top = a_o[1] + b.y1; top > bottom; top -= (1 << (kWaterSizes - 1)) * 16) {
+				const int depth = DepthIndex(top - bottom);
+				for (const auto& [sx, kx] : px)
+					for (const auto& [sz, kz] : pz) {
+						auto* form = WaterForm(kx, kz, depth);
+						RE::ObjectRefHandle handle;
+						if (form && gActive < kMaxObjects) handle = Take(form, McSpace::McToSky((sx + (1 << kx) * 8) / 16.0, top / 16.0, (sz + (1 << kz) * 8) / 16.0), cell);
+						if (!handle) {
+							++gRefused;
+							static Clock::time_point lastLog;
+							if (Clock::now() - lastLog > std::chrono::seconds(5)) {
+								lastLog = Clock::now();
+								SKSE::log::warn("Minecraft water: a water piece could not be made ({}); {} active now", !form ? "form missing; run the importer" :
+									gActive >= kMaxObjects ? "over the limit" : "Skyrim refused it", gActive);
+							}
+							for (const auto& h : a_out) Give(h);
+							a_out.clear();
+							return false;
+						}
+						a_out.push_back(handle);
+						++gActive;
+					}
+			}
+			return true;
+		}
+
+		bool SameBox(const AvatarLink::TerrainBox& a, const AvatarLink::TerrainBox& b) { return std::memcmp(&a, &b, sizeof(a)) == 0; }
+
+		// Minecraft's water surface over his feet from what was sent (sixteenths relative to the anchor), or none.
+		std::optional<double> SurfaceAt(const McSpace::Vec& a_mc)
+		{
+			const double x = a_mc.x * 16.0, y = a_mc.y * 16.0, z = a_mc.z * 16.0;
+			std::optional<double> best;
+			for (const auto& [key, section] : gWater)
+				for (const auto& placed : section.boxes) {
+					const auto& b = placed.box;
+					const auto& o = section.origin;
+					if (x < o[0] + b.x0 || x >= o[0] + b.x1 || z < o[2] + b.z0 || z >= o[2] + b.z1 || y < o[1] + b.y0 - 32 || y > o[1] + b.y1) continue;
+					const double top = (o[1] + b.y1) / 16.0;
+					if (!best || top > *best) best = top;
+				}
+			return best;
 		}
 	}
 
-	void TogglePool(RE::PlayerCharacter* a_player)
+	void SetSection(RE::PlayerCharacter* a_player, const SectionKey& a_key, const std::array<int, 3>& a_origin, const std::vector<AvatarLink::TerrainBox>& a_water)
 	{
-		if (auto pool = gPool.get(); pool && gPoolOn) {
-			pool->Disable();
-			gPoolOn = false;
-			SKSE::log::info("Minecraft water: test pool switched off (kept for reuse)");
-			return;
+		auto it = gWater.find(a_key);
+		if (it == gWater.end()) {
+			if (a_water.empty()) return;
+			it = gWater.emplace(a_key, Section{ a_origin, {} }).first;
 		}
-		const auto spot = PoolSpot(a_player);
-		if (auto pool = gPool.get()) {
-			pool->SetPosition(spot);
-			pool->Enable(false);
-			gPoolOn = true;
-			gSurfaceZ = spot.z;
-			++gUses;
-			SKSE::log::info("Minecraft water: the same test pool moved in front of him and switched on (use {}); surface at Minecraft y {:.2f}", gUses,
-				McSpace::SkyToMc(spot).y);
-			return;
+		Section&            section = it->second;
+		std::vector<Placed> old = std::move(section.boxes);
+		std::vector<bool>   kept(old.size(), false);
+		section.boxes.clear();
+		section.origin = a_origin;
+		for (const auto& b : a_water) {
+			bool found = false;
+			for (std::size_t j = 0; j < old.size() && !found; ++j) {
+				if (kept[j] || !SameBox(old[j].box, b)) continue;
+				kept[j] = found = true;
+				section.boxes.push_back(std::move(old[j]));
+			}
+			if (found) continue;
+			Placed placed{ b, {} };
+			placed.placed = PlaceBox(a_player, section.origin, b, placed.objects);  // Update tries again if not
+			section.boxes.push_back(std::move(placed));
 		}
-		auto* form = WaterForm(2, 2, 1);  // 4 x 4 blocks, 2 deep
-		if (!form) {
-			SKSE::log::error("Minecraft water: water object form missing; run the importer (run-importer.cmd --only blocks)");
-			return;
+		for (std::size_t j = 0; j < old.size(); ++j)
+			if (!kept[j])
+				for (const auto& h : old[j].objects) Give(h);
+		if (section.boxes.empty()) gWater.erase(it);
+	}
+
+	void DropSection(const SectionKey& a_key)
+	{
+		auto it = gWater.find(a_key);
+		if (it == gWater.end()) return;
+		for (const auto& placed : it->second.boxes)
+			for (const auto& h : placed.objects) Give(h);
+		gWater.erase(it);
+	}
+
+	void Shift(const RE::NiPoint3& a_delta)
+	{
+		// The anchor moves by whole sections: the sections' corners move back by the same amount (Skyrim y is Minecraft -z).
+		const int dx16 = int(std::lround(a_delta.x / McSpace::kUnitsPerBlock * 16.0)), dz16 = int(std::lround(-a_delta.y / McSpace::kUnitsPerBlock * 16.0));
+		for (auto& [key, section] : gWater) {
+			section.origin[0] += dx16;
+			section.origin[2] += dz16;
+			for (const auto& placed : section.boxes)
+				for (const auto& h : placed.objects)
+					if (auto ref = h.get()) ref->SetPosition(ref->GetPosition() + a_delta);
 		}
-		const auto handle = RE::TESDataHandler::GetSingleton()->CreateReferenceAtLocation(form, spot, { 0.0f, 0.0f, 0.0f }, a_player->GetParentCell(),
-			nullptr, nullptr, nullptr, {}, false, true);  // not persistent
-		if (!handle) {
-			SKSE::log::error("Minecraft water: Skyrim refused to create the test pool");
-			return;
-		}
-		gPool = handle;
-		gPoolOn = true;
-		gSurfaceZ = spot.z;
-		gUses = 1;
-		const auto mc = McSpace::SkyToMc(spot);
-		auto*      water = form->GetWaterType();
-		SKSE::log::info("Minecraft water: test pool placed, 4 x 4 blocks and 2 deep, surface centre at space ({:.0f}, {:.0f}, {:.0f}) = {:.1f} blocks in Minecraft's "
-						"terms; water type {}",
-			spot.x, spot.y, spot.z, mc.y, water ? water->GetFormEditorID() : "NONE");
 	}
 
 	void Update(RE::PlayerCharacter* a_player)
 	{
-		if (!gPool) return;
-		static SwimState  last;
-		static bool       first = true;
-		static auto       next = Clock::now();
-		const auto        s = Read(a_player);
-		const bool        changed = first || s.inWater != last.inWater || s.swimming != last.swimming || s.underwater != last.underwater;
-		const bool        inside = s.inWater || s.swimming;
-		if (!changed && !(inside && Clock::now() >= next)) return;
-		first = false;
-		last = s;
-		next = Clock::now() + std::chrono::seconds(2);
-		const float feet = a_player->GetPosition().z;
-		const float height = a_player->GetHeight();
-		const bool  knownWater = std::isfinite(s.waterZ) && s.waterZ > -1.0e6f;
-		SKSE::log::info("Minecraft water: {}{}{}; feet {:.2f} blocks below the pool's surface (body {:.2f} blocks tall{}); Skyrim's water height {}{}",
-			s.inWater ? "in water" : "not in water", s.swimming ? ", swimming" : "", s.underwater ? ", head under water" : "",
-			(gSurfaceZ - feet) / McSpace::kUnitsPerBlock, height / McSpace::kUnitsPerBlock,
-			height > 0.0f ? fmt::format(", {:.0f}% under", std::clamp((gSurfaceZ - feet) / height, 0.0f, 1.0f) * 100.0f) : "",
-			knownWater ? fmt::format("{:.2f} blocks above his feet (expected the pool's surface)", (s.waterZ - feet) / McSpace::kUnitsPerBlock) : "none",
-			gPoolOn ? "" : " (pool switched off)");
+		// Pieces Skyrim refused are tried again, a few each frame.
+		int         retries = 50;
+		std::size_t unplaced = 0;
+		for (auto& [key, section] : gWater)
+			for (auto& placed : section.boxes) {
+				if (placed.placed) continue;
+				if (retries-- > 0) placed.placed = PlaceBox(a_player, section.origin, placed.box, placed.objects);
+				if (!placed.placed) ++unplaced;
+			}
+
+		// The swim log: when Skyrim's answer changes, and every 2 s while he is in water.
+		const auto& data = a_player->GetActorRuntimeData();
+		const bool  inWater = data.boolBits.any(RE::Actor::BOOL_BITS::kInWater);
+		const bool  swimming = a_player->AsActorState() && a_player->AsActorState()->IsSwimming();
+		const bool  underwater = data.boolFlags.any(RE::Actor::BOOL_FLAGS::kUnderwater);
+		static bool lastIn = false, lastSwim = false, lastUnder = false;
+		static auto next = Clock::now();
+		const bool  changed = inWater != lastIn || swimming != lastSwim || underwater != lastUnder;
+		if (changed || ((inWater || swimming) && Clock::now() >= next)) {
+			lastIn = inWater;
+			lastSwim = swimming;
+			lastUnder = underwater;
+			next = Clock::now() + std::chrono::seconds(2);
+			const auto  feet = a_player->GetPosition();
+			const auto  mc = McSpace::SkyToMc(feet);
+			const auto  surface = SurfaceAt(mc);
+			const float sky = a_player->GetWaterHeight();
+			const bool  skyWater = std::isfinite(sky) && sky > -1.0e6f;
+			SKSE::log::info("Minecraft water: {}{}{}; Minecraft's surface over him {}; Skyrim's water height {}",
+				inWater ? "in water" : "not in water", swimming ? ", swimming" : "", underwater ? ", head under water" : "",
+				surface ? fmt::format("{:.2f} blocks above his feet", *surface - mc.y) : "none",
+				skyWater ? fmt::format("{:.2f} blocks above his feet (expected the same)", (sky - feet.z) / McSpace::kUnitsPerBlock) : "none");
+		}
+
+		static auto report = Clock::now() + std::chrono::seconds(5);
+		if (Clock::now() < report) return;
+		report = Clock::now() + std::chrono::seconds(5);
+		if (gWater.empty() && gCreated == 0) return;
+		std::size_t boxes = 0;
+		for (const auto& [key, section] : gWater) boxes += section.boxes.size();
+		SKSE::log::info("Minecraft water, last 5 s: {} sections with water, {} water boxes, {} pieces on, {} kept off for reuse; {} created, {} reused{}",
+			gWater.size(), boxes, gActive, gFreeCount, std::exchange(gCreated, 0), std::exchange(gReused, 0),
+			gRefused ? fmt::format("; {} pieces refused, {} boxes still not made", std::exchange(gRefused, 0), unplaced) : "");
 	}
 
 	void Clear()
 	{
-		if (auto pool = gPool.get()) {
-			pool->Disable();
-			pool->SetDelete(true);
-			SKSE::log::info("Minecraft water: test pool removed (the visit ended)");
-		}
-		gPool = {};
-		gPoolOn = false;
+		std::size_t removed = 0;
+		auto        remove = [&](const RE::ObjectRefHandle& a_handle) {
+            if (auto ref = a_handle.get()) {
+                ref->Disable();
+                ref->SetDelete(true);
+                ++removed;
+            }
+		};
+		for (const auto& [key, section] : gWater)
+			for (const auto& placed : section.boxes)
+				for (const auto& h : placed.objects) remove(h);
+		for (const auto& [form, list] : gFree)
+			for (const auto& h : list) remove(h);
+		gWater.clear();
+		gFree.clear();
+		gActive = gFreeCount = 0;
+		if (removed) SKSE::log::info("Minecraft water: {} water objects removed (the visit ended)", removed);
 	}
 }
