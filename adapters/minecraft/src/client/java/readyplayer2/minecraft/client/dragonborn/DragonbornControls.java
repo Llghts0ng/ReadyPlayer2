@@ -4,11 +4,13 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import readyplayer2.minecraft.client.avatar.AvatarLink;
 
 import static readyplayer2.minecraft.client.avatar.AvatarProto.DV_FIRST_PERSON;
+import static readyplayer2.minecraft.client.avatar.AvatarProto.DV_STANDING;
 
 /**
  * Step 5d-7b2: the Dragonborn visiting Minecraft is played from Minecraft's window. Controls follow the character (master
@@ -64,7 +66,11 @@ public final class DragonbornControls {
 		// Where Skyrim has him now, every frame, and as last tick's place too, so the camera and his body (drawn between the
 		// two) show exactly that (owner's test of 0.36: from our window he stuttered, smooth in Skyrim's; our 20 ticks a second
 		// caught Skyrim's 60 frames unevenly). DragonbornVisit still moves him once a tick for Minecraft's own logic.
+		measure(player, v);
 		player.setPos(v.x(), v.y(), v.z());
+		lastSetX = v.x();
+		lastSetY = v.y();
+		lastSetZ = v.z();
 		player.xo = v.x();
 		player.yo = v.y();
 		player.zo = v.z();
@@ -116,6 +122,32 @@ public final class DragonbornControls {
 		return true;  // while he visits, only Skyrim turns him
 	}
 
+	// Smoothness check (owner, November 19: from our window he still stutters when jumping up blocks or jumping far; smooth
+	// otherwise). Per frame drawn, on the ground and in the air apart: did Skyrim's place repeat or skip frames, did anything
+	// besides our own code move him between frames, and the largest height change between two frames in the air.
+	private static double lastSetX = Double.NaN, lastSetY, lastSetZ;
+	private static int lastVisitFrame;
+	private static final int[] FRAMES = new int[6];  // ground: frames, repeats, skips; air: the same
+	private static int foreign;
+	private static double foreignMax, airStepMax;
+
+	private static void measure(LocalPlayer player, AvatarLink.DragonVisit v) {
+		int k = (v.flags() & DV_STANDING) == 0 ? 3 : 0;
+		FRAMES[k]++;
+		int skyrimFrames = v.frame() - lastVisitFrame;
+		if (skyrimFrames == 0) FRAMES[k + 1]++;
+		else if (skyrimFrames >= 2) FRAMES[k + 2]++;
+		lastVisitFrame = v.frame();
+		if (Double.isNaN(lastSetX)) return;
+		Vec3 now = player.position(), tick = DragonbornVisit.lastTick();
+		double sinceFrame = now.distanceTo(new Vec3(lastSetX, lastSetY, lastSetZ)), sinceTick = tick == null ? Double.MAX_VALUE : now.distanceTo(tick);
+		if (sinceFrame > 0.01 && sinceTick > 0.01) {
+			foreign++;
+			foreignMax = Math.max(foreignMax, Math.min(sinceFrame, sinceTick));
+		}
+		if (k == 3) airStepMax = Math.max(airStepMax, Math.abs(v.y() - lastSetY));
+	}
+
 	private static void report() {
 		long now = System.currentTimeMillis();
 		if (!driving || now - lastReport < 5000) return;
@@ -124,6 +156,12 @@ public final class DragonbornControls {
 		for (boolean h : HELD) if (h) held++;
 		LOG.info("Dragonborn controls, last 5 s: {} key presses and {} pixels of mouse movement sent to Skyrim; {} keys held now",
 			presses, String.format("%.0f", moved), held);
+		LOG.info("Dragonborn smoothness, last 5 s: on the ground {} frames drawn ({} showed the same Skyrim frame again, {} skipped Skyrim frames), in the air {} ({} again, {} skipped); "
+			+ "largest height change between two frames in the air {} blocks; moved by something besides our code {} times (largest {} blocks; expected 0)",
+			FRAMES[0], FRAMES[1], FRAMES[2], FRAMES[3], FRAMES[4], FRAMES[5], String.format("%.3f", airStepMax), foreign, String.format("%.3f", foreignMax));
+		java.util.Arrays.fill(FRAMES, 0);
+		foreign = 0;
+		foreignMax = airStepMax = 0;
 		presses = 0;
 		moved = 0;
 	}

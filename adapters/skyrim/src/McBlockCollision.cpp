@@ -130,6 +130,10 @@ namespace McBlockCollision
 		constexpr float    kNoLift = -1.0e30f;
 		constexpr float    kLiftSpeed = 7.0f * 70.0f;  // units per second (7 blocks a second)
 		float              gLiftTo = kNoLift, gLiftFrom = 0.0f;
+		// Smoothness check (owner, November 19: stutters from Minecraft's window when jumping up blocks or far): frames the step
+		// assist moved him and its largest single move, and his largest height change between two frames otherwise.
+		int                gLiftFrames = 0;
+		float              gLiftMax = 0.0f, gFrameDzMax = 0.0f;
 		Clock::time_point  gLiftStart;
 		constexpr int      kStepMax = 10;     // 0.6 blocks (9.6 sixteenths), rounded up
 		constexpr int      kHeadroom = 29;    // 1.8 blocks, Minecraft's player height
@@ -181,8 +185,10 @@ namespace McBlockCollision
 			const float z = std::min(gLiftTo, gLiftFrom + kLiftSpeed * t);
 			auto        p = a_player->GetPosition();
 			if (p.z < z) {
+				gLiftMax = std::max(gLiftMax, (z - p.z) / float(McSpace::kUnitsPerBlock));
 				p.z = z;
 				a_player->SetPosition(p, true);
+				++gLiftFrames;
 			}
 			if (z >= gLiftTo || t > 0.3f) gLiftTo = kNoLift;
 			return true;
@@ -780,6 +786,7 @@ namespace McBlockCollision
 					Maintain();
 					// Held at most 2 seconds (owner's test of 0.33: held for good, stuck), then let go whatever is missing.
 					auto p = a_player->GetPosition();
+					if (const float dz = std::fabs(p.z - gLast.z) / float(McSpace::kUnitsPerBlock); dz < 5.0f) gFrameDzMax = std::max(gFrameDzMax, dz);
 					// Skyrim moving him by itself (owner's test of 0.34: thrown back to the space's centre, then inside the ground):
 					// no walk or fall covers 5 blocks in one frame, so he is put back and it is logged. If Skyrim keeps doing it
 					// (owner's test of 0.35: put back every frame, hanging stuck), the visit ends instead (J's way back).
@@ -851,6 +858,8 @@ namespace McBlockCollision
 					const auto mc = McSpace::SkyToMc(p);
 					SKSE::log::info("Minecraft terrain, last 5 s: feet at Minecraft ({:.2f}, {:.2f}, {:.2f}), {}, {} step-ups", mc.x + gStart.anchorX, mc.y + gStart.anchorY,
 						mc.z + gStart.anchorZ, standing ? "standing" : "in the air", std::exchange(gSteps, 0));
+					SKSE::log::info("Minecraft terrain smoothness, last 5 s: the step assist lifted him in {} frames (largest lift in one frame {:.3f} blocks); largest height change between two frames {:.3f} blocks",
+						std::exchange(gLiftFrames, 0), std::exchange(gLiftMax, 0.0f), std::exchange(gFrameDzMax, 0.0f));
 					SKSE::log::info("Minecraft terrain, last 5 s: {} new sections, {} changed ({} boxes kept, {} placed, {} removed), {} dropped; {} sections, {} objects now{}{}{}",
 						std::exchange(gNewSections, 0), std::exchange(gChangedSections, 0), std::exchange(gKeptBoxes, 0), std::exchange(gNewBoxes, 0), std::exchange(gOldBoxes, 0),
 						std::exchange(gDroppedSections, 0), gWorld.size(), gObjects, gHeldFrames ? fmt::format("; held {} frames waiting for a section", gHeldFrames) : "",

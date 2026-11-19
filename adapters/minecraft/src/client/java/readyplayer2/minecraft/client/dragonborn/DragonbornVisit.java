@@ -23,6 +23,11 @@ public final class DragonbornVisit {
 	private static long lastReport;
 	private static Vec3 lastTick;
 
+	/** Where the last tick put him (DragonbornControls' smoothness check), or null. */
+	static Vec3 lastTick() {
+		return lastTick;
+	}
+
 	private DragonbornVisit() {}
 
 	/** Called instead of Minecraft's own movement for each tick of our player. True: Skyrim moved him, skip Minecraft's. */
