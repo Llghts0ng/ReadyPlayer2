@@ -46,6 +46,15 @@ namespace McWater
 		std::map<SectionKey, Section>                         gWater;
 		std::map<RE::FormID, std::vector<RE::ObjectRefHandle>> gFree;  // switched off, kept for reuse
 		std::size_t                                           gActive = 0, gFreeCount = 0, gCreated = 0, gReused = 0, gRefused = 0;
+		// New or reused pieces whose swim box is checked once loaded (and put right if it is not where the piece is).
+		struct Check
+		{
+			RE::ObjectRefHandle handle;
+			int                 tries = 0;
+			bool                test = false;  // a P test pool
+		};
+		std::vector<Check> gChecks;
+		std::size_t        gPhantomOk = 0, gPhantomMoved = 0, gPhantomReloaded = 0, gPhantomGaveUp = 0;
 
 		RE::TESObjectACTI* WaterForm(int a_x, int a_y, int a_depth)
 		{
@@ -89,12 +98,16 @@ namespace McWater
 					ref->SetPosition(a_at);
 					ref->Enable(false);
 					++gReused;
+					gChecks.push_back({ handle });
 					return handle;
 				}
 			}
 			const auto handle = RE::TESDataHandler::GetSingleton()->CreateReferenceAtLocation(a_form, a_at, { 0.0f, 0.0f, 0.0f }, a_cell, nullptr, nullptr,
 				nullptr, {}, false, true);  // not persistent
-			if (handle) ++gCreated;
+			if (handle) {
+				++gCreated;
+				gChecks.push_back({ handle });
+			}
 			return handle;
 		}
 
@@ -166,6 +179,32 @@ namespace McWater
 			return best;
 		}
 
+		// The swim box (Havok phantom) of a loaded piece: whether it is in Havok's world, and how far (Skyrim units) it is
+		// from the piece. Owner's tests of 0.41 to 0.43: pieces made by the hundred were drawn in place but never wet him,
+		// while pools made one at a time did (suspected: the phantom went into Havok before the piece reached its spot).
+		struct Phantom
+		{
+			bool  found = false, inWorld = false;
+			float off = 0.0f;
+		};
+		Phantom PhantomOf(RE::TESObjectREFR* a_ref)
+		{
+			Phantom p;
+			auto* node = a_ref ? a_ref->Get3D() : nullptr;
+			auto* co = node ? skyrim_cast<RE::bhkNiCollisionObject*>(node->collisionObject.get()) : nullptr;
+			auto* body = co ? co->body.get() : nullptr;
+			auto* phantom = body ? static_cast<RE::hkpShapePhantom*>(body->referencedObject.get()) : nullptr;
+			if (!phantom) return p;
+			p.found = true;
+			p.inWorld = phantom->world != nullptr;
+			alignas(16) float t[4];
+			_mm_store_ps(t, phantom->motionState.transform.translation.quad);
+			const auto at = a_ref->GetPosition();
+			constexpr float kHavokToSkyrim = 69.99125f;
+			p.off = RE::NiPoint3(t[0] * kHavokToSkyrim - at.x, t[1] * kHavokToSkyrim - at.y, t[2] * kHavokToSkyrim - at.z).Length();
+			return p;
+		}
+
 		// Pieces drawn (3D loaded) and with their swim box (collision object) among a_list.
 		std::pair<std::size_t, std::size_t> Loaded(const std::vector<RE::ObjectRefHandle>& a_list)
 		{
@@ -230,6 +269,7 @@ namespace McWater
 			return;
 		}
 		gTestPools.push_back(handle);
+		gChecks.push_back({ handle, 0, true });
 		SKSE::log::info("Minecraft water test: {} placed 4 blocks in front of him, surface 2 blocks above his feet (walk in, then send the log)",
 			a_skyrims ? "Skyrim's own Water1024 piece (about 14.6 blocks wide)" : "our 4 x 4 x 2 piece (as in 5d-8a)");
 		LogWaterSystem("test pool placed");
@@ -289,6 +329,44 @@ namespace McWater
 
 	void Update(RE::PlayerCharacter* a_player)
 	{
+		// Swim boxes of new pieces, once loaded: in Havok's world and at the piece? If not, the piece is moved onto its own
+		// spot again (which should move the phantom with it); if that does not help, it is switched off and on (its 3D and
+		// phantom are made again). Up to 200 a frame.
+		int checks = 200;
+		std::erase_if(gChecks, [&](Check& c) {
+			if (checks <= 0) return false;
+			auto ref = c.handle.get();
+			if (!ref || ref->IsDisabled()) return true;
+			if (!ref->Get3D()) return false;  // not loaded yet
+			--checks;
+			const auto p = PhantomOf(ref.get());
+			if (c.test && c.tries == 0)
+				SKSE::log::info("Minecraft water test: the pool's swim box is {}", !p.found ? "missing" : fmt::format("{}in Havok's world, {:.0f} units from the pool", p.inWorld ? "" : "NOT ", p.off));
+			if (p.found && p.inWorld && p.off < 5.0f) {
+				++gPhantomOk;
+				if (c.tries > 0) ++(c.tries == 1 ? gPhantomMoved : gPhantomReloaded);
+				return true;
+			}
+			if (!p.found && c.tries == 0) {
+				c.tries = -1;  // phantom not made yet: wait one more round without counting
+				return false;
+			}
+			static int logged = 0;
+			if (logged++ < 5)
+				SKSE::log::warn("Minecraft water: a swim box is {} (try {}); putting it right", !p.found ? "missing" :
+					fmt::format("{}in Havok's world, {:.0f} units from its piece", p.inWorld ? "" : "NOT ", p.off), c.tries + 1);
+			c.tries = std::max(c.tries, 0) + 1;
+			if (c.tries == 1) ref->SetPosition(ref->GetPosition());
+			else if (c.tries == 2) {
+				ref->Disable();
+				ref->Enable(false);
+			} else {
+				++gPhantomGaveUp;
+				return true;
+			}
+			return false;
+		});
+
 		// Pieces Skyrim refused are tried again, a few each frame.
 		int         retries = 50;
 		std::size_t unplaced = 0;
@@ -326,8 +404,14 @@ namespace McWater
 			if (box) {
 				const auto [drawn, swim] = Loaded(box->objects);
 				const auto& b = box->box;
-				pieces = fmt::format("; its box {} x {} x {} sixteenths has {} pieces ({} drawn, {} with their swim box){}", b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0,
-					box->objects.size(), drawn, swim, box->placed ? "" : ", NOT all made");
+				std::string where;
+				for (const auto& h : box->objects)
+					if (auto ref = h.get()) {
+						const auto p = PhantomOf(ref.get());
+						where += !p.found ? " [no phantom]" : fmt::format(" [{}in Havok's world, {:.0f} units from the piece]", p.inWorld ? "" : "NOT ", p.off);
+					}
+				pieces = fmt::format("; its box {} x {} x {} sixteenths has {} pieces ({} drawn, {} with their swim box){}; swim boxes:{}", b.x1 - b.x0, b.y1 - b.y0,
+					b.z1 - b.z0, box->objects.size(), drawn, swim, box->placed ? "" : ", NOT all made", where);
 			}
 			SKSE::log::info("Minecraft water: {}{}{}; Minecraft's surface over him {}; Skyrim's water height {}{}{}",
 				inWater ? "in water" : "not in water", swimming ? ", swimming" : "", underwater ? ", head under water" : "",
@@ -351,6 +435,8 @@ namespace McWater
 		SKSE::log::info("Minecraft water, last 5 s: {} sections with water, {} water boxes, {} pieces on ({} drawn, {} with their swim box), {} kept off for reuse; {} created, {} reused{}",
 			gWater.size(), boxes, gActive, drawn, swim, gFreeCount, std::exchange(gCreated, 0), std::exchange(gReused, 0),
 			gRefused ? fmt::format("; {} pieces refused, {} boxes still not made", std::exchange(gRefused, 0), unplaced) : "");
+		SKSE::log::info("Minecraft water swim boxes, last 5 s: {} in place ({} put right by moving the piece, {} by switching it off and on), {} could not be put right, {} still to check",
+			std::exchange(gPhantomOk, 0), std::exchange(gPhantomMoved, 0), std::exchange(gPhantomReloaded, 0), std::exchange(gPhantomGaveUp, 0), gChecks.size());
 		LogWaterSystem("every 5 s");
 	}
 
@@ -371,6 +457,7 @@ namespace McWater
 			for (const auto& h : list) remove(h);
 		for (const auto& h : gTestPools) remove(h);
 		gTestPools.clear();
+		gChecks.clear();
 		gWater.clear();
 		gFree.clear();
 		gActive = gFreeCount = 0;
