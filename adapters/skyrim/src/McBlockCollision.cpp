@@ -349,6 +349,23 @@ namespace McBlockCollision
 				f.x + gStart.anchorX, f.y + gStart.anchorY, f.z + gStart.anchorZ, n ? touching : " none");
 		}
 
+		// Step 5d-7b: where Skyrim's movement has put him, every frame, for Minecraft's player to follow (Minecraft coordinates).
+		void SendVisit(RE::PlayerCharacter* a_player, bool a_standing)
+		{
+			static std::uint32_t frame = 0;
+			const auto           mc = McSpace::SkyToMc(a_player->GetPosition());
+			AvatarLink::DragonVisit v{};
+			v.flags = AvatarLink::kDragonActive | (a_standing ? AvatarLink::kDragonStanding : 0) | (a_player->IsSneaking() ? AvatarLink::kDragonSneaking : 0) |
+			          (a_player->AsActorState()->IsSprinting() ? AvatarLink::kDragonSprinting : 0);
+			v.frame = ++frame;
+			v.x = mc.x + gStart.anchorX;
+			v.y = mc.y + gStart.anchorY;
+			v.z = mc.z + gStart.anchorZ;
+			v.yaw = McSpace::HeadingToMcYaw(a_player->data.angle.z);
+			v.pitch = a_player->data.angle.x * 57.2957795f;  // Skyrim pitch: positive looks down (UNVERIFIED sign)
+			AvatarLink::WriteDragonVisit(v);
+		}
+
 		// Hidden objects keep their collision: only drawing is switched off.
 		void ApplyVisibility()
 		{
@@ -498,6 +515,7 @@ namespace McBlockCollision
 			RemoveShown();
 			SetJump(false);
 			FitBody(a_player, false);
+			AvatarLink::WriteDragonVisit({});  // flags 0: Minecraft's player moves by itself again
 			gSections.clear();
 			gState = State::kIdle;
 			if (auto marker = gReturn.get()) {
@@ -573,6 +591,7 @@ namespace McBlockCollision
 					auto*      controller = a_player->GetCharController();
 					const bool standing = controller && controller->flags.any(RE::CHARACTER_FLAGS::kSupport);
 					ReportBlocked(a_player, standing);
+					SendVisit(a_player, standing);
 					if (Lift(a_player) || StepUp(a_player, standing)) {
 						gPeakRise = 0.0f;  // a step is not a jump (0.26's log counted each step as a 0.49-block jump)
 						gWasStanding = true;

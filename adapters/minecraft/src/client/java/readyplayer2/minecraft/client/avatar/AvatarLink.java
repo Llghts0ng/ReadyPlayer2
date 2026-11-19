@@ -380,6 +380,29 @@ public final class AvatarLink {
 		INT.setRelease(s, b, seq + 2);
 	}
 
+	/** Step 5d-7b: where Skyrim's movement has put the Dragonborn (Minecraft coordinates). */
+	public record DragonVisit(int flags, int frame, double x, double y, double z, float yaw, float pitch) {
+		public boolean active() {
+			return (flags & DV_ACTIVE) != 0;
+		}
+	}
+
+	/** Skyrim's latest Dragonborn visit, or null if there is none (or it was being written three times running). */
+	public static DragonVisit readDragonVisit() {
+		MemorySegment s = shm;
+		if (s == null || !active()) return null;
+		long b = OFF_DRAGON_VISIT;
+		for (int attempt = 0; attempt < 3; attempt++) {
+			int seq1 = (int) INT.getAcquire(s, b);
+			if (seq1 == 0) return null;
+			if ((seq1 & 1) != 0) continue;
+			DragonVisit v = new DragonVisit(s.get(JAVA_INT, b + 8), s.get(JAVA_INT, b + 12), s.get(JAVA_DOUBLE, b + 16), s.get(JAVA_DOUBLE, b + 24),
+				s.get(JAVA_DOUBLE, b + 32), s.get(JAVA_FLOAT, b + 40), s.get(JAVA_FLOAT, b + 44));
+			if ((int) INT.getAcquire(s, b) == seq1) return v;
+		}
+		return null;
+	}
+
 	/** Skyrim's latest visit state, or null if there is none (or it was being written three times running). */
 	public static SkyVisit readSkyVisit() {
 		MemorySegment s = shm;

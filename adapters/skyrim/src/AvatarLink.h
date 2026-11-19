@@ -76,6 +76,20 @@ namespace AvatarLink
 	void RequestTerrain(std::uint32_t a_request);
 	void TakeTerrain(std::vector<TerrainMessage>& a_out);  // appends what arrived since the last call (main thread)
 
+	// --- Step 5d-7b: the Dragonborn visiting Minecraft. Skyrim's movement moves him over Minecraft's terrain; Minecraft's
+	// player follows (Minecraft coordinates, feet). Written every frame while he is there; flags 0 when he leaves.
+	enum DragonVisitFlag : std::uint32_t { kDragonActive = 1, kDragonStanding = 2, kDragonSneaking = 4, kDragonSprinting = 8 };
+	struct DragonVisit
+	{
+		std::uint32_t flags;    // DragonVisitFlag
+		std::uint32_t frame;    // +1 each write
+		double        x, y, z;  // his feet
+		float         yaw;      // Minecraft degrees (0 south)
+		float         pitch;    // Minecraft degrees, positive down
+	};
+	static_assert(sizeof(DragonVisit) == 40);
+	void WriteDragonVisit(const DragonVisit& a_visit);
+
 	// --- Step 5e-1: being Steve in Skyrim ---
 	void SetSkyrimFront(bool a_front);  // Skyrim is (or is no longer) the front window
 	void SetViewport(std::uint32_t a_width, std::uint32_t a_height);  // Skyrim's picture size: Minecraft draws its HUD at it

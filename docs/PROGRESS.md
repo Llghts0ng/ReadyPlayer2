@@ -25,9 +25,9 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **5d-5c passed (owner, November 18: Steve in Skyrim "worked"):** the old Steve (streamed body triangles) and the N key
   are removed. Branch `dragonborn-ground-check` (5d-5c plus 5d-0) is tested and ready for the owner to merge.
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
-  time"; option A DECIDED). **Now:** 5d-7a and its movement fixes passed (jump, steps, doorways); next 5d-7b, then water; then the Skyrim
+  time"; option A DECIDED). **Now:** 5d-7a passed; 5d-7b (Minecraft's player follows Skyrim's movement) built, waiting for the owner; then the Skyrim
   multiplayer layer.
-- Current versions: Skyrim plugin 0.30 (branch `minecraft-terrain`), avatar link 17, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.31 (branch `minecraft-terrain`), avatar link 18, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -60,7 +60,9 @@ Step 5 (avatar rendering):
   since Skyrim has no step-up setting) passed with a 70 ms lift in 0.27 (owner: "everything is good now"; smoother stairs
   are a later improvement). Jumping against a block no longer snags (0.28, owner: "a good fix"). Doorways fixed (0.30,
   owner: "fixed"): his convex hull was 0.61 x 1.93 blocks, now fitted to Minecraft's 0.6 x 1.8 player box while in
-  Minecraft (body drawn unchanged). **Next: 5d-7b** (Skyrim moves Minecraft's player), then water (research first).
+  Minecraft (body drawn unchanged). **5d-7b built (plugin 0.31, link 18; waiting for the owner):** Skyrim writes where its movement has put him every
+  frame; Minecraft's player follows instead of moving itself (`DragonbornVisit.java`, `PlayerTravelMixin`). Controlled
+  from Skyrim's window for now; Minecraft's keys to Skyrim come next (5d-7b2). Then 5d-7c, then water (research first).
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
@@ -92,10 +94,15 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **5d-7b, the Dragonborn walks in Minecraft (J, plugin 0.31).** RP2 2 (Minecraft): open your world, type
+   `/dragonborn` in chat, press F5 to see your player from behind, F3+P once. Put the Minecraft and Skyrim windows side by
+   side. RP2 3 (Skyrim): load a save, J, then walk, run, jump, sneak and turn in Skyrim. Expected: in Minecraft the
+   Dragonborn moves the same way at the same place, animated. Note: only about 16 blocks around the start are solid yet
+   (5d-7c), so stay near. J brings you back; do not save there.
+2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.

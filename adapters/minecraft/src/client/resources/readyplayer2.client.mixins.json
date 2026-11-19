@@ -24,7 +24,8 @@
 		"PauseWhileAwayMixin",
 		"EntityStepSoundMixin",
 		"LivingEntityRendererMixin",
-		"ModelPartAccessor"
+		"ModelPartAccessor",
+		"PlayerTravelMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

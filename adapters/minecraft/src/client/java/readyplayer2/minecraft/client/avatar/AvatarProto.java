@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 17;  // 17: Minecraft's terrain for the Dragonborn (5d-7a)
+	public static final int VERSION = 18;  // 18: the Dragonborn's place for our player (5d-7b); 17: terrain (5d-7a)
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -115,7 +115,11 @@ public final class AvatarProto {
 	public static final long POSE_APPEARANCE = 0x6040, POSE_OVERLAY = 0x6044, POSE_PATH = 0x6048;
 	public static final int OVERLAY_HURT = 1, OVERLAY_WHITE = 2;
 	public static final int POSE_PATH_BYTES = 1024;
-	public static final long MAPPING_BYTES = OFF_MC_POSE + POSE_BYTES;
+	// Step 5d-7b, the Dragonborn visiting Minecraft (Skyrim produces, newest only, same sequence rule; fields from +8): flags
+	// (DV_*), frame (u32), x, y, z (f64: his feet, Minecraft coordinates), yaw, pitch (f32, Minecraft degrees). Our player follows.
+	public static final long OFF_DRAGON_VISIT = OFF_MC_POSE + POSE_BYTES, DRAGON_VISIT_BYTES = 0x100;
+	public static final int DV_ACTIVE = 1, DV_STANDING = 2, DV_SNEAKING = 4, DV_SPRINTING = 8;
+	public static final long MAPPING_BYTES = OFF_DRAGON_VISIT + DRAGON_VISIT_BYTES;
 
 	public static final int REN_PAD = 0;
 	public static final int REN_ATLAS = 1;    // u32 width, height + RGBA8 pixels (the block and item atlas, texture 0)

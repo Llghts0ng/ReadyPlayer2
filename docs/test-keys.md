@@ -17,7 +17,7 @@ replace them later. Keep this file open while testing.
 | --- | --- | --- |
 | Y | Show Steve in place of your character (Minecraft must be running, in a world). Y again: back | 5b |
 | F5 | While Steve is shown: first or third person (Steve's keys follow Minecraft's) | 5e-1 |
-| J | With Minecraft open in a world: go onto Minecraft's real terrain around Minecraft's player (visible stone boxes in an empty space; his jump reaches Minecraft's 1.25 blocks there). J again: back where you were. Shift+J: hide or show the boxes (they stay solid). Do not save or load while there | 5d-7a |
+| J | With Minecraft open in a world: go onto Minecraft's real terrain around Minecraft's player (visible stone boxes in an empty space; his jump reaches Minecraft's 1.25 blocks there; since 5d-7b Minecraft's player follows him). J again: back where you were. Shift+J: hide or show the boxes (they stay solid). Do not save or load while there | 5d-7a |
 | K / L | Place a Minecraft stone block where you look / remove the block you look at | 1 |
 | H | Send your character to the safe holding cell and back | 2 |
 | O | A trip to Minecraft (needs the hub) | 4a |

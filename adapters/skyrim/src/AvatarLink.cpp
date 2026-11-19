@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 17;  // 17: Minecraft's terrain for the Dragonborn (5d-7a)
+		constexpr std::uint32_t kVersion = 18;  // 18: the Dragonborn's place for Minecraft's player (5d-7b); 17: terrain
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -87,7 +87,10 @@ namespace AvatarLink
 		constexpr std::uint64_t kOffMcPose = kOffPose + kPoseBytes;
 		constexpr std::uint64_t kPoseAppearance = 0x6040, kPoseOverlay = 0x6044, kPosePath = 0x6048, kPosePathBytes = 1024;
 		static_assert(kPosePath + kPosePathBytes <= kPoseBytes);
-		constexpr std::uint64_t kMappingBytes = kOffMcPose + kPoseBytes;
+		// Step 5d-7b, the Dragonborn visiting Minecraft (Skyrim writes, newest only, sequence rule as the visit state; fields from +8):
+		// where Skyrim's movement has put him, for Minecraft's player to follow (AvatarLink.h, DragonVisit).
+		constexpr std::uint64_t kOffDragonVisit = kOffMcPose + kPoseBytes, kDragonVisitBytes = 0x100;
+		constexpr std::uint64_t kMappingBytes = kOffDragonVisit + kDragonVisitBytes;
 		struct InputEntry
 		{
 			std::uint16_t type, code;
@@ -238,6 +241,7 @@ namespace AvatarLink
 		std::memset(gView + kOffOverlayCtl, 0, 0x1000);
 		std::memset(gView + kOffVisit, 0, 0x1000);
 		std::memset(gView + kOffCollision, 0, kColData);
+		std::memset(gView + kOffDragonVisit, 0, kDragonVisitBytes);
 		auto* h = Head();
 		h->skyrimPid = ::GetCurrentProcessId();
 		h->skyrimHeartbeatMs = ::GetTickCount64();
@@ -332,6 +336,17 @@ namespace AvatarLink
 	void CountAttack()
 	{
 		if (gView) std::atomic_ref<std::uint32_t>(Head()->attackCount).fetch_add(1, std::memory_order_relaxed);
+	}
+
+	void WriteDragonVisit(const DragonVisit& a_visit)
+	{
+		if (!gView) return;
+		auto       seq = std::atomic_ref<std::uint32_t>(*reinterpret_cast<std::uint32_t*>(gView + kOffDragonVisit));
+		const auto s = seq.load(std::memory_order_relaxed);
+		seq.store(s + 1, std::memory_order_relaxed);  // odd: being written
+		std::atomic_thread_fence(std::memory_order_release);
+		std::memcpy(gView + kOffDragonVisit + 8, &a_visit, sizeof(a_visit));
+		seq.store(s + 2, std::memory_order_release);
 	}
 
 	void RequestTerrain(std::uint32_t a_request)
