@@ -145,6 +145,10 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     the object's loading; UNVERIFIED). Since 0.34 boxes are created in place with
     `TESDataHandler::CreateReferenceAtLocation`, and `Maintain` logs any box drawn away from its spot. A safety hold must
     always have a time limit (0.33's hold froze him for good).
+28. **Nothing may sit below the space's centre (5d-7c, owner's test of 0.34):** whenever his feet went below Skyrim height
+    0 in `RP2_MinecraftSpace` (where its arrival marker is), Skyrim threw him back to the marker, as if he had fallen out
+    of the world (exact rule UNVERIFIED). Since 0.35 the terrain anchor's height is the bottom of Minecraft's world, so
+    every block is above 0, and a jump of over 5 blocks in one frame is logged and undone.
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
     Java comments): write whole files with the editor tool instead.
 

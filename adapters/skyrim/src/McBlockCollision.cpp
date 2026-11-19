@@ -79,6 +79,7 @@ namespace McBlockCollision
 		std::size_t                   gObjects = 0, gMissing = 0;
 		bool                          gSolidDirty = false;
 		RE::NiPoint3                  gSafe;  // his last spot with solid sections under and around his feet
+		RE::NiPoint3                  gLast;  // where he was last frame (Skyrim moving him by itself is caught and undone)
 		Clock::time_point             gHeldSince;
 		bool                          gHolding = false;
 		std::size_t                   gMisplaced = 0;  // boxes drawn away from their spot (check; expected 0)
@@ -759,7 +760,7 @@ namespace McBlockCollision
 					SKSE::log::info("Minecraft terrain: {} objects loaded with their collision {} ms after placing{}; he is free to move", gObjects - pending,
 						std::chrono::duration_cast<std::chrono::milliseconds>(waited).count(), pending == 0 ? "" : " (some NOT loaded after 5 s)");
 					gSince = Clock::now();
-					gSafe = gTarget;
+					gSafe = gLast = gTarget;
 					gHolding = false;
 					gMisplaced = 0;
 					gNewSections = gChangedSections = gDroppedSections = gKeptBoxes = gNewBoxes = gOldBoxes = gHeldFrames = 0;
@@ -778,7 +779,20 @@ namespace McBlockCollision
 					ReadMessages(a_player, true);
 					Maintain();
 					// Held at most 2 seconds (owner's test of 0.33: held for good, stuck), then let go whatever is missing.
-					auto        p = a_player->GetPosition();
+					auto p = a_player->GetPosition();
+					// Skyrim moving him by itself (owner's test of 0.34: thrown back to the space's centre, then inside the ground):
+					// no walk or fall covers 5 blocks in one frame, so he is put back and it is logged.
+					if ((p - gLast).Length() > 5.0f * float(McSpace::kUnitsPerBlock)) {
+						static Clock::time_point lastJumpLog;
+						if (Clock::now() - lastJumpLog > std::chrono::seconds(2)) {
+							lastJumpLog = Clock::now();
+							const auto from = McSpace::SkyToMc(gLast), to = McSpace::SkyToMc(p);
+							SKSE::log::warn("Minecraft terrain: Skyrim moved him by itself from Minecraft ({:.2f}, {:.2f}, {:.2f}) to ({:.2f}, {:.2f}, {:.2f}); put back",
+								from.x + gStart.anchorX, from.y + gStart.anchorY, from.z + gStart.anchorZ, to.x + gStart.anchorX, to.y + gStart.anchorY, to.z + gStart.anchorZ);
+						}
+						a_player->SetPosition(gLast, true);
+						p = gLast;
+					}
 					std::string why;
 					if (GroundReady(p, &why)) {
 						if (gHolding) SKSE::log::info("Minecraft terrain: let go after {} ms (the section arrived)", std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - gHeldSince).count());
@@ -800,6 +814,7 @@ namespace McBlockCollision
 							SKSE::log::warn("Minecraft terrain: held 2 s and the ground is still missing, so he is let go: {}", why);
 						}
 					}
+					gLast = p;
 					auto*      controller = a_player->GetCharController();
 					const bool standing = controller && controller->flags.any(RE::CHARACTER_FLAGS::kSupport);
 					ReportBlocked(a_player, standing);
