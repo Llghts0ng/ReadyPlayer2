@@ -54,10 +54,14 @@ Known problems (from modders' reports, UNVERIFIED here):
 - Later: Minecraft's flowing water pushing him (Skyrim water types with a current exist), lava, breath and drowning
   shown in Minecraft, his splashes and sounds.
 
-## Open questions (UNVERIFIED, answered by 5d-8a)
+## Open questions
 
-- Does Skyrim's swimming work with a placed water object in an interior cell that has no cell water? (Skyrim uses
-  placed water in interiors, such as Blackreach and Deepwood Redoubt, so very likely.)
+- ANSWERED by 5d-8a (owner's test, November 19, plugin 0.40): our generated water object works in our interior cell
+  without cell water. Skyrim reported him in water and swimming, its water height was exactly the box's top, he was dry
+  once the object was switched off, the same object moved and switched on again worked, and removing it when the visit
+  ended did not crash. Swimming, he floats with his feet about 1.3 to 1.6 blocks below the surface.
+
+Still open (UNVERIFIED):
 - Where two water boxes touch, does he swim smoothly from one to the other? Skyrim places several `Water1024` pieces
   side by side for rivers, so very likely.
 - Does Skyrim need the visible plane for the water to count, or only the box? We keep the plane to be safe.

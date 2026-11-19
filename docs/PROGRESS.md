@@ -27,7 +27,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
   time"; option A DECIDED). **Now:** 5d-7a to 5d-7c passed, with smooth walking and jumping from Minecraft's window and
   long walks (re-centring). **Water (5d-8, plan DECIDED, owner, November 19):**
-  `docs/research/minecraft-water-in-skyrim.md`. 5d-8a (test pool, P key, plugin 0.40) waits for the owner's test; then
+  `docs/research/minecraft-water-in-skyrim.md`. 5d-8a (test pool, P key, plugin 0.40) passed; next
   5d-8b Minecraft's water. Then the
   Skyrim multiplayer layer. The visiting
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
@@ -82,8 +82,9 @@ Step 5 (avatar rendering):
   it in one frame once solid. Boxes Skyrim refuses are tried again; ground counts as ready only when every box exists.
   Owner's rule (November 19): your own Dragonborn must stay exactly in sync in multiplayer; other visitors may lag a little.
 - [ ] **5d-8: Minecraft's water as Skyrim water** (plan DECIDED: `docs/research/minecraft-water-in-skyrim.md`).
-  - [ ] 5d-8a. Importer makes 125 water objects (`TerrainWater.cs`, IDs 0xD00); P places a test pool (`McWater.cpp`,
-    plugin 0.40). Waiting for the owner's test (test 1 below).
+  - [x] 5d-8a passed (owner, November 19: "all passed"; plugin 0.40): 125 water objects (`TerrainWater.cs`, 0xD00); P's
+    test pool (`McWater.cpp`). Log: in water and swimming inside, Skyrim's water height exactly the pool's surface, dry
+    when switched off, the reused object worked, removal at the end did not crash.
   - [ ] 5d-8b. Minecraft's water sent with the terrain sections (avatar link 21), objects reused, never removed mid-visit.
 - [ ] Later polishing (owner, November 19): does Steve swim in Skyrim's placed rivers and streams? His water map comes
   from the cell's water height lookup (`StevePuppet.cpp`), which may not see placed water (UNVERIFIED).
@@ -118,15 +119,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-8a, test pool of Skyrim water (plugin 0.40).** RP2 2 (Minecraft, open a world) and RP2 3 (Skyrim). In
-   Skyrim: J, wait until you can move, then press P in Skyrim's window and watch Skyrim. Walk into the pool from the
-   side, swim, dive, come out. P (off), walk where it was, P (it comes back in front of you), swim again. J to go back.
-   Expected: water shows in Skyrim, he swims the Skyrim way inside it, walks normally outside. Minecraft has no water
-   there yet, so in Minecraft he swims in the air. Say what you saw; Claude reads the log.
-2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.
