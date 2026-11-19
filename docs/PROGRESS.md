@@ -26,7 +26,9 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   are removed. Branch `dragonborn-ground-check` (5d-5c plus 5d-0) is tested and ready for the owner to merge.
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
   time"; option A DECIDED). **Now:** 5d-7a to 5d-7c passed, with smooth walking and jumping from Minecraft's window and
-  long walks (re-centring); next water (research first), then the Skyrim multiplayer layer. The visiting
+  long walks (re-centring). **Water research done; plan waiting for the owner:**
+  `docs/research/minecraft-water-in-skyrim.md` (5d-8a one test pool by key, then 5d-8b Minecraft's water). Then the
+  Skyrim multiplayer layer. The visiting
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
@@ -77,8 +79,9 @@ Step 5 (avatar rendering):
   since 0.39 for multiplayer). **Re-centring passed (owner, November 19: walked far, left and came back with J "no
   problem"; plugin 0.39):** at 150 blocks from the space's centre a shifted copy of every box is built, and he moves onto
   it in one frame once solid. Boxes Skyrim refuses are tried again; ground counts as ready only when every box exists.
-  Then water (research first).
   Owner's rule (November 19): your own Dragonborn must stay exactly in sync in multiplayer; other visitors may lag a little.
+- [ ] **5d-8: Minecraft's water as Skyrim water.** Plan PROPOSED, waiting for the owner:
+  `docs/research/minecraft-water-in-skyrim.md`.
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar

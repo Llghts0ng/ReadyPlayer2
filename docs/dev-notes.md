@@ -167,6 +167,10 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 31. **Re-centring (5d-7, 0.39):** the anchor moves by whole sections; the copy is built at `Origin(key, shiftX, shiftZ)`,
     then in one frame he, `gSafe` and `gLast` move by (-shiftX, +shiftZ) blocks (Skyrim y is Minecraft -z) and the old
     boxes go. Terrain messages wait during it, and refused boxes are not retried then (the copy would miss them).
+32. **Skyrim's placed water (5d-8 research, measured in `Skyrim.esm`):** an activator with a water type; its mesh
+    (`Water1024.nif`) has a water-shader plane at the origin and a `bhkSPCollisionObject` > `bhkSimpleShapePhantom`
+    (layer `SKYL_WATER`) > `bhkTransformShape` > `bhkBoxShape` whose top is the surface: the box is the swimmable volume.
+    Nexus Mods pages refuse automated reading (403); read the game's own data with a Mutagen or NiflySharp probe instead.
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
     Java comments): write whole files with the editor tool instead.
 
