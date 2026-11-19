@@ -67,3 +67,17 @@ Still open (UNVERIFIED):
 - Does Skyrim need the visible plane for the water to count, or only the box? We keep the plane to be safe.
 - Minecraft's water surface is a little below the block's top (about 0.89 of a block for still water). PROPOSED: start
   at the full block and lower it if the owner sees him float too high.
+
+## What happened in 5d-8b, and the change of method (November 19, 2026)
+
+- 0.41 and 0.42: water drawn in the right place, but Skyrim never counted him in water (he fell through a lake).
+- 0.43: one of our pieces and Skyrim's own `Water1024` both worked when placed one at a time, next to 1,026 registered
+  lake pieces: the piece and the number of pieces were fine.
+- 0.44: measured each lake piece's swim box (Havok phantom): in Havok's world, but 2,000 to 2,800 units from where its
+  water was drawn. Moving the piece again did not move it; switching the piece off and on made the water flicker.
+- **New method (owner's suggestion, "such as the skycraft one"; plugin 0.45, PROPOSED until the owner's test):** no water
+  objects. As SkyCraft does for Steve (Skyrim's water heights sent to Minecraft), Minecraft's water boxes stay data in
+  Skyrim, and every frame, while Minecraft has water at his feet, Skyrim is told the water's height there through the
+  function its own swim boxes call (`ProcessInWater`, a virtual function, so no game address). Exact shapes, no objects,
+  no loading race, no crash risk on removal, per player. Only he is wet in Skyrim, which is all a visit needs.
+  The importer's 125 water objects stay unused for now.

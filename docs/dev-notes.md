@@ -172,11 +172,15 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     (layer `SKYL_WATER`) > `bhkTransformShape` > `bhkBoxShape` whose top is the surface: the box is the swimmable volume.
     Nexus Mods pages refuse automated reading (403); read the game's own data with a Mutagen or NiflySharp probe instead.
     5d-8a confirmed ours in the space: Skyrim's water height is exactly the box's top, and a disabled object is dry.
-33. **Minecraft's water (5d-8b):** every water box's top must be the real surface (Skyrim takes the box's top as the
-    water's height), so `sectionWater` follows a column above its section to the surface; boxes of two stacked sections
-    overlap, which is fine. Water objects are never removed mid-visit (crash reports), only switched off and reused
-    (`McWater.cpp`). The game test's player stands on a chunk border: anything it checks can arrive as one box per
-    section, so checks count columns, not boxes.
+33. **Minecraft's water (5d-8b):** every water box's top must be the real surface, so `sectionWater` follows a column
+    above its section to the surface; boxes of two stacked sections overlap, which is fine. The game test's player
+    stands on a chunk border: anything it checks can arrive as one box per section, so checks count columns, not boxes.
+34. **Placed water objects made by the hundred do not work (0.41 to 0.44):** drawn in place and registered in Skyrim's
+    water system, but their swim boxes (phantoms) sat 2,000 to 2,800 units away; one placed at a time works. Moving the
+    piece again did not move its phantom; Disable and Enable made the water flicker. Since 0.45 no water objects: Skyrim
+    is told the water height each frame (`ProcessInWater`, `McWater.cpp`). Reading a phantom's place: node
+    `collisionObject` -> `bhkNiCollisionObject::body` -> `referencedObject` as `hkpShapePhantom` -> `motionState`
+    (Havok units, times 69.99).
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
     Java comments): write whole files with the editor tool instead.
 
