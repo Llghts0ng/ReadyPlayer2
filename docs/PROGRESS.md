@@ -27,7 +27,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
   time"; option A DECIDED). **Now:** 5d-7a passed (Minecraft's terrain in Skyrim, J); its jump and step follow-up waits for the owner; then the Skyrim
   multiplayer layer.
-- Current versions: Skyrim plugin 0.26 (branch `minecraft-terrain`), avatar link 17, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.27 (branch `minecraft-terrain`), avatar link 17, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -55,10 +55,10 @@ Step 5 (avatar rendering):
   swims the Skyrim way); he cannot walk up slabs or stairs as Steve does; jumping up a block is very hard; the stones
   may be invisible in the end (kept for tests). DECIDED (owner, November 18; order: jump and hidden boxes, then slabs
   and stairs, water after 5d-7b): his jump raised to Minecraft's 1.25 blocks while in Minecraft; boxes hidden but solid
-  (Shift+J shows them); Skyrim water objects over Minecraft's water. **Built in plugin 0.26, waiting for the owner's
-  test:** the jump, Shift+J, and a step assist for ledges up to 0.6 blocks (Skyrim has no step-up setting, so Claude
-  Code lifts him onto them from the box list instead of the agreed hidden ramps: same aim, simpler; PROPOSED, ramps are
-  the fallback). Water: research first (how Skyrim places water from code).
+  (Shift+J shows them); Skyrim water objects over Minecraft's water. **Plugin 0.26 passed (owner, November 18: "it all
+  worked")**: jump peaks 1.22 blocks; step assist (lifts him onto ledges up to 0.6 blocks; PROPOSED instead of ramps,
+  since Skyrim has no step-up setting) works but is "a little jittery", worst on stairs (it lifted in one frame). **0.27
+  (waiting for the owner):** the lift takes about 70 ms; ramps are the fallback if still jittery. Water: research first.
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
@@ -90,10 +90,9 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-7a follow-up: jump, slabs and stairs (J, plugin 0.26).** RP2 2 (Minecraft) in your hilly world with the
-   slabs, stairs and fence, F3+P once; RP2 3 (Skyrim), load a save, J. Expected: he jumps onto one block easily and walks
-   up slabs and stairs without jumping (a small hop up, as in Minecraft), but not up a full block or the fence. Shift+J
-   hides the stones (still solid), Shift+J again shows them. Say how it feels. J brings you back; do not save there.
+1. [ ] **Smoother steps (J, plugin 0.27).** As the last test (RP2 2 world with slabs and stairs, F3+P; RP2 3, save, J).
+   Walk up and down the stairs and slabs. Expected: smoother than 0.26, no jitter. Say if it still jitters, and whether
+   it is worse on stairs or slabs. J brings you back; do not save there.
 2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
 3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or

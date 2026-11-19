@@ -92,6 +92,10 @@ namespace McBlockCollision
 		std::vector<Box16> gSolid;
 		Clock::time_point  gLastStep;
 		int                gSteps = 0;
+		constexpr float    kNoLift = -1.0e30f;
+		constexpr float    kLiftSpeed = 7.0f * 70.0f;  // units per second (7 blocks a second)
+		float              gLiftTo = kNoLift, gLiftFrom = 0.0f;
+		Clock::time_point  gLiftStart;
 		constexpr int      kStepMax = 10;     // 0.6 blocks (9.6 sixteenths), rounded up
 		constexpr int      kHeadroom = 29;    // 1.8 blocks, Minecraft's player height
 		constexpr float    kProbeAhead = 0.35f, kProbeHalf = 0.25f;  // blocks: where his next footstep lands, and its size
@@ -119,11 +123,28 @@ namespace McBlockCollision
 			if (best == INT_MIN) return false;
 			for (const auto& b : gSolid)
 				if (over(b) && b.y1 > best && b.y0 < best + kHeadroom) return false;  // a wall, or no room to stand
-			auto up = p;
-			up.z = float(best) / 16.0f * float(McSpace::kUnitsPerBlock) + 0.5f;
-			a_player->SetPosition(up, true);
-			gLastStep = Clock::now();
+			// Not in one frame (owner's test of 0.26: "a little jittery", worst on stairs): Lift raises him over a few frames.
+			gLiftTo = float(best) / 16.0f * float(McSpace::kUnitsPerBlock) + 0.5f;
+			gLiftFrom = p.z;
+			gLiftStart = Clock::now();
+			gLastStep = gLiftStart;
 			++gSteps;
+			return true;
+		}
+
+		// True while a step-up is under way: raises him at Minecraft-like speed (half a block in about 70 ms), leaving his
+		// sideways movement to Skyrim, so he slides onto the ledge as he rises.
+		bool Lift(RE::PlayerCharacter* a_player)
+		{
+			if (gLiftTo == kNoLift) return false;
+			const float t = std::chrono::duration<float>(Clock::now() - gLiftStart).count();
+			const float z = std::min(gLiftTo, gLiftFrom + kLiftSpeed * t);
+			auto        p = a_player->GetPosition();
+			if (p.z < z) {
+				p.z = z;
+				a_player->SetPosition(p, true);
+			}
+			if (z >= gLiftTo || t > 0.3f) gLiftTo = kNoLift;
 			return true;
 		}
 
@@ -174,6 +195,7 @@ namespace McBlockCollision
 			gPending.clear();
 			gBoxes = 0;
 			gSolid.clear();
+			gLiftTo = kNoLift;
 		}
 
 		void PlaceAll(RE::PlayerCharacter* a_player)
@@ -347,7 +369,12 @@ namespace McBlockCollision
 					const auto p = a_player->GetPosition();
 					auto*      controller = a_player->GetCharController();
 					const bool standing = controller && controller->flags.any(RE::CHARACTER_FLAGS::kSupport);
-					if (StepUp(a_player, standing)) break;
+					if (Lift(a_player) || StepUp(a_player, standing)) {
+						gPeakRise = 0.0f;  // a step is not a jump (0.26's log counted each step as a 0.49-block jump)
+						gWasStanding = true;
+						gGroundZ = std::max(gGroundZ, a_player->GetPosition().z);
+						break;
+					}
 					// Jump measurement: from the ground he left to his highest point.
 					if (standing) {
 						if (!gWasStanding && gPeakRise > 0.2f * float(McSpace::kUnitsPerBlock))
