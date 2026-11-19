@@ -1,16 +1,28 @@
 package readyplayer2.minecraft.visit;
 
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
 /**
- * Step 5d-7 (the Dragonborn visiting Minecraft): while our own client's player is the Dragonborn, Skyrim moves him by its
- * own rules, so this server must not send him back when his box touches a block it did not touch before (owner's test,
- * November 19, 2026: jumping up blocks and long falls stuttered; the server quietly corrected each such move).
- * <p>
- * Single player only for now: the client sets this in the same Java process, and only the world's owner is affected
- * ({@code ServerMoveCheckMixin}). PROPOSED (Claude Code): a server with other players needs a payload instead, as
- * {@code VisitPlacePayload} does for Steve's visits.
+ * Step 5d-7 (the Dragonborn visiting Minecraft): players whose own Skyrim moves them by Skyrim's rules. This server must not
+ * send them back when their box touches a block it did not touch before (owner's test, November 19, 2026: jumping up
+ * blocks and long falls stuttered; the server quietly corrected each such move). Each player's own client says so
+ * ({@code DragonbornVisitPayload}), so it works with several players (owner, November 19: your own Dragonborn must stay
+ * exactly in sync; other visitors being slightly off matters less). PROPOSED (Claude Code): any client can claim this,
+ * which loosens one movement check for them; a server setting to refuse it can come later.
  */
 public final class DragonbornGuest {
-	public static volatile boolean ownerVisiting;
+	private static final Set<UUID> VISITING = ConcurrentHashMap.newKeySet();
 
 	private DragonbornGuest() {}
+
+	public static void set(UUID player, boolean visiting) {
+		if (visiting) VISITING.add(player);
+		else VISITING.remove(player);
+	}
+
+	public static boolean isVisiting(UUID player) {
+		return VISITING.contains(player);
+	}
 }

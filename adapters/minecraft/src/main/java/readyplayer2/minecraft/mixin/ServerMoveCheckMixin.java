@@ -14,12 +14,13 @@ import readyplayer2.minecraft.visit.DragonbornGuest;
 /**
  * Step 5d-7: the visiting Dragonborn's moves come from Skyrim's physics, whose body shapes differ a little from Minecraft's
  * player box. Minecraft's server sends a player back without a log line whenever a move makes his box touch a block it did
- * not touch before; for him that happened on most jumps onto blocks and landings (the stutter). Skipped for him only.
+ * not touch before; for him that happened on most jumps onto blocks and landings (the stutter). Skipped for players whose
+ * client says they are the visiting Dragonborn ({@code DragonbornGuest}).
  */
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class ServerMoveCheckMixin {
 	@Inject(method = "isEntityCollidingWithAnythingNew", at = @At("HEAD"), cancellable = true)
 	private void readyplayer2$skyrimMovesTheDragonborn(LevelReader level, Entity entity, AABB oldAABB, double x, double y, double z, CallbackInfoReturnable<Boolean> cir) {
-		if (DragonbornGuest.ownerVisiting && entity instanceof ServerPlayer player && player.level().getServer().isSingleplayerOwner(player.nameAndId())) cir.setReturnValue(false);
+		if (entity instanceof ServerPlayer player && DragonbornGuest.isVisiting(player.getUUID())) cir.setReturnValue(false);
 	}
 }

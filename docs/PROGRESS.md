@@ -28,7 +28,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   time"; option A DECIDED). **Now:** 5d-7a, 5d-7b and 5d-7b2 passed (Minecraft's window plays him with Skyrim's keys and
   movement); 5d-7c (new sections as he walks, changed blocks resent) is built and waits for the owner's test; then
   water, then the Skyrim multiplayer layer.
-- Current versions: Skyrim plugin 0.38 (branch `minecraft-terrain`), avatar link 20, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.39 (branch `minecraft-terrain`), avatar link 20, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -71,9 +71,11 @@ Step 5 (avatar rendering):
   there, Minecraft sends sections that come into range (5 high now: 2 below his feet to 2 above), resends a section when
   a block in it changes (`TerrainChangeMixin`), and drops sections 2 away; Skyrim swaps only the boxes that differ, keeps
   old ones until the new ones are solid, and holds him at his last safe spot if he reaches a section not yet there.
-  Next, if the 0.36 test confirms the space's size is the cause (DECIDED, owner, November 19; master design 16): re-centre
-  the world as he walks far (second box copy placed shifted, he moves onto it in one frame once solid; no pause). Then
-  water (research first).
+  Jumps smooth since 0.38 (owner, November 19: "the fix worked"; Minecraft's server no longer corrects him, per player
+  since 0.39 for multiplayer). **Re-centring built (plugin 0.39; DECIDED, owner, November 19; master design 16):** at
+  150 blocks from the space's centre a shifted copy of every box is built, and he moves onto it in one frame once solid.
+  Boxes Skyrim refuses are tried again; ground counts as ready only when every box exists. Then water (research first).
+  Owner's rule (November 19): your own Dragonborn must stay exactly in sync in multiplayer; other visitors may lag a little.
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
@@ -105,10 +107,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-0. [ ] **Jumping smoothness, second try (J, plugin 0.38, mod rebuilt).** Same setup as 5d-7c (RP2 2: world,
-   `/dragonborn`, F5; RP2 3: load a save, J, click into Minecraft's window). Jump up onto blocks and drop down a few
-   blocks (avoid big falls: Skyrim's fall damage still applies, and dying now ends the visit). Say whether jumps are
-   smooth now. (Walking smoothness passed, owner, November 19.)
+0. [ ] **Long walk with re-centring (J, plugin 0.39, mod rebuilt).** Same setup as 5d-7c (RP2 2: world, `/dragonborn`,
+   F5; RP2 3: load a save, J, click into Minecraft's window). Walk one way for 400 blocks or more (past where the last
+   test ended at about 300). Expected: no throw back, no visit ending, and at most a tiny hitch every 150 blocks. Then J,
+   and J again right away (the second entry failed in 0.38). Avoid big falls (Skyrim's fall damage still applies).
 1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
 2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or

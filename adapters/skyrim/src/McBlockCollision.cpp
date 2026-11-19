@@ -47,7 +47,7 @@ namespace McBlockCollision
 		constexpr RE::FormID       kFirstBoxLocalId = 0xA00;     // importer: TerrainSpace.FirstBoxId, + (x * 9 + y) * 9 + z
 		constexpr int              kBoxSizes = 9;                // 2^0 .. 2^8 sixteenths
 		constexpr RE::FormID       kXMarker = 0x3B;              // Skyrim.esm XMarker (as in Travel.cpp)
-		constexpr std::size_t      kMaxObjects = 12000;  // 0.37 reached 8000 with 87 sections while sections changed (owner's test, November 19)
+		constexpr std::size_t      kMaxObjects = 20000;  // 0.37 reached 8000 with 87 sections while sections changed; re-centring needs two copies for a moment
 
 		enum class State { kIdle, kWaiting, kMoving, kHolding, kIn };
 		State                            gState = State::kIdle;
@@ -66,15 +66,28 @@ namespace McBlockCollision
 		{
 			AvatarLink::TerrainBox           box;
 			std::vector<RE::ObjectRefHandle> objects;
+			bool                             placed = false;  // every piece exists (owner's test of 0.38: Skyrim refused them all once)
+			std::vector<RE::ObjectRefHandle> next;            // re-centring: the copy at the new anchor
 		};
 		struct Section
 		{
 			std::vector<Placed>              boxes;
 			std::vector<RE::ObjectRefHandle> pending;   // placed, collision not loaded yet
 			std::vector<RE::ObjectRefHandle> retiring;  // replaced boxes: removed once pending is empty, so there is no gap
+			std::vector<RE::ObjectRefHandle> nextPending;  // re-centring: the copy's pieces whose collision has not loaded
 			Clock::time_point                changed;
-			bool                             solid = false;  // its first boxes have their collision (safe to walk into)
+			bool                             solid = false;  // all its boxes exist and have their collision (safe to walk into)
 		};
+
+		// Re-centring (DECIDED, owner, November 19, 2026; master design 16): Skyrim's space has a limited size (0.38's test: thrown
+		// back 311 blocks out), so when he gets kShiftAt from its centre, a copy of every box is built shifted by whole sections
+		// while he keeps walking on the old ones; once the copy is solid he is moved by the same amount in one frame and the old
+		// boxes go. Minecraft sees nothing: it always gets his real Minecraft position.
+		constexpr float   kShiftAt = 150.0f * 70.0f;  // units from the centre (the corner boxes are 20,000 out)
+		bool              gShifting = false;
+		int               gShiftX = 0, gShiftZ = 0;  // Minecraft blocks the anchor moves by (whole sections)
+		Clock::time_point gShiftStart, gNextShiftTry;
+		int               gShifts = 0;
 		std::map<SectionKey, Section> gWorld;
 		std::size_t                   gObjects = 0, gMissing = 0;
 		bool                          gSolidDirty = false;
@@ -466,42 +479,55 @@ namespace McBlockCollision
 		}
 
 		// A section's corner relative to the anchor, in sixteenths.
-		std::array<int, 3> Origin(const SectionKey& a_key)
+		std::array<int, 3> Origin(const SectionKey& a_key, int a_shiftX = 0, int a_shiftZ = 0)
 		{
 			const auto [x, y, z] = a_key;
-			return { (x * 16 - gStart.anchorX) * 16, (y * 16 - gStart.anchorY) * 16, (z * 16 - gStart.anchorZ) * 16 };
+			return { (x * 16 - gStart.anchorX - a_shiftX) * 16, (y * 16 - gStart.anchorY) * 16, (z * 16 - gStart.anchorZ - a_shiftZ) * 16 };
 		}
 
-		// One box from Minecraft as objects from our set (at most 2 pieces per side).
-		void PlaceBox(RE::PlayerCharacter* a_player, const std::array<int, 3>& a_o, Placed& a_placed, std::vector<RE::ObjectRefHandle>& a_pending)
+		// One box from Minecraft as objects from our set (at most 2 pieces per side). True when every piece exists; otherwise
+		// the pieces made are removed again, so the box can be tried again whole.
+		bool PlaceBox(RE::PlayerCharacter* a_player, const std::array<int, 3>& a_o, const AvatarLink::TerrainBox& a_box, std::vector<RE::ObjectRefHandle>& a_out,
+			std::vector<RE::ObjectRefHandle>& a_pending)
 		{
 			static std::vector<std::pair<int, int>> px, py, pz;
-			const auto& b = a_placed.box;
+			const auto& b = a_box;
+			const std::size_t firstOut = a_out.size(), firstPending = a_pending.size();
+			auto              fail = [&](const char* a_why) {
+                ++gMissing;
+                static Clock::time_point lastLog;
+                if (Clock::now() - lastLog > std::chrono::seconds(5)) {
+                    lastLog = Clock::now();
+                    auto* cell = a_player->GetParentCell();
+                    SKSE::log::warn("Minecraft terrain: a box could not be made ({}); he is {} the space, which is {}attached; {} objects now", a_why,
+                        cell == SpaceCell() ? "in" : "NOT in", cell && cell->IsAttached() ? "" : "NOT ", gObjects);
+                }
+                for (std::size_t i = firstOut; i < a_out.size(); ++i) Delete(a_out[i]);
+                a_out.resize(firstOut);
+                a_pending.resize(firstPending);
+                return false;
+			};
 			Cover(a_o[0] + b.x0, a_o[0] + b.x1, px);  // Skyrim x = Minecraft x
 			Cover(a_o[2] + b.z0, a_o[2] + b.z1, pz);  // Skyrim y = Minecraft -z
 			Cover(a_o[1] + b.y0, a_o[1] + b.y1, py);  // Skyrim z = Minecraft y
 			for (const auto& [sx, kx] : px)
 				for (const auto& [sz, kz] : pz)
 					for (const auto& [sy, ky] : py) {
-						auto* form = gObjects < kMaxObjects ? BoxForm(kx, kz, ky) : nullptr;
-						if (!form) {
-							++gMissing;
-							continue;
-						}
+						if (gObjects >= kMaxObjects) return fail("over the object limit");
+						auto* form = BoxForm(kx, kz, ky);
+						if (!form) return fail("box form missing; run the importer");
 						// Created at its own spot (each box mesh is centred on its origin), not placed at his feet and moved: owner's
 						// test of 0.33 saw stray boxes that are not in Minecraft and got stuck in the ground once boxes were placed
 						// while he walked (suspected: a move lost in a race with the object's loading; UNVERIFIED, Maintain checks).
 						const auto handle = RE::TESDataHandler::GetSingleton()->CreateReferenceAtLocation(form,
 							ToSpace(sx + (1 << kx) * 0.5, sy + (1 << ky) * 0.5, sz + (1 << kz) * 0.5), { 0.0f, 0.0f, 0.0f }, a_player->GetParentCell(), nullptr,
 							nullptr, nullptr, {}, false, true);  // not persistent
-						if (!handle) {
-							++gMissing;
-							continue;
-						}
-						a_placed.objects.push_back(handle);
+						if (!handle) return fail("Skyrim refused to create it");
+						a_out.push_back(handle);
 						a_pending.push_back(handle);
 						++gObjects;
 					}
+			return true;
 		}
 
 		bool SameBox(const AvatarLink::TerrainBox& a, const AvatarLink::TerrainBox& b) { return std::memcmp(&a, &b, sizeof(a)) == 0; }
@@ -526,7 +552,7 @@ namespace McBlockCollision
 				}
 				if (found) continue;
 				Placed placed{ b, {} };
-				PlaceBox(a_player, origin, placed, section.pending);
+				placed.placed = PlaceBox(a_player, origin, b, placed.objects, section.pending);  // Maintain tries again if not
 				section.boxes.push_back(std::move(placed));
 				++gNewBoxes;
 			}
@@ -544,8 +570,10 @@ namespace McBlockCollision
 		{
 			auto it = gWorld.find(a_key);
 			if (it == gWorld.end()) return;
-			for (const auto& placed : it->second.boxes)
+			for (const auto& placed : it->second.boxes) {
 				for (const auto& handle : placed.objects) Delete(handle);
+				for (const auto& handle : placed.next) Delete(handle);
+			}
 			for (const auto& handle : it->second.retiring) Delete(handle);
 			gWorld.erase(it);
 			++gDroppedSections;
@@ -554,12 +582,41 @@ namespace McBlockCollision
 
 		// Every frame: objects whose collision has loaded leave the pending lists (hidden if the boxes are hidden), and
 		// replaced boxes are removed once their section's new ones are solid (or after a second, whatever happens).
-		std::size_t Maintain()
+		// Objects whose collision has loaded (hidden if the boxes are hidden) leave a pending list.
+		void DropLoaded(std::vector<RE::ObjectRefHandle>& a_pending)
+		{
+			std::erase_if(a_pending, [](const RE::ObjectRefHandle& a_handle) {
+				auto ref = a_handle.get();
+				if (!ref) return true;
+				auto* node = ref->Get3D();
+				if (!node) return false;
+				node->CullNode(!gBoxesVisible);
+				return true;
+			});
+		}
+
+		// Boxes not made yet, in all sections (counted by Maintain).
+		std::size_t gUnplaced = 0;
+
+		std::size_t Maintain(RE::PlayerCharacter* a_player)
 		{
 			using namespace std::chrono_literals;
 			std::size_t pending = 0;
 			const auto  now = Clock::now();
+			int         retries = 200;  // boxes tried again per frame
+			gUnplaced = 0;
 			for (auto& [key, section] : gWorld) {
+				// Boxes Skyrim refused earlier are tried again (not during re-centring: the copy would miss them; they are tried
+				// at the new anchor afterwards).
+				std::size_t unplaced = 0;
+				const auto  origin = Origin(key);
+				for (auto& placed : section.boxes) {
+					if (placed.placed) continue;
+					if (!gShifting && retries-- > 0) placed.placed = PlaceBox(a_player, origin, placed.box, placed.objects, section.pending);
+					if (!placed.placed) ++unplaced;
+				}
+				gUnplaced += unplaced;
+				DropLoaded(section.nextPending);
 				std::erase_if(section.pending, [](const RE::ObjectRefHandle& a_handle) {
 					auto ref = a_handle.get();
 					if (!ref) return true;
@@ -573,7 +630,9 @@ namespace McBlockCollision
 							at.x, at.y, at.z);
 					return true;
 				});
-				if (section.pending.empty() || now - section.changed > 1s) {
+				// Solid only once every box exists (0.38: Skyrim refused them all and he fell into nothing); the second's grace is
+				// for collision that is slow to load, never for boxes that do not exist.
+				if (unplaced == 0 && (section.pending.empty() || now - section.changed > 1s)) {
 					section.solid = true;
 					for (const auto& handle : section.retiring) Delete(handle);
 					section.retiring.clear();
@@ -597,12 +656,15 @@ namespace McBlockCollision
 		void RemoveAll()
 		{
 			for (const auto& [key, section] : gWorld) {
-				for (const auto& placed : section.boxes)
+				for (const auto& placed : section.boxes) {
 					for (const auto& handle : placed.objects) Delete(handle);
+					for (const auto& handle : placed.next) Delete(handle);
+				}
 				for (const auto& handle : section.retiring) Delete(handle);
 			}
 			gWorld.clear();
 			gObjects = 0;
+			gShifting = false;
 			gSolid.clear();
 			gSolidDirty = false;
 			gLiftTo = kNoLift;
@@ -624,7 +686,7 @@ namespace McBlockCollision
 			gNewSections = gKeptBoxes = gNewBoxes = gOldBoxes = 0;
 			const auto ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
 			SKSE::log::info("Minecraft terrain: {} sections, {} boxes from Minecraft, placed as {} objects in {:.1f} ms{}", gWorld.size(), BoxCount(), gObjects, ms,
-				gMissing ? fmt::format(" ({} pieces NOT placed: box forms missing or over {} objects)", gMissing, kMaxObjects) : "");
+				gMissing ? fmt::format(" ({} pieces refused at first; tried again every frame)", gMissing) : "");
 		}
 
 		// Reads what Minecraft sent. Before he is in the space (a_live false) sections are kept in gSections; once he is
@@ -667,6 +729,69 @@ namespace McBlockCollision
 
 		// Step 5d-7c: the sections around his feet (his own and the one below) are there and solid. If he has reached one
 		// that has not arrived yet (Minecraft is slower than his feet), he is held at his last safe spot until it has.
+		// Re-centring, step 1: the copy of every box, shifted by whole sections, while he keeps walking on the old ones.
+		void BeginShift(RE::PlayerCharacter* a_player, const RE::NiPoint3& a_p)
+		{
+			const auto mc = McSpace::SkyToMc(a_p);  // relative to the anchor
+			gShiftX = int(std::round(mc.x / 16.0)) * 16;
+			gShiftZ = int(std::round(mc.z / 16.0)) * 16;
+			if (gShiftX == 0 && gShiftZ == 0) return;
+			bool ok = true;
+			for (auto& [key, section] : gWorld) {
+				const auto origin = Origin(key, gShiftX, gShiftZ);
+				for (auto& placed : section.boxes)
+					if (placed.placed && ok) ok = PlaceBox(a_player, origin, placed.box, placed.next, section.nextPending);
+			}
+			if (!ok) {  // Skyrim refused some: the copy is dropped and tried again later
+				for (auto& [key, section] : gWorld) {
+					for (auto& placed : section.boxes) {
+						for (const auto& handle : placed.next) Delete(handle);
+						placed.next.clear();
+					}
+					section.nextPending.clear();
+				}
+				gNextShiftTry = Clock::now() + std::chrono::seconds(2);
+				SKSE::log::warn("Minecraft terrain: re-centring put off for 2 s (Skyrim refused some boxes of the copy)");
+				return;
+			}
+			gShifting = true;
+			gShiftStart = Clock::now();
+		}
+
+		// Re-centring, step 2: once the copy has its collision, he moves onto it in one frame and the old boxes go. True when done.
+		bool FinishShift(RE::PlayerCharacter* a_player)
+		{
+			std::size_t pending = 0;
+			for (const auto& [key, section] : gWorld) pending += section.nextPending.size();
+			if (pending > 0 && Clock::now() - gShiftStart < std::chrono::seconds(3)) return false;
+			// Minecraft +x is Skyrim +x; Minecraft +z is Skyrim -y. The anchor moves by the shift, so he moves back by it.
+			const RE::NiPoint3 delta{ -float(gShiftX * McSpace::kUnitsPerBlock), float(gShiftZ * McSpace::kUnitsPerBlock), 0.0f };
+			for (auto& [key, section] : gWorld) {
+				for (auto& placed : section.boxes) {
+					for (const auto& handle : placed.objects) Delete(handle);
+					placed.objects = std::move(placed.next);
+					placed.next.clear();
+				}
+				for (const auto& handle : section.retiring) Delete(handle);
+				section.retiring.clear();
+				section.pending = std::move(section.nextPending);
+				section.nextPending.clear();
+			}
+			gStart.anchorX += gShiftX;
+			gStart.anchorZ += gShiftZ;
+			a_player->SetPosition(a_player->GetPosition() + delta, true);
+			gSafe += delta;
+			gLast += delta;
+			gLiftTo = kNoLift;
+			gSolidDirty = true;
+			gShifting = false;
+			++gShifts;
+			SKSE::log::info("Minecraft terrain: re-centred by {} x {} blocks after {} ms{}; anchor now ({}, {}, {})", gShiftX, gShiftZ,
+				std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - gShiftStart).count(),
+				pending ? fmt::format(" ({} pieces of the copy still loading after 3 s)", pending) : "", gStart.anchorX, gStart.anchorY, gStart.anchorZ);
+			return true;
+		}
+
 		bool GroundReady(const RE::NiPoint3& a_p, std::string* a_why = nullptr)
 		{
 			const auto mc = McSpace::SkyToMc(a_p);
@@ -750,7 +875,8 @@ namespace McBlockCollision
 				}
 				break;
 			case State::kMoving:
-				if (a_player->GetParentCell() == SpaceCell() && a_player->Is3DLoaded()) {
+				// The cell must be attached too (0.38: J again 5 s after leaving, and Skyrim refused all but one box).
+				if (a_player->GetParentCell() == SpaceCell() && SpaceCell()->IsAttached() && a_player->Is3DLoaded()) {
 					a_player->SetPosition(gTarget, true);
 					a_player->SetAngle({ 0.0f, 0.0f, gHeading });
 					PlaceAll(a_player);
@@ -762,9 +888,13 @@ namespace McBlockCollision
 				}
 				break;
 			case State::kHolding:
-				// Held on Minecraft's spot until every box has its collision, so he cannot fall through.
+				// Held on Minecraft's spot until every box exists (tried again each frame) and has its collision, so he cannot fall
+				// through. If the boxes cannot be made in 10 s, the visit ends rather than dropping him into nothing (0.38).
 				a_player->SetPosition(gTarget, true);
-				if (const auto pending = Maintain(); pending == 0 || waited > std::chrono::seconds(5)) {
+				if (const auto pending = Maintain(a_player); gUnplaced > 0 && waited > std::chrono::seconds(10)) {
+					SKSE::log::error("Minecraft terrain: {} boxes could not be made in 10 s, so the visit ends", gUnplaced);
+					End(a_player);
+				} else if (gUnplaced == 0 && (pending == 0 || waited > std::chrono::seconds(5))) {
 					gState = State::kIn;
 					SKSE::log::info("Minecraft terrain: {} objects loaded with their collision {} ms after placing{}; he is free to move", gObjects - pending,
 						std::chrono::duration_cast<std::chrono::milliseconds>(waited).count(), pending == 0 ? "" : " (some NOT loaded after 5 s)");
@@ -791,10 +921,17 @@ namespace McBlockCollision
 						End(a_player);
 						break;
 					}
-					// Step 5d-7c: sections new in range, changed, or left behind.
-					ReadMessages(a_player, true);
-					Maintain();
-					// Held at most 2 seconds (owner's test of 0.33: held for good, stuck), then let go whatever is missing.
+					// Step 5d-7c: sections new in range, changed, or left behind (they wait while the boxes are being re-centred).
+					if (!gShifting) ReadMessages(a_player, true);
+					Maintain(a_player);
+					// Re-centring: finish a copy that is ready, or start one when he is far from the space's centre.
+					if (gShifting) {
+						if (FinishShift(a_player)) Maintain(a_player);  // the step assist's box list at the new anchor this frame already
+					}
+					else if (!gHolding && Clock::now() >= gNextShiftTry) {
+						const auto here = a_player->GetPosition();
+						if (std::fabs(here.x) > kShiftAt || std::fabs(here.y) > kShiftAt) BeginShift(a_player, here);
+					}
 					auto p = a_player->GetPosition();
 					if (const float dz = std::fabs(p.z - gLast.z) / float(McSpace::kUnitsPerBlock); dz < 5.0f) gFrameDzMax = std::max(gFrameDzMax, dz);
 					// Skyrim moving him by itself (owner's test of 0.34: thrown back to the space's centre, then inside the ground):
@@ -823,7 +960,7 @@ namespace McBlockCollision
 						if (gHolding) SKSE::log::info("Minecraft terrain: let go after {} ms (the section arrived)", std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - gHeldSince).count());
 						gHolding = false;
 						gSafe = p;
-					} else if (!gHolding || Clock::now() - gHeldSince < std::chrono::seconds(2)) {
+					} else if (!gHolding || Clock::now() - gHeldSince < std::chrono::seconds(5)) {
 						if (!gHolding) {
 							gHolding = true;
 							gHeldSince = Clock::now();
@@ -833,11 +970,11 @@ namespace McBlockCollision
 						a_player->SetPosition(gSafe, true);
 						p = gSafe;
 					} else {
-						static Clock::time_point lastWarn;
-						if (Clock::now() - lastWarn > std::chrono::seconds(5)) {
-							lastWarn = Clock::now();
-							SKSE::log::warn("Minecraft terrain: held 2 s and the ground is still missing, so he is let go: {}", why);
-						}
+						// 0.33 held him for good; 0.36 to 0.38 let him go after 2 s, and 0.38 dropped him into nothing when Skyrim
+						// refused the boxes. Ground that is still missing after 5 s ends the visit instead.
+						SKSE::log::warn("Minecraft terrain: held 5 s and the ground is still missing ({}; {} boxes not made), so the visit ends", why, gUnplaced);
+						End(a_player);
+						break;
 					}
 					gLast = p;
 					auto*      controller = a_player->GetCharController();
@@ -870,10 +1007,10 @@ namespace McBlockCollision
 						mc.z + gStart.anchorZ, standing ? "standing" : "in the air", std::exchange(gSteps, 0));
 					SKSE::log::info("Minecraft terrain smoothness, last 5 s: the step assist lifted him in {} frames (largest lift in one frame {:.3f} blocks); largest height change between two frames {:.3f} blocks",
 						std::exchange(gLiftFrames, 0), std::exchange(gLiftMax, 0.0f), std::exchange(gFrameDzMax, 0.0f));
-					SKSE::log::info("Minecraft terrain, last 5 s: {} new sections, {} changed ({} boxes kept, {} placed, {} removed), {} dropped; {} sections, {} objects now{}{}{}",
+					SKSE::log::info("Minecraft terrain, last 5 s: {} new sections, {} changed ({} boxes kept, {} placed, {} removed), {} dropped; {} sections, {} objects now, {} re-centrings so far{}{}{}",
 						std::exchange(gNewSections, 0), std::exchange(gChangedSections, 0), std::exchange(gKeptBoxes, 0), std::exchange(gNewBoxes, 0), std::exchange(gOldBoxes, 0),
-						std::exchange(gDroppedSections, 0), gWorld.size(), gObjects, gHeldFrames ? fmt::format("; held {} frames waiting for a section", gHeldFrames) : "",
-						gMissing ? fmt::format("; {} pieces NOT placed (over {} objects)", gMissing, kMaxObjects) : "",
+						std::exchange(gDroppedSections, 0), gWorld.size(), gObjects, gShifts, gHeldFrames ? fmt::format("; held {} frames waiting for a section", gHeldFrames) : "",
+						gMissing ? fmt::format("; {} pieces refused so far, {} boxes still not made", std::exchange(gMissing, 0), gUnplaced) : "",
 						gMisplaced ? fmt::format("; {} boxes drawn away from their spot (expected 0)", gMisplaced) : "");
 					gHeldFrames = 0;
 				}

@@ -37,7 +37,9 @@ public final class DragonbornVisit {
 		boolean active = v != null && v.active();
 		if (active != following) {
 			following = active;
-			readyplayer2.minecraft.visit.DragonbornGuest.ownerVisiting = active;  // our server stops second-guessing his moves (5d-7)
+			// The server stops second-guessing his moves (works on any server with our mod; DragonbornGuest).
+			if (net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.canSend(readyplayer2.minecraft.network.DragonbornVisitPayload.TYPE))
+				net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new readyplayer2.minecraft.network.DragonbornVisitPayload(active));
 			LOG.info(active ? "Dragonborn visit: our player now follows Skyrim's movement" : "Dragonborn visit: our player moves by itself again");
 		}
 		if (!active) {

@@ -50,6 +50,11 @@ public class ReadyPlayer2 implements ModInitializer {
 		PayloadTypeRegistry.clientboundPlay().register(BackgroundPayload.TYPE, BackgroundPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(VisitPlacePayload.TYPE, VisitPlacePayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(VisitPlacePayload.TYPE, (payload, context) -> BackgroundMode.placeWhileAway(context.player(), payload));
+		// Step 5d-7: a player's own client says they are (or no longer are) the visiting Dragonborn, moved by Skyrim.
+		PayloadTypeRegistry.serverboundPlay().register(readyplayer2.minecraft.network.DragonbornVisitPayload.TYPE, readyplayer2.minecraft.network.DragonbornVisitPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(readyplayer2.minecraft.network.DragonbornVisitPayload.TYPE,
+			(payload, context) -> readyplayer2.minecraft.visit.DragonbornGuest.set(context.player().getUUID(), payload.visiting()));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> readyplayer2.minecraft.visit.DragonbornGuest.set(handler.getPlayer().getUUID(), false));
 		ServerPlayNetworking.registerGlobalReceiver(ShoutPayload.TYPE, (payload, context) -> {
 			if (!payload.pressed()) {
 				shout.ifPresent(s -> s.release(context.player()));

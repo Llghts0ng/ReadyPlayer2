@@ -157,7 +157,16 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     player back, with no log line, when a move makes his box touch a block it did not touch before
     (`isEntityCollidingWithAnythingNew`); only "moved wrongly" and "moved too quickly" are logged, and the owner of a
     single-player world skips the speed check. Skyrim's body differs a little from Minecraft's box, so jumps onto blocks
-    and landings stuttered. `ServerMoveCheckMixin` skips it for the visiting owner (`DragonbornGuest`, single player only).
+    and landings stuttered. `ServerMoveCheckMixin` skips it for players whose client sent `DragonbornVisitPayload(true)`
+    (`DragonbornGuest`, per player since 0.39 so it works in multiplayer; cleared on disconnect).
+30. **Skyrim can refuse to create objects (5d-7c, owner's test of 0.38):** pressing J again 5 s after leaving the space,
+    `CreateReferenceAtLocation` returned nothing for all but one box (cause UNVERIFIED; the cell may not have been attached
+    yet). Since 0.39 the move waits for `SpaceCell()->IsAttached()`, each box records whether all its pieces exist, refused
+    boxes are tried again every frame, and a section is solid only when every box exists. Never treat "nothing placed" as
+    ready; a hold that cannot get ground ends the visit (never drops him).
+31. **Re-centring (5d-7, 0.39):** the anchor moves by whole sections; the copy is built at `Origin(key, shiftX, shiftZ)`,
+    then in one frame he, `gSafe` and `gLast` move by (-shiftX, +shiftZ) blocks (Skyrim y is Minecraft -z) and the old
+    boxes go. Terrain messages wait during it, and refused boxes are not retried then (the copy would miss them).
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
     Java comments): write whole files with the editor tool instead.
 
