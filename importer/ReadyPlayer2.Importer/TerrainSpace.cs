@@ -23,7 +23,6 @@ static class TerrainSpace
     const float CornerReach = 20000f;         // Skyrim units from the centre (about 285 blocks)
     const int Sizes = 9;                   // 2^0 .. 2^8 sixteenths of a block
     const float UnitsPerSixteenth = 70f / 16f;
-    public const float NoWaterHeight = -30000f;  // the cell's water when Minecraft has none under him (McWater.cpp kNoWater)
 
     static readonly FormKey MarkerBase = new(ModKey.FromFileName("Skyrim.esm"), 0x000032);  // COCMarkerHeading
 
@@ -58,10 +57,7 @@ static class TerrainSpace
         {
             EditorID = "RP2_MinecraftSpace",
             Name = "Ready Player-2 Minecraft space",
-            // Step 5d-8b (plugin 0.46): the cell has water, Skyrim's own interior water type, far below everything; the plugin
-            // moves its height every frame to Minecraft's water surface under the Dragonborn (McWater.cpp).
-            Flags = Cell.Flag.IsInteriorCell | Cell.Flag.CantTravelFromHere | Cell.Flag.HasWater,
-            WaterHeight = NoWaterHeight,
+            Flags = Cell.Flag.IsInteriorCell | Cell.Flag.CantTravelFromHere,
             // Bright and even, so the owner can see the box shapes during the test.
             Lighting = new CellLighting
             {
@@ -79,7 +75,6 @@ static class TerrainSpace
                 LightFadeEnd = 20000f,
             },
         };
-        cell.Water.SetTo(new FormKey(ModKey.FromFileName("Skyrim.esm"), 0x0CC7B4));  // DefaultIntWaterWaistHeightStill
         var marker = new PlacedObject(new FormKey(mod.ModKey, MarkerId), release)
         {
             EditorID = "RP2_MinecraftSpaceArrival",

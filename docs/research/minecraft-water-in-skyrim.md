@@ -86,3 +86,7 @@ Still open (UNVERIFIED):
   interior water type, height far below), and each frame the plugin sets the cell's water height to Minecraft's surface
   over his column, or far below when there is none. This is how Skyrim's sea and many interior pools work. One height
   is enough because only he is in this cell.
+- 0.46: Skyrim ignored the cell's water height too (its own lookup never matched the value set). Taken out again.
+- SkyCraft (checked November 19) has no Minecraft water in Skyrim's physics: it only sends Skyrim's water to Minecraft.
+- 0.47: back to placed water pieces, made at most 4 a frame, nearest to him first, no repairs (suspected cause: making
+  hundreds in one frame; UNVERIFIED). P places a known-good test pool to check the swim-box reading in the log.
