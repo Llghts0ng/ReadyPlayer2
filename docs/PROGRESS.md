@@ -27,7 +27,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
   time"; option A DECIDED). **Now:** 5d-7a passed (Minecraft's terrain in Skyrim, J); its jump and step follow-up waits for the owner; then the Skyrim
   multiplayer layer.
-- Current versions: Skyrim plugin 0.28 (branch `minecraft-terrain`), avatar link 17, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.29 (branch `minecraft-terrain`), avatar link 17, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -58,9 +58,10 @@ Step 5 (avatar rendering):
   (Shift+J shows them); Skyrim water objects over Minecraft's water. **Plugin 0.26 passed (owner, November 18: "it all
   worked")**: jump peaks 1.22 blocks; step assist (lifts him onto ledges up to 0.6 blocks; PROPOSED instead of ramps,
   since Skyrim has no step-up setting) passed with a 70 ms lift in 0.27 (owner: "everything is good now"; smoother stairs
-  are a later improvement). **0.28 (waiting for the owner):** jumping while pressed against a block snagged on its edge;
-  now in the air he is lifted onto a ledge above his takeoff and within Minecraft's jump reach (1.25 blocks; not a
-  fence or two blocks). Water: research first.
+  are a later improvement). Jumping against a block no longer snags (0.28, owner: "a good fix"). **0.29 (waiting for
+  the owner):** he could not fit through 2-block-high holes (door size); while in Minecraft his physics capsule (not the
+  body drawn) is trimmed to Minecraft's player box, 0.6 by 1.8 blocks, and restored on leaving; the log shows his real
+  shape sizes (UNVERIFIED that the capsule is the cause). Water: research first.
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
@@ -92,9 +93,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **Jumping against a block (J, plugin 0.28).** Same setup (RP2 2 world, F3+P; RP2 3, save, J). Stand pressed
-   against a block and jump; run into a block and jump. Expected: you get on top every time, no snag. Also check you
-   still cannot get onto the fence or a two-block wall. J brings you back; do not save there.
+1. [ ] **Doorways (J, plugin 0.29).** In Minecraft (RP2 2) make a few holes 1 block wide and 2 high through a wall,
+   one with a real door (open), F3+P once. RP2 3 (Skyrim), load a save, J. Walk and run through them, also diagonally.
+   Expected: he fits, and still cannot pass a 1-block-high gap. Also check jumping, slabs and stairs still feel the same.
+   J brings you back; do not save there.
 2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
 3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or

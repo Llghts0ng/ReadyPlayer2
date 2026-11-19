@@ -23,6 +23,9 @@
 
 #include "AvatarLink.h"
 #include "McSpace.h"
+
+#include "RE/H/hkpCapsuleShape.h"
+#include "RE/H/hkpListShape.h"
 #include "SteveControls.h"
 
 namespace McBlockCollision
@@ -151,6 +154,91 @@ namespace McBlockCollision
 			}
 			if (z >= gLiftTo || t > 0.3f) gLiftTo = kNoLift;
 			return true;
+		}
+
+		// Doorways (owner, November 18, test of 0.28: he cannot fit through 2-block-high holes, the size of Minecraft's doors;
+		// fix it without shrinking his model). Minecraft's world rule: a player's body is a box 0.6 blocks wide and 1.8 high.
+		// While he is in Minecraft his physics capsule (only the invisible shape Havok moves, not the body drawn) is trimmed to
+		// fit inside that box, never made larger, and restored when he leaves. Havok's units are 69.99 Skyrim units, so
+		// almost exactly one block. The log shows his shapes before and after (UNVERIFIED until then: whether the capsule is
+		// what blocks him, and whether Skyrim keeps our change).
+		constexpr float kMcHalfWidth = 0.3f, kMcBodyHeight = 1.8f;  // blocks (= Havok units, near enough)
+		struct SavedCapsule
+		{
+			RE::hkpCapsuleShape* shape;
+			RE::hkVector4        a, b;
+			float                radius;
+		};
+		std::vector<SavedCapsule> gSavedCapsules;
+
+		float Component(const RE::hkVector4& a_v, int a_i)
+		{
+			float f[4];
+			std::memcpy(f, &a_v.quad, sizeof(f));
+			return f[a_i];
+		}
+
+		RE::hkVector4 WithZ(const RE::hkVector4& a_v, float a_z)
+		{
+			return RE::hkVector4(Component(a_v, 0), Component(a_v, 1), a_z, Component(a_v, 3));
+		}
+
+		void FindCapsules(const RE::hkpShape* a_shape, std::vector<RE::hkpCapsuleShape*>& a_out, std::string& a_desc, int a_depth = 0)
+		{
+			if (!a_shape || a_depth > 4) return;
+			switch (a_shape->type) {
+			case RE::hkpShapeType::kCapsule:
+				{
+					auto* capsule = const_cast<RE::hkpCapsuleShape*>(static_cast<const RE::hkpCapsuleShape*>(a_shape));
+					a_out.push_back(capsule);
+					a_desc += fmt::format(" capsule(z {:.2f} to {:.2f}, radius {:.2f})", Component(capsule->vertexA, 2), Component(capsule->vertexB, 2), capsule->radius);
+				}
+				break;
+			case RE::hkpShapeType::kList:
+				a_desc += " list[";
+				for (const auto& child : static_cast<const RE::hkpListShape*>(a_shape)->childInfo) FindCapsules(child.shape, a_out, a_desc, a_depth + 1);
+				a_desc += " ]";
+				break;
+			default: a_desc += fmt::format(" shape type {}", int(a_shape->type)); break;
+			}
+		}
+
+		void FitBody(RE::PlayerCharacter* a_player, bool a_minecraft)
+		{
+			if (!a_minecraft) {
+				for (const auto& s : gSavedCapsules) {
+					s.shape->vertexA = s.a;
+					s.shape->vertexB = s.b;
+					s.shape->radius = s.radius;
+				}
+				if (!gSavedCapsules.empty()) SKSE::log::info("Minecraft terrain: his physics capsule is Skyrim's size again");
+				gSavedCapsules.clear();
+				return;
+			}
+			auto* controller = a_player->GetCharController();
+			if (!controller || !gSavedCapsules.empty()) return;
+			std::vector<RE::hkpCapsuleShape*> capsules;
+			std::string                       desc;
+			for (const auto& shape : controller->shapes) {
+				if (!shape) continue;
+				FindCapsules(static_cast<const RE::hkpShape*>(shape->referencedObject.get()), capsules, desc);
+			}
+			SKSE::log::info("Minecraft terrain: his physics shapes (Havok units, about a block each):{}; controller radius {:.3f}, height {:.3f}", desc,
+				controller->radius, controller->height);
+			for (auto* c : capsules) {
+				const float az = Component(c->vertexA, 2), bz = Component(c->vertexB, 2), r = c->radius;
+				const float low = std::min(az, bz) - r, high = std::max(az, bz) + r;
+				const float newR = std::min(r, kMcHalfWidth);
+				const float newHigh = low + std::min(high - low, kMcBodyHeight);
+				gSavedCapsules.push_back({ c, c->vertexA, c->vertexB, r });
+				const float lowCentre = low + newR, highCentre = std::max(lowCentre, newHigh - newR);
+				c->vertexA = WithZ(c->vertexA, az <= bz ? lowCentre : highCentre);
+				c->vertexB = WithZ(c->vertexB, az <= bz ? highCentre : lowCentre);
+				c->radius = newR;
+				SKSE::log::info("Minecraft terrain: capsule {:.2f} wide, {:.2f} high -> {:.2f} wide, {:.2f} high (Minecraft's player: 0.60 by 1.80; the body drawn is unchanged)",
+					2 * r, high - low, 2 * newR, newHigh - low);
+			}
+			if (capsules.empty()) SKSE::log::warn("Minecraft terrain: no capsule found in his physics shapes; his size is unchanged");
 		}
 
 		// Hidden objects keep their collision: only drawing is switched off.
@@ -301,6 +389,7 @@ namespace McBlockCollision
 		{
 			RemoveShown();
 			SetJump(false);
+			FitBody(a_player, false);
 			gSections.clear();
 			gState = State::kIdle;
 			if (auto marker = gReturn.get()) {
@@ -364,6 +453,7 @@ namespace McBlockCollision
 					gSince = Clock::now();
 					ApplyVisibility();
 					SetJump(true);
+					FitBody(a_player, true);
 					gWasStanding = true;
 					gGroundZ = a_player->GetPosition().z;
 					gPeakRise = 0.0f;
