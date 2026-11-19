@@ -105,7 +105,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-0. [ ] **Jumping smoothness, measured (J, plugin 0.37).** Same setup as 5d-7c (RP2 2: world, `/dragonborn`, F5; RP2 3:   load a save, J, click into Minecraft's window). For about 30 seconds only jump: up onto blocks, and long running   jumps on flat ground. Then J in Skyrim's window. Say which jumps stuttered most. (Walking smoothness passed, owner,   November 19.)
+0. [ ] **Jumping smoothness, measured (J, plugin 0.37).** Same setup as 5d-7c (RP2 2: world, `/dragonborn`, F5; RP2 3:
+   load a save, J, click into Minecraft's window). For about 30 seconds only jump: up onto blocks, and long running
+   jumps on flat ground. Then J in Skyrim's window. Say which jumps stuttered most. (Walking smoothness passed, owner,
+   November 19.)
 1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
 2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
