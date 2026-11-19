@@ -81,3 +81,8 @@ Still open (UNVERIFIED):
   function its own swim boxes call (`ProcessInWater`, a virtual function, so no game address). Exact shapes, no objects,
   no loading race, no crash risk on removal, per player. Only he is wet in Skyrim, which is all a visit needs.
   The importer's 125 water objects stay unused for now.
+- 0.45: Skyrim ignored `ProcessInWater` (owner walked through the lake; water height "none" even right after the call).
+- 0.46 (still the owner's idea, no objects): the space cell has its own water (importer: has-water flag, Skyrim's
+  interior water type, height far below), and each frame the plugin sets the cell's water height to Minecraft's surface
+  over his column, or far below when there is none. This is how Skyrim's sea and many interior pools work. One height
+  is enough because only he is in this cell.

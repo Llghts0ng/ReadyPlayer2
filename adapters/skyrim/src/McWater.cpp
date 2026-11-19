@@ -4,9 +4,13 @@
 // Method since plugin 0.45 (owner's suggestion after the tests of 0.41 to 0.44, November 19: "maybe we should try a new
 // technique such as the skycraft one"): no water objects. SkyCraft's way for Steve (Skyrim's water heights sent to
 // Minecraft, which treats them as water) mirrored: Minecraft sends each chunk section's water as boxes (bottom to real
-// surface, TerrainSender.sectionWater), Skyrim keeps them as data only, and every frame, while Minecraft has water at his
-// feet, tells Skyrim the water's height there through the same entry point Skyrim's own water uses
-// (TESObjectREFR::ProcessInWater, virtual 0x9C, called by a water object's swim box for whoever is inside it).
+// surface, TerrainSender.sectionWater) and Skyrim keeps them as data only.
+// - 0.45 called TESObjectREFR::ProcessInWater (virtual 0x9C) each frame: Skyrim ignored it (owner's test: walked through
+//   the lake; the water height stayed "none" even right after the call).
+// - 0.46: the cell's own water, as Skyrim's sea and many interior pools work (no swim boxes). Our space cell has water
+//   (importer: TerrainSpace.cs, Skyrim's interior water type, kept far below), and every frame its height is set to
+//   Minecraft's water surface over his column, or far below when there is none. Only he is in this cell, so one height
+//   is enough. Restored when the visit ends.
 //
 // Why not placed water objects (0.41 to 0.44, see docs/research/minecraft-water-in-skyrim.md): one object alone worked
 // (5d-8a, and our piece and Skyrim's own Water1024 in 0.43), but pieces made by the hundred had their swim boxes (Havok
@@ -47,14 +51,8 @@ namespace McWater
 			return best;
 		}
 
-		// The player's own collision (his character proxy's shape phantom), which Skyrim's water passes to ProcessInWater.
-		RE::hkpCollidable* PlayerCollidable(RE::PlayerCharacter* a_player)
-		{
-			auto* controller = a_player->GetCharController();
-			auto* proxyController = controller ? skyrim_cast<RE::bhkCharProxyController*>(controller) : nullptr;
-			auto* proxy = proxyController ? static_cast<RE::hkpCharacterProxy*>(proxyController->proxy.referencedObject.get()) : nullptr;
-			return proxy && proxy->shapePhantom ? &proxy->shapePhantom->collidable : nullptr;
-		}
+		constexpr float kNoWater = -30000.0f;  // importer: TerrainSpace.NoWaterHeight
+		RE::TESObjectCELL* gCell = nullptr;    // the space whose water height we move
 	}
 
 	void SetSection(RE::PlayerCharacter*, const SectionKey& a_key, const std::array<int, 3>& a_origin, const std::vector<AvatarLink::TerrainBox>& a_water)
@@ -89,19 +87,24 @@ namespace McWater
 		const auto mc = McSpace::SkyToMc(feet);
 		const auto surface = SurfaceAt(mc);
 		bool       told = false;
-		// What Skyrim kept from last frame's call (it may clear the water each frame before its own swim boxes report).
-		const float kept = a_player->GetWaterHeight();
-		if (surface && std::isfinite(kept) && kept > -1.0e6f) ++gKeptFrames;
-		if (surface) {
-			if (auto* collidable = PlayerCollidable(a_player)) {
-				a_player->ProcessInWater(collidable, float(*surface * McSpace::kUnitsPerBlock), dt);
-				told = true;
-				++gWetFrames;
-			} else {
-				static bool warned = false;
-				if (!warned) SKSE::log::warn("Minecraft water: his character proxy was not found, so Skyrim cannot be told about the water");
-				warned = true;
+		(void)dt;
+		auto* cell = a_player->GetParentCell();
+		if (cell && cell->IsInteriorCell()) {
+			gCell = cell;
+			static bool checked = false;
+			if (!checked) {
+				checked = true;
+				SKSE::log::info("Minecraft water: the space cell {} water (height {:.0f}); its height now follows Minecraft's water under him",
+					cell->cellFlags.any(RE::TESObjectCELL::Flag::kHasWater) ? "has" : "has NO (run the importer)", cell->GetRuntimeData().waterHeight);
 			}
+			cell->cellFlags.set(RE::TESObjectCELL::Flag::kHasWater);
+			cell->GetRuntimeData().waterHeight = surface ? float(*surface * McSpace::kUnitsPerBlock) : kNoWater;
+			told = surface.has_value();
+			if (told) ++gWetFrames;
+			// What Skyrim's own lookup now says at his feet (expected: the height just set).
+			float h = -std::numeric_limits<float>::max();
+			cell->GetWaterHeight(feet, h);
+			if (told && std::isfinite(h) && std::fabs(h - float(*surface * McSpace::kUnitsPerBlock)) < 1.0f) ++gKeptFrames;
 		}
 
 		// The swim log: when Skyrim's answer changes, and every second while Minecraft has water at his feet.
@@ -122,7 +125,7 @@ namespace McWater
 			const bool  skyWater = std::isfinite(sky) && sky > -1.0e6f;
 			SKSE::log::info("Minecraft water: {}{}{}; Minecraft's surface over him {}{}; Skyrim's water height {}{}",
 				inWater ? "in water" : "not in water", swimming ? ", swimming" : "", underwater ? ", head under water" : "",
-				surface ? fmt::format("{:.2f} blocks above his feet", *surface - mc.y) : "none", told ? " (told to Skyrim)" : "",
+				surface ? fmt::format("{:.2f} blocks above his feet", *surface - mc.y) : "none", told ? " (set as the cell's water)" : "",
 				skyWater ? fmt::format("{:.2f} blocks above his feet (expected the same)", (sky - feet.z) / McSpace::kUnitsPerBlock) : "none",
 				wet && !inWater && *surface - mc.y > 0.3 ? " - MISMATCH: Minecraft has water here, Skyrim does not" : "");
 		}
@@ -133,7 +136,7 @@ namespace McWater
 		if (gWater.empty()) return;
 		std::size_t boxes = 0;
 		for (const auto& [key, section] : gWater) boxes += section.boxes.size();
-		SKSE::log::info("Minecraft water, last 5 s: {} sections with water, {} water boxes; Skyrim told about water in {} of {} frames, and it still had the height from the frame before in {}",
+		SKSE::log::info("Minecraft water, last 5 s: {} sections with water, {} water boxes; the cell's water set to it in {} of {} frames, and Skyrim's own lookup agreed in {}",
 			gWater.size(), boxes, std::exchange(gWetFrames, 0), std::exchange(gFrames, 0), std::exchange(gKeptFrames, 0));
 	}
 
@@ -141,5 +144,7 @@ namespace McWater
 	{
 		gWater.clear();
 		gLastFrame = {};
+		if (gCell) gCell->GetRuntimeData().waterHeight = kNoWater;  // as the importer made it
+		gCell = nullptr;
 	}
 }

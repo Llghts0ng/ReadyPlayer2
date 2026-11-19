@@ -27,9 +27,9 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
   time"; option A DECIDED). **Now:** 5d-7a to 5d-7c passed, with smooth walking and jumping from Minecraft's window and
   long walks (re-centring). **Water (5d-8, plan DECIDED, owner, November 19):**
-  `docs/research/minecraft-water-in-skyrim.md`. 5d-8a (test pool) passed; 5d-8b (Minecraft's water, plugin 0.45,
-  link 21): placed water objects failed (0.41 to 0.44, dev-notes 34); 0.45 tells Skyrim the water height each frame
-  instead (owner's SkyCraft idea), waiting for the owner's test. Then the Skyrim multiplayer layer. The visiting
+  `docs/research/minecraft-water-in-skyrim.md`. 5d-8a (test pool) passed; 5d-8b (Minecraft's water, plugin 0.46,
+  link 21): placed water objects failed (0.41 to 0.44, dev-notes 34); 0.45 (ProcessInWater) was ignored by Skyrim; 0.46 moves the space cell's own water height each frame
+  to Minecraft's surface under him (still the owner's SkyCraft idea), waiting for the owner's test. Then the Skyrim multiplayer layer. The visiting
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
@@ -122,7 +122,7 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-8b, lake water (plugin 0.45, new method).** RP2 2 (Minecraft, on a lake's shore) and RP2 3: J, then
+1. [ ] **5d-8b, lake water (plugin 0.46, cell water).** RP2 2 (Minecraft, on a lake's shore) and RP2 3: J, then
    walk slowly into the lake from Minecraft's window (no jumping in from high up). Say: did he swim? If yes: dive deep,
    a river, a one-block stream, a bucket-filled hole, a long coast walk. Claude reads the logs either way.
 2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,

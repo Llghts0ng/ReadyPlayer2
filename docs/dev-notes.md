@@ -178,7 +178,8 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 34. **Placed water objects made by the hundred do not work (0.41 to 0.44):** drawn in place and registered in Skyrim's
     water system, but their swim boxes (phantoms) sat 2,000 to 2,800 units away; one placed at a time works. Moving the
     piece again did not move its phantom; Disable and Enable made the water flicker. Since 0.45 no water objects: Skyrim
-    is told the water height each frame (`ProcessInWater`, `McWater.cpp`). Reading a phantom's place: node
+    is told the water height each frame (0.45 `ProcessInWater`: ignored; 0.46 the space cell's own water height, moved
+    each frame, `McWater.cpp`). Reading a phantom's place: node
     `collisionObject` -> `bhkNiCollisionObject::body` -> `referencedObject` as `hkpShapePhantom` -> `motionState`
     (Havok units, times 69.99).
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
