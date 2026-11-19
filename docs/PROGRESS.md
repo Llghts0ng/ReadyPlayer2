@@ -26,8 +26,8 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   are removed. Branch `dragonborn-ground-check` (5d-5c plus 5d-0) is tested and ready for the owner to merge.
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
   time"; option A DECIDED). **Now:** 5d-7a to 5d-7c passed, with smooth walking and jumping from Minecraft's window and
-  long walks (re-centring); next water (research first), then the Skyrim multiplayer layer. Waiting on the owner: whose
-  fall damage applies to the visiting Dragonborn (Skyrim's now), and O24 (several characters of one kind per player).
+  long walks (re-centring); next water (research first), then the Skyrim multiplayer layer. The visiting
+  Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
 - Current versions: Skyrim plugin 0.39 (branch `minecraft-terrain`), avatar link 20, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
