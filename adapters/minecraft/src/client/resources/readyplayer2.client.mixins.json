@@ -25,7 +25,9 @@
 		"EntityStepSoundMixin",
 		"LivingEntityRendererMixin",
 		"ModelPartAccessor",
-		"PlayerTravelMixin"
+		"PlayerTravelMixin",
+		"KeyboardHandlerMixin",
+		"MouseTurnMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 18;  // 18: the Dragonborn's place for Minecraft's player (5d-7b); 17: terrain
+		constexpr std::uint32_t kVersion = 19;  // 19: Minecraft's keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for Minecraft's player (5d-7b); 17: terrain
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -90,6 +90,9 @@ namespace AvatarLink
 		// Step 5d-7b, the Dragonborn visiting Minecraft (Skyrim writes, newest only, sequence rule as the visit state; fields from +8):
 		// where Skyrim's movement has put him, for Minecraft's player to follow (AvatarLink.h, DragonVisit).
 		constexpr std::uint64_t kOffDragonVisit = kOffMcPose + kPoseBytes, kDragonVisitBytes = 0x100;
+		// Step 5d-7b2: Minecraft's keys and mouse for Skyrim (Minecraft writes; same sequence rule, fields from +8; DragonDrive).
+		constexpr std::uint64_t kOffDragonDrive = kOffDragonVisit + 0x80;
+		static_assert(8 + sizeof(DragonVisit) <= 0x80 && 0x80 + 8 + sizeof(DragonDrive) <= kDragonVisitBytes);
 		constexpr std::uint64_t kMappingBytes = kOffDragonVisit + kDragonVisitBytes;
 		struct InputEntry
 		{
@@ -347,6 +350,21 @@ namespace AvatarLink
 		std::atomic_thread_fence(std::memory_order_release);
 		std::memcpy(gView + kOffDragonVisit + 8, &a_visit, sizeof(a_visit));
 		seq.store(s + 2, std::memory_order_release);
+	}
+
+	bool ReadDragonDrive(DragonDrive& a_out)
+	{
+		if (!gView) return false;
+		auto seq = std::atomic_ref<std::uint32_t>(*reinterpret_cast<std::uint32_t*>(gView + kOffDragonDrive));
+		for (int attempt = 0; attempt < 3; ++attempt) {
+			const auto s1 = seq.load(std::memory_order_acquire);
+			if (s1 == 0) return false;
+			if (s1 & 1) continue;
+			std::memcpy(&a_out, gView + kOffDragonDrive + 8, sizeof(a_out));
+			std::atomic_thread_fence(std::memory_order_acquire);
+			if (seq.load(std::memory_order_relaxed) == s1) return true;
+		}
+		return false;
 	}
 
 	void RequestTerrain(std::uint32_t a_request)

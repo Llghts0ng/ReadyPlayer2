@@ -381,10 +381,30 @@ public final class AvatarLink {
 	}
 
 	/** Step 5d-7b: where Skyrim's movement has put the Dragonborn (Minecraft coordinates). */
-	public record DragonVisit(int flags, int frame, double x, double y, double z, float yaw, float pitch) {
+	public record DragonVisit(int flags, int frame, double x, double y, double z, float yaw, float pitch, float camYaw, float camPitch, int[] skyrimKeys) {
 		public boolean active() {
 			return (flags & DV_ACTIVE) != 0;
 		}
+
+		/** Step 5d-7b2: Skyrim's own movement controls use this key (SDL scancode), so it is Skyrim's while our window drives him. */
+		public boolean skyrimTakes(int scancode) {
+			return scancode > 0 && scancode < 512 && ((skyrimKeys[scancode >>> 5] >>> (scancode & 31)) & 1) != 0;
+		}
+	}
+
+	/** Step 5d-7b2: our window drives the Dragonborn: the keys we hand Skyrim (SDL bits) and our mouse's running totals. */
+	public static void writeDragonDrive(boolean driving, int frame, long mouseX, long mouseY, int[] keysHeld) {
+		MemorySegment s = shm;
+		if (s == null) return;
+		long b = OFF_DRAGON_DRIVE;
+		int seq = s.get(JAVA_INT, b);
+		INT.setRelease(s, b, seq + 1);
+		s.set(JAVA_INT, b + 8, driving ? 1 : 0);
+		s.set(JAVA_INT, b + 12, frame);
+		s.set(JAVA_LONG, b + 16, mouseX);
+		s.set(JAVA_LONG, b + 24, mouseY);
+		for (int i = 0; i < 16; i++) s.set(JAVA_INT, b + 32 + 4L * i, keysHeld[i]);
+		INT.setRelease(s, b, seq + 2);
 	}
 
 	/** Skyrim's latest Dragonborn visit, or null if there is none (or it was being written three times running). */
@@ -396,8 +416,10 @@ public final class AvatarLink {
 			int seq1 = (int) INT.getAcquire(s, b);
 			if (seq1 == 0) return null;
 			if ((seq1 & 1) != 0) continue;
+			int[] keys = new int[16];
+			for (int i = 0; i < 16; i++) keys[i] = s.get(JAVA_INT, b + 56 + 4L * i);
 			DragonVisit v = new DragonVisit(s.get(JAVA_INT, b + 8), s.get(JAVA_INT, b + 12), s.get(JAVA_DOUBLE, b + 16), s.get(JAVA_DOUBLE, b + 24),
-				s.get(JAVA_DOUBLE, b + 32), s.get(JAVA_FLOAT, b + 40), s.get(JAVA_FLOAT, b + 44));
+				s.get(JAVA_DOUBLE, b + 32), s.get(JAVA_FLOAT, b + 40), s.get(JAVA_FLOAT, b + 44), s.get(JAVA_FLOAT, b + 48), s.get(JAVA_FLOAT, b + 52), keys);
 			if ((int) INT.getAcquire(s, b) == seq1) return v;
 		}
 		return null;

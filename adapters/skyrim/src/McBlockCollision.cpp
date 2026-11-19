@@ -22,6 +22,7 @@
 #include "McBlockCollision.h"
 
 #include "AvatarLink.h"
+#include "DragonbornControls.h"
 #include "McSpace.h"
 
 #include "RE/H/hkpCapsuleShape.h"
@@ -363,6 +364,22 @@ namespace McBlockCollision
 			v.z = mc.z + gStart.anchorZ;
 			v.yaw = McSpace::HeadingToMcYaw(a_player->data.angle.z);
 			v.pitch = a_player->data.angle.x * 57.2957795f;  // Skyrim pitch: positive looks down (UNVERIFIED sign)
+			// Step 5d-7b2: where Skyrim's camera looks, for Minecraft's camera (in third person it can turn round him while he
+			// stands); falls back to his own facing.
+			v.camYaw = v.yaw;
+			v.camPitch = v.pitch;
+			auto* camera = RE::PlayerCamera::GetSingleton();
+			if (camera && camera->cameraRoot) {
+				const auto& r = camera->cameraRoot->world.rotate;
+				const RE::NiPoint3 fwd{ r.entry[0][1], r.entry[1][1], r.entry[2][1] };  // camera forward (+Y), as BlockTest.cpp
+				const float flat = std::hypot(fwd.x, fwd.y);
+				if (flat > 1e-4f || std::fabs(fwd.z) > 1e-4f) {
+					v.camYaw = McSpace::HeadingToMcYaw(std::atan2(fwd.x, fwd.y));
+					v.camPitch = -std::atan2(fwd.z, flat) * 57.2957795f;  // Minecraft: positive looks down
+				}
+				if (camera->IsInFirstPerson()) v.flags |= AvatarLink::kDragonFirstPerson;
+			}
+			DragonbornControls::SkyrimKeys(v.skyrimKeys);
 			AvatarLink::WriteDragonVisit(v);
 		}
 
@@ -516,6 +533,7 @@ namespace McBlockCollision
 			SetJump(false);
 			FitBody(a_player, false);
 			AvatarLink::WriteDragonVisit({});  // flags 0: Minecraft's player moves by itself again
+			DragonbornControls::SetVisiting(false);
 			gSections.clear();
 			gState = State::kIdle;
 			if (auto marker = gReturn.get()) {
@@ -580,6 +598,7 @@ namespace McBlockCollision
 					ApplyVisibility();
 					SetJump(true);
 					FitBody(a_player, true);
+					DragonbornControls::SetVisiting(true);  // step 5d-7b2: Minecraft's window may drive him now
 					gWasStanding = true;
 					gGroundZ = a_player->GetPosition().z;
 					gPeakRise = 0.0f;

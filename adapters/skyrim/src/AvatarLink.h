@@ -78,17 +78,31 @@ namespace AvatarLink
 
 	// --- Step 5d-7b: the Dragonborn visiting Minecraft. Skyrim's movement moves him over Minecraft's terrain; Minecraft's
 	// player follows (Minecraft coordinates, feet). Written every frame while he is there; flags 0 when he leaves.
-	enum DragonVisitFlag : std::uint32_t { kDragonActive = 1, kDragonStanding = 2, kDragonSneaking = 4, kDragonSprinting = 8 };
+	enum DragonVisitFlag : std::uint32_t { kDragonActive = 1, kDragonStanding = 2, kDragonSneaking = 4, kDragonSprinting = 8, kDragonFirstPerson = 16 };
 	struct DragonVisit
 	{
 		std::uint32_t flags;    // DragonVisitFlag
 		std::uint32_t frame;    // +1 each write
 		double        x, y, z;  // his feet
-		float         yaw;      // Minecraft degrees (0 south)
+		float         yaw;      // his body's heading, Minecraft degrees (0 south)
 		float         pitch;    // Minecraft degrees, positive down
+		float         camYaw;   // step 5d-7b2: where Skyrim's camera looks (Minecraft's camera follows), Minecraft degrees
+		float         camPitch;
+		std::uint32_t skyrimKeys[16];  // step 5d-7b2: bit per SDL scancode 0-511, the keys Skyrim's own controls take from Minecraft
 	};
-	static_assert(sizeof(DragonVisit) == 40);
+	static_assert(sizeof(DragonVisit) == 112);
 	void WriteDragonVisit(const DragonVisit& a_visit);
+	// Step 5d-7b2, Minecraft -> Skyrim: while Minecraft's window is in front during the visit, the keys it hands Skyrim and its
+	// mouse movement (running totals, so nothing is lost between Skyrim's frames).
+	struct DragonDrive
+	{
+		std::uint32_t driving;          // 1: play these into Skyrim
+		std::uint32_t frame;            // +1 each Minecraft frame
+		std::int64_t  mouseX, mouseY;   // running totals of the mouse's movement (pixels; Skyrim takes the difference)
+		std::uint32_t keysHeld[16];     // bit per SDL scancode: held down now
+	};
+	static_assert(sizeof(DragonDrive) == 88);
+	bool ReadDragonDrive(DragonDrive& a_out);  // false: nothing consistent to read
 
 	// --- Step 5e-1: being Steve in Skyrim ---
 	void SetSkyrimFront(bool a_front);  // Skyrim is (or is no longer) the front window

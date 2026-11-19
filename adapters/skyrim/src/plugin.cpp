@@ -25,6 +25,7 @@
 #include "GltfAvatar.h"
 #include "SteveCamera.h"
 #include "McBlockCollision.h"
+#include "DragonbornControls.h"
 #include "SteveCombat.h"
 #include "SteveControls.h"
 #include "SteveSounds.h"
@@ -136,6 +137,7 @@ namespace
 				bool now = InBackground();
 				AvatarLink::SetSkyrimFront(!now);  // step 5e-1: Minecraft only takes Skyrim's input while Skyrim is in front
 				SteveControls::SetFront(!now);
+				DragonbornControls::SetFront(!now);
 				if (now != last) {
 					SetBackground(now);
 					last = now;
@@ -168,6 +170,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 			SteveCombat::Install();  // step 5e-2: Minecraft combat
 			SteveSounds::Install();  // step 5e-3: the Dragonborn's own sounds muted while Steve is shown
 			McBlockCollision::Install();  // step 5d-7a: Minecraft's terrain as collision objects (test, J)
+			DragonbornControls::Install();  // step 5d-7b2: Minecraft's window drives the Dragonborn on its terrain
 			SKSE::log::info("Game data loaded; background mode switches on whenever Skyrim is not the front window");
 			WatchFocus();
 		}

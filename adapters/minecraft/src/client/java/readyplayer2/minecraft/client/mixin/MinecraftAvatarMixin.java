@@ -19,6 +19,11 @@ public abstract class MinecraftAvatarMixin {
 		SkyrimControls.beginFrame((Minecraft) (Object) this);
 	}
 
+	@Inject(method = "renderFrame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render()V"))
+	private void readyplayer2$dragonbornControls(CallbackInfo ci) {
+		readyplayer2.minecraft.client.dragonborn.DragonbornControls.beforeRender((Minecraft) (Object) this);  // step 5d-7b2
+	}
+
 	@Inject(method = "renderFrame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render()V", shift = At.Shift.AFTER))
 	private void readyplayer2$hudToSkyrim(CallbackInfo ci) {
 		SkyrimControls.afterRender((Minecraft) (Object) this);
