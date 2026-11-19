@@ -98,13 +98,14 @@ namespace McBlockCollision
 		Clock::time_point  gLiftStart;
 		constexpr int      kStepMax = 10;     // 0.6 blocks (9.6 sixteenths), rounded up
 		constexpr int      kHeadroom = 29;    // 1.8 blocks, Minecraft's player height
+		constexpr int      kJumpReach = 20;   // 1.25 blocks: the highest ledge a Minecraft jump lands on
 		constexpr float    kProbeAhead = 0.35f, kProbeHalf = 0.25f;  // blocks: where his next footstep lands, and its size
 
 		bool StepUp(RE::PlayerCharacter* a_player, bool a_standing)
 		{
 			using namespace std::chrono_literals;
 			auto* controls = RE::PlayerControls::GetSingleton();
-			if (!a_standing || !controls || Clock::now() - gLastStep < 150ms) return false;
+			if (!controls || Clock::now() - gLastStep < 150ms) return false;
 			const auto in = controls->data.moveInputVec;
 			if (std::fabs(in.x) + std::fabs(in.y) < 0.1f) return false;
 			// Input (right, forward) -> Skyrim world -> Minecraft x, z.
@@ -115,11 +116,15 @@ namespace McBlockCollision
 			const auto  p = a_player->GetPosition();
 			const auto  f = McSpace::SkyToMc(p);
 			const float feet = float(f.y) * 16.0f;
+			// In the air (owner's test of 0.27: jumping while pressed against a block snags on its edge and falls short): any
+			// ledge above where he jumped from and within Minecraft's jump reach, never one he falls past or a fence (1.5).
+			const float takeoff = gGroundZ / float(McSpace::kUnitsPerBlock) * 16.0f;
 			const float cx = (float(f.x) + dx * kProbeAhead) * 16.0f, cz = (float(f.z) + dz * kProbeAhead) * 16.0f, half = kProbeHalf * 16.0f;
 			auto over = [&](const Box16& b) { return b.x0 < cx + half && b.x1 > cx - half && b.z0 < cz + half && b.z1 > cz - half; };
 			int best = INT_MIN;
 			for (const auto& b : gSolid)
-				if (over(b) && b.y1 > feet + 1.0f && b.y1 <= feet + kStepMax && b.y1 > best) best = b.y1;
+				if (over(b) && b.y1 > feet + 1.0f && b.y1 <= feet + kStepMax && b.y1 > best && (a_standing || (b.y1 > takeoff + 1.0f && b.y1 <= takeoff + kJumpReach)))
+					best = b.y1;
 			if (best == INT_MIN) return false;
 			for (const auto& b : gSolid)
 				if (over(b) && b.y1 > best && b.y0 < best + kHeadroom) return false;  // a wall, or no room to stand
