@@ -47,7 +47,7 @@ namespace McBlockCollision
 		constexpr RE::FormID       kFirstBoxLocalId = 0xA00;     // importer: TerrainSpace.FirstBoxId, + (x * 9 + y) * 9 + z
 		constexpr int              kBoxSizes = 9;                // 2^0 .. 2^8 sixteenths
 		constexpr RE::FormID       kXMarker = 0x3B;              // Skyrim.esm XMarker (as in Travel.cpp)
-		constexpr std::size_t      kMaxObjects = 8000;
+		constexpr std::size_t      kMaxObjects = 12000;  // 0.37 reached 8000 with 87 sections while sections changed (owner's test, November 19)
 
 		enum class State { kIdle, kWaiting, kMoving, kHolding, kIn };
 		State                            gState = State::kIdle;
@@ -494,7 +494,10 @@ namespace McBlockCollision
 						const auto handle = RE::TESDataHandler::GetSingleton()->CreateReferenceAtLocation(form,
 							ToSpace(sx + (1 << kx) * 0.5, sy + (1 << ky) * 0.5, sz + (1 << kz) * 0.5), { 0.0f, 0.0f, 0.0f }, a_player->GetParentCell(), nullptr,
 							nullptr, nullptr, {}, false, true);  // not persistent
-						if (!handle) continue;
+						if (!handle) {
+							++gMissing;
+							continue;
+						}
 						a_placed.objects.push_back(handle);
 						a_pending.push_back(handle);
 						++gObjects;
@@ -781,6 +784,13 @@ namespace McBlockCollision
 				break;
 			case State::kIn:
 				{
+					// He died or a save was loaded (owner's test of 0.37: Skyrim's fall damage killed him and Skyrim reloaded the save;
+					// the put-back below then pushed him around Skyrim's own world): the visit ends.
+					if (a_player->IsDead() || a_player->GetParentCell() != SpaceCell()) {
+						SKSE::log::warn("Minecraft terrain: he {}, so the visit ends", a_player->IsDead() ? "died" : "left the space (a save was loaded?)");
+						End(a_player);
+						break;
+					}
 					// Step 5d-7c: sections new in range, changed, or left behind.
 					ReadMessages(a_player, true);
 					Maintain();

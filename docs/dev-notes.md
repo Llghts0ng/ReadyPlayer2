@@ -151,6 +151,13 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     too). Since 0.36 the importer puts 8 tiny solid boxes at the cell's corners, 20,000 units out (`TerrainSpace.cs`),
     and the anchor is his section again. That the corners fix it is UNVERIFIED (from modders' reports; one says a hard
     limit sits near 25,600 units up). A jump over 5 blocks in a frame is logged and undone; the third in 2 s ends the visit.
+    Confirmed by 0.36's test (250 blocks walked, no throw). A death or save load during the visit (Skyrim reloads the save
+    when he dies, for example from Skyrim's fall damage) also looks like such a jump: since 0.38 the visit ends instead.
+29. **Minecraft's server corrects moves silently (5d-7, owner's test of 0.37):** `ServerGamePacketListenerImpl` sends a
+    player back, with no log line, when a move makes his box touch a block it did not touch before
+    (`isEntityCollidingWithAnythingNew`); only "moved wrongly" and "moved too quickly" are logged, and the owner of a
+    single-player world skips the speed check. Skyrim's body differs a little from Minecraft's box, so jumps onto blocks
+    and landings stuttered. `ServerMoveCheckMixin` skips it for the visiting owner (`DragonbornGuest`, single player only).
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
     Java comments): write whole files with the editor tool instead.
 

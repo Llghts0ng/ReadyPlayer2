@@ -37,6 +37,7 @@ public final class DragonbornVisit {
 		boolean active = v != null && v.active();
 		if (active != following) {
 			following = active;
+			readyplayer2.minecraft.visit.DragonbornGuest.ownerVisiting = active;  // our server stops second-guessing his moves (5d-7)
 			LOG.info(active ? "Dragonborn visit: our player now follows Skyrim's movement" : "Dragonborn visit: our player moves by itself again");
 		}
 		if (!active) {
