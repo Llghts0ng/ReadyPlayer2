@@ -180,6 +180,61 @@ namespace McWater
 		}
 	}
 
+	namespace
+	{
+		std::vector<RE::ObjectRefHandle> gTestPools;
+
+		// What Skyrim's water system has registered: one water object per kind of water and height, each with the areas
+		// (multibounds) of the pieces in it (CommonLib's TESWaterSystem; the game address is UNVERIFIED for 1.6.1170).
+		void LogWaterSystem(const char* a_when)
+		{
+			auto* system = RE::TESWaterSystem::GetSingleton();
+			if (!system) {
+				SKSE::log::warn("Minecraft water system ({}): not found", a_when);
+				return;
+			}
+			std::size_t areas = 0;
+			std::string first;
+			int         listed = 0;
+			for (const auto& object : system->waterObjects) {
+				if (!object) continue;
+				areas += object->multiBounds.size();
+				if (listed++ < 8)
+					first += fmt::format(" [height {:.0f}, {} areas, {}]", -object->plane.constant, object->multiBounds.size(),
+						object->waterType ? fmt::format("{:08X}", object->waterType->GetFormID()) : "no type");
+			}
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			SKSE::log::info("Minecraft water system ({}): enabled {}, {} water objects, {} areas, active groups {}, player under water {}, its last water cell is {}the space; first:{}",
+				a_when, system->enabled, system->waterObjects.size(), areas, system->activeWaterGroups, system->playerUnderwater,
+				player && system->lastWaterCell == player->GetParentCell() ? "" : "NOT ", first);
+		}
+	}
+
+	void TestPool(RE::PlayerCharacter* a_player, bool a_skyrims)
+	{
+		const float heading = a_player->GetAngleZ();
+		auto        spot = a_player->GetPosition();
+		spot.x += std::sin(heading) * 4.0f * float(McSpace::kUnitsPerBlock);
+		spot.y += std::cos(heading) * 4.0f * float(McSpace::kUnitsPerBlock);
+		spot.z = a_player->GetPosition().z + 2.0f * float(McSpace::kUnitsPerBlock);  // its surface 2 blocks above his feet
+		RE::TESBoundObject* form = a_skyrims ? static_cast<RE::TESBoundObject*>(RE::TESForm::LookupByID<RE::TESObjectACTI>(0x0CC7B3))  // Skyrim.esm Water1024DefaultIntWaistStill
+		                                     : WaterForm(2, 2, 1);
+		if (!form) {
+			SKSE::log::error("Minecraft water test: {} water piece not found", a_skyrims ? "Skyrim's" : "our");
+			return;
+		}
+		const auto handle = RE::TESDataHandler::GetSingleton()->CreateReferenceAtLocation(form, spot, { 0.0f, 0.0f, 0.0f }, a_player->GetParentCell(), nullptr,
+			nullptr, nullptr, {}, false, true);
+		if (!handle) {
+			SKSE::log::error("Minecraft water test: Skyrim refused the pool");
+			return;
+		}
+		gTestPools.push_back(handle);
+		SKSE::log::info("Minecraft water test: {} placed 4 blocks in front of him, surface 2 blocks above his feet (walk in, then send the log)",
+			a_skyrims ? "Skyrim's own Water1024 piece (about 14.6 blocks wide)" : "our 4 x 4 x 2 piece (as in 5d-8a)");
+		LogWaterSystem("test pool placed");
+	}
+
 	void SetSection(RE::PlayerCharacter* a_player, const SectionKey& a_key, const std::array<int, 3>& a_origin, const std::vector<AvatarLink::TerrainBox>& a_water)
 	{
 		auto it = gWater.find(a_key);
@@ -296,6 +351,7 @@ namespace McWater
 		SKSE::log::info("Minecraft water, last 5 s: {} sections with water, {} water boxes, {} pieces on ({} drawn, {} with their swim box), {} kept off for reuse; {} created, {} reused{}",
 			gWater.size(), boxes, gActive, drawn, swim, gFreeCount, std::exchange(gCreated, 0), std::exchange(gReused, 0),
 			gRefused ? fmt::format("; {} pieces refused, {} boxes still not made", std::exchange(gRefused, 0), unplaced) : "");
+		LogWaterSystem("every 5 s");
 	}
 
 	void Clear()
@@ -313,6 +369,8 @@ namespace McWater
 				for (const auto& h : placed.objects) remove(h);
 		for (const auto& [form, list] : gFree)
 			for (const auto& h : list) remove(h);
+		for (const auto& h : gTestPools) remove(h);
+		gTestPools.clear();
 		gWater.clear();
 		gFree.clear();
 		gActive = gFreeCount = 0;

@@ -13,4 +13,7 @@ namespace McWater
 	void Shift(const RE::NiPoint3& a_delta);      // re-centring: every water object moves with him, in the same frame
 	void Update(RE::PlayerCharacter* a_player);  // every frame while he is in the space: retries and the swim log
 	void Clear();                                // the visit ends: the water objects are removed
+	// TEST (TEMPORARY, after the owner's failed tests of 0.41 and 0.42): P places one of our 4 x 4 x 2 water pieces in front
+	// of him (as in 5d-8a, which worked); Shift+P places Skyrim's own Water1024 piece. Both stay until the visit ends.
+	void TestPool(RE::PlayerCharacter* a_player, bool a_skyrims);
 }
