@@ -71,7 +71,9 @@ Step 5 (avatar rendering):
   there, Minecraft sends sections that come into range (5 high now: 2 below his feet to 2 above), resends a section when
   a block in it changes (`TerrainChangeMixin`), and drops sections 2 away; Skyrim swaps only the boxes that differ, keeps
   old ones until the new ones are solid, and holds him at his last safe spot if he reaches a section not yet there.
-  Then water (research first).
+  Next, if the 0.36 test confirms the space's size is the cause (DECIDED, owner, November 19; master design 16): re-centre
+  the world as he walks far (second box copy placed shifted, he moves onto it in one frame once solid; no pause). Then
+  water (research first).
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
