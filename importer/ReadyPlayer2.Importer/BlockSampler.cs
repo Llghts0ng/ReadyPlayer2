@@ -77,6 +77,7 @@ static class BlockSampler
 
         HoldingCell.Add(mod, stone ?? throw new InvalidOperationException("The holding cell's floor needs the stone block"));
         written.AddRange(TerrainSpace.Add(mod, dataFolder));
+        written.AddRange(TerrainWater.Add(mod, dataFolder));
 
         mod.BeginWrite.ToPath(Path.Combine(dataFolder, PluginName)).WithNoLoadOrder().Write();
         written.Add(@"Data\" + PluginName);

@@ -1,4 +1,4 @@
-# Step 5d-8: Minecraft's water as Skyrim water (research and plan, PROPOSED)
+# Step 5d-8: Minecraft's water as Skyrim water (research and plan; confirmed by the owner, November 19, 2026)
 
 Written by Claude Code, November 19, 2026. Goal decided by the owner (November 18): while the Dragonborn visits
 Minecraft, Minecraft's water becomes Skyrim water, so he swims the Skyrim way. Everything below is PROPOSED until the

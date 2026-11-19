@@ -29,6 +29,7 @@
 #include "AvatarLink.h"
 #include "DragonbornControls.h"
 #include "McSpace.h"
+#include "McWater.h"
 
 #include "RE/H/hkpCapsuleShape.h"
 #include "RE/H/hkpConvexVerticesShape.h"
@@ -41,6 +42,7 @@ namespace McBlockCollision
 	{
 		using Clock = std::chrono::steady_clock;
 		constexpr std::uint32_t    kTestKey = 0x24;  // J (DirectInput scan code)
+		constexpr std::uint32_t    kWaterTestKey = 0x19;  // P: step 5d-8a's test pool (McWater.cpp)
 		constexpr std::string_view kPlugin = "ReadyPlayer2.esl";
 		constexpr RE::FormID       kSpaceCellLocalId = 0x980;    // importer: TerrainSpace.CellId
 		constexpr RE::FormID       kSpaceMarkerLocalId = 0x981;  // importer: TerrainSpace.MarkerId
@@ -833,6 +835,7 @@ namespace McBlockCollision
 		void End(RE::PlayerCharacter* a_player)
 		{
 			RemoveAll();
+			McWater::Clear();
 			SetJump(false);
 			FitBody(a_player, false);
 			AvatarLink::WriteDragonVisit({});  // flags 0: Minecraft's player moves by itself again
@@ -924,6 +927,7 @@ namespace McBlockCollision
 					// Step 5d-7c: sections new in range, changed, or left behind (they wait while the boxes are being re-centred).
 					if (!gShifting) ReadMessages(a_player, true);
 					Maintain(a_player);
+					McWater::Update(a_player);
 					// Re-centring: finish a copy that is ready, or start one when he is far from the space's centre.
 					if (gShifting) {
 						if (FinishShift(a_player)) Maintain(a_player);  // the step assist's box list at the new anchor this frame already
@@ -1032,6 +1036,12 @@ namespace McBlockCollision
 				if (ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME))) return RE::BSEventNotifyControl::kContinue;
 				for (auto* e = *a_events; e; e = e->next) {
 					auto* button = e->AsButtonEvent();
+					if (button && button->GetDevice() == RE::INPUT_DEVICE::kKeyboard && button->IsDown() && button->GetIDCode() == kWaterTestKey &&
+						SteveControls::ForSkyrim(button)) {
+						if (gState == State::kIn) McWater::TogglePool(player);
+						else SKSE::log::info("Minecraft water: P works only on Minecraft's terrain (press J first)");
+						continue;
+					}
 					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || button->GetIDCode() != kTestKey ||
 						!SteveControls::ForSkyrim(button))
 						continue;
