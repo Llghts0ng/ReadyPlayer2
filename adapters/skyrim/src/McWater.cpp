@@ -147,8 +147,8 @@ namespace McWater
 
 		bool SameBox(const AvatarLink::TerrainBox& a, const AvatarLink::TerrainBox& b) { return std::memcmp(&a, &b, sizeof(a)) == 0; }
 
-		// Minecraft's water surface over his feet from what was sent (sixteenths relative to the anchor), or none.
-		std::optional<double> SurfaceAt(const McSpace::Vec& a_mc)
+		// Minecraft's water surface over his feet from what was sent (blocks relative to the anchor), or none, and the box.
+		std::optional<double> SurfaceAt(const McSpace::Vec& a_mc, const Placed** a_box = nullptr)
 		{
 			const double x = a_mc.x * 16.0, y = a_mc.y * 16.0, z = a_mc.z * 16.0;
 			std::optional<double> best;
@@ -158,9 +158,25 @@ namespace McWater
 					const auto& o = section.origin;
 					if (x < o[0] + b.x0 || x >= o[0] + b.x1 || z < o[2] + b.z0 || z >= o[2] + b.z1 || y < o[1] + b.y0 - 32 || y > o[1] + b.y1) continue;
 					const double top = (o[1] + b.y1) / 16.0;
-					if (!best || top > *best) best = top;
+					if (!best || top > *best) {
+						best = top;
+						if (a_box) *a_box = &placed;
+					}
 				}
 			return best;
+		}
+
+		// Pieces drawn (3D loaded) and with their swim box (collision object) among a_list.
+		std::pair<std::size_t, std::size_t> Loaded(const std::vector<RE::ObjectRefHandle>& a_list)
+		{
+			std::size_t drawn = 0, swim = 0;
+			for (const auto& h : a_list)
+				if (auto ref = h.get())
+					if (auto* node = ref->Get3D()) {
+						++drawn;
+						if (node->collisionObject) ++swim;
+					}
+			return { drawn, swim };
 		}
 	}
 
@@ -233,33 +249,52 @@ namespace McWater
 		const bool  inWater = data.boolBits.any(RE::Actor::BOOL_BITS::kInWater);
 		const bool  swimming = a_player->AsActorState() && a_player->AsActorState()->IsSwimming();
 		const bool  underwater = data.boolFlags.any(RE::Actor::BOOL_FLAGS::kUnderwater);
-		static bool lastIn = false, lastSwim = false, lastUnder = false;
+		static bool lastIn = false, lastSwim = false, lastUnder = false, lastWet = false;
 		static auto next = Clock::now();
-		const bool  changed = inWater != lastIn || swimming != lastSwim || underwater != lastUnder;
-		if (changed || ((inWater || swimming) && Clock::now() >= next)) {
+		const auto  feet = a_player->GetPosition();
+		const auto  mc = McSpace::SkyToMc(feet);
+		const Placed* box = nullptr;
+		const auto  surface = SurfaceAt(mc, &box);
+		const bool  wet = surface && *surface > mc.y;  // Minecraft has water at his feet
+		const bool  changed = inWater != lastIn || swimming != lastSwim || underwater != lastUnder || wet != lastWet;
+		// Owner's test of 0.41: he fell through a lake to his death and Skyrim never said "in water", so every second while
+		// Minecraft has water at his feet the log says what Skyrim thinks and whether the water pieces there have loaded.
+		if (changed || ((inWater || swimming || wet) && Clock::now() >= next)) {
 			lastIn = inWater;
 			lastSwim = swimming;
 			lastUnder = underwater;
-			next = Clock::now() + std::chrono::seconds(2);
-			const auto  feet = a_player->GetPosition();
-			const auto  mc = McSpace::SkyToMc(feet);
-			const auto  surface = SurfaceAt(mc);
+			lastWet = wet;
+			next = Clock::now() + std::chrono::seconds(1);
 			const float sky = a_player->GetWaterHeight();
 			const bool  skyWater = std::isfinite(sky) && sky > -1.0e6f;
-			SKSE::log::info("Minecraft water: {}{}{}; Minecraft's surface over him {}; Skyrim's water height {}",
+			std::string pieces;
+			if (box) {
+				const auto [drawn, swim] = Loaded(box->objects);
+				const auto& b = box->box;
+				pieces = fmt::format("; its box {} x {} x {} sixteenths has {} pieces ({} drawn, {} with their swim box){}", b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0,
+					box->objects.size(), drawn, swim, box->placed ? "" : ", NOT all made");
+			}
+			SKSE::log::info("Minecraft water: {}{}{}; Minecraft's surface over him {}; Skyrim's water height {}{}{}",
 				inWater ? "in water" : "not in water", swimming ? ", swimming" : "", underwater ? ", head under water" : "",
 				surface ? fmt::format("{:.2f} blocks above his feet", *surface - mc.y) : "none",
-				skyWater ? fmt::format("{:.2f} blocks above his feet (expected the same)", (sky - feet.z) / McSpace::kUnitsPerBlock) : "none");
+				skyWater ? fmt::format("{:.2f} blocks above his feet (expected the same)", (sky - feet.z) / McSpace::kUnitsPerBlock) : "none", pieces,
+				wet && !inWater ? " - MISMATCH: Minecraft has water here, Skyrim does not" : "");
 		}
 
 		static auto report = Clock::now() + std::chrono::seconds(5);
 		if (Clock::now() < report) return;
 		report = Clock::now() + std::chrono::seconds(5);
 		if (gWater.empty() && gCreated == 0) return;
-		std::size_t boxes = 0;
-		for (const auto& [key, section] : gWater) boxes += section.boxes.size();
-		SKSE::log::info("Minecraft water, last 5 s: {} sections with water, {} water boxes, {} pieces on, {} kept off for reuse; {} created, {} reused{}",
-			gWater.size(), boxes, gActive, gFreeCount, std::exchange(gCreated, 0), std::exchange(gReused, 0),
+		std::size_t boxes = 0, drawn = 0, swim = 0;
+		for (const auto& [key, section] : gWater)
+			for (const auto& placed : section.boxes) {
+				++boxes;
+				const auto [d, s] = Loaded(placed.objects);
+				drawn += d;
+				swim += s;
+			}
+		SKSE::log::info("Minecraft water, last 5 s: {} sections with water, {} water boxes, {} pieces on ({} drawn, {} with their swim box), {} kept off for reuse; {} created, {} reused{}",
+			gWater.size(), boxes, gActive, drawn, swim, gFreeCount, std::exchange(gCreated, 0), std::exchange(gReused, 0),
 			gRefused ? fmt::format("; {} pieces refused, {} boxes still not made", std::exchange(gRefused, 0), unplaced) : "");
 	}
 

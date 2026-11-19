@@ -284,6 +284,10 @@ public final class TerrainSender {
 					if (!isWater(level, pos.set(bx + x, by + y, bz + z))) continue;
 					int bottom = y;
 					while (y + 1 < 16 && isWater(level, pos.set(bx + x, by + y + 1, bz + z))) y++;
+					// The box may reach down into solid blocks under the water (harmless: he cannot be there), so a lake whose
+					// floor is uneven still merges into a few boxes (owner's test of 0.41: 1,191 boxes in 18 sections, one per
+					// floor height). It stops above air, so a cave under the water stays dry.
+					while (bottom > 0 && isSolid(level, pos.set(bx + x, by + bottom - 1, bz + z))) bottom--;
 					int topBlock = by + y;
 					if (y == 15)
 						while (topBlock + 1 < by + 16 + SURFACE_SCAN && isWater(level, pos.set(bx + x, topBlock + 1, bz + z))) topBlock++;
@@ -324,6 +328,12 @@ public final class TerrainSender {
 
 	private static boolean isWater(ClientLevel level, BlockPos pos) {
 		return level.getFluidState(pos).is(FluidTags.WATER);
+	}
+
+	/** Not air and holding no fluid: water may reach into it without wetting anywhere he can stand. */
+	private static boolean isSolid(ClientLevel level, BlockPos pos) {
+		BlockState state = level.getBlockState(pos);
+		return !state.isAir() && state.getFluidState().isEmpty() && !state.getCollisionShape(level, pos).isEmpty();
 	}
 
 	// Section key: 22 bits x, 20 bits y, 22 bits z (signed), like Minecraft's SectionPos.asLong.
@@ -410,7 +420,7 @@ public final class TerrainSender {
 						for (int xx = x; xx < x + (b[3] - b[0]) / 16; xx++)
 							for (int zz = z; zz < z + (b[5] - b[2]) / 16; zz++) {
 								boolean inTank = xx >= at.getX() + 7 && xx <= at.getX() + 8 && zz >= at.getZ() - 1 && zz <= at.getZ();
-								if (inTank && y == at.getY() && b[4] - b[1] == 30) tankColumns++;
+								if (inTank && cy * 256 + b[4] == at.getY() * 16 + 30 && cy * 256 + b[1] <= at.getY() * 16) tankColumns++;  // surface 8/9 above the second layer; the floor may reach into the glass below
 								else wrongWater++;
 							}
 					}
