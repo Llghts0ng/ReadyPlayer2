@@ -37,9 +37,11 @@ public final class DragonbornVisit {
 		Vec3 before = player.position();
 		player.setPos(v.x(), v.y(), v.z());
 		player.setDeltaMovement(player.position().subtract(before));  // this tick's movement, for Minecraft's walk animation and sounds
-		player.setYRot(v.yaw());
-		player.setYHeadRot(v.yaw());
-		player.setYBodyRot(v.yaw());
+		// Skyrim's heading can pass 360 degrees (log of the 5d-7b test: 502 then 209); turn the shortest way from where he faces.
+		float yaw = player.getYRot() + net.minecraft.util.Mth.wrapDegrees(v.yaw() - player.getYRot());
+		player.setYRot(yaw);
+		player.setYHeadRot(yaw);
+		player.setYBodyRot(yaw);
 		player.setXRot(Math.max(-90.0F, Math.min(90.0F, v.pitch())));
 		player.setOnGround((v.flags() & DV_STANDING) != 0);
 		player.setShiftKeyDown((v.flags() & DV_SNEAKING) != 0);
