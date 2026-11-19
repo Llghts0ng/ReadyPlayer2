@@ -67,7 +67,8 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
    registries); untextured models give 0/0 texture coordinates (written as 0); run it with the cache folder as working
    folder, since Minecraft's logger creates a `logs\` folder where it runs.
 6. **Side-by-side tests:** Minecraft pauses (and blurs behind the pause menu) when its window is not in front in single
-   player. The owner presses F3+P once to turn that off.
+   player. Since November 18 the mod skips that pause whenever Skyrim is connected (`PauseWhileAwayMixin`); never ask the
+   owner for F3+P or other F-key combinations (they do not work on the owner's keyboard).
 7. **Skyrim in the background** runs at 10 frames a second unless something asks for full rate (`WantsFullRate` in
    `plugin.cpp`); anything streaming from Skyrim must ask.
 

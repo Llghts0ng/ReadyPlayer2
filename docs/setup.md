@@ -75,7 +75,7 @@ part alone, and every pitfall found so far, is in `docs/dev-notes.md`.
 1. `scripts\make-desktop-shortcuts.ps1` once: numbered Desktop shortcuts **RP2 1 - Hub**, **RP2 2 - Minecraft test**,
    **RP2 3 - Skyrim test** (re-run it if the folder moves).
 2. Start them in that order (Steam must be signed in for RP2 3; the shortcut installs the newest built plugin first).
-3. In the Minecraft test world press F3+P once (stops pausing when its window is not in front).
+3. Nothing to press: Minecraft no longer pauses when its window is not in front while Skyrim is connected (the mod does it).
 4. Test keys and commands: `docs/test-keys.md`. Logs after a test: `scripts\collect-logs.ps1`.
 
 The Minecraft test client is separate from your normal `.minecraft` (worlds and settings in `adapters\minecraft\run\`)

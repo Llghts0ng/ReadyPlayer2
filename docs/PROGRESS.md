@@ -95,7 +95,7 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries.
 
 1. [ ] **5d-7b, the Dragonborn walks in Minecraft (J, plugin 0.31).** RP2 2 (Minecraft): open your world, type
-   `/dragonborn` in chat, press F5 to see your player from behind, F3+P once. Put the Minecraft and Skyrim windows side by
+   `/dragonborn` in chat, press F5 to see your player from behind. Put the Minecraft and Skyrim windows side by
    side. RP2 3 (Skyrim): load a save, J, then walk, run, jump, sneak and turn in Skyrim. Expected: in Minecraft the
    Dragonborn moves the same way at the same place, animated. Note: only about 16 blocks around the start are solid yet
    (5d-7c), so stay near. J brings you back; do not save there.

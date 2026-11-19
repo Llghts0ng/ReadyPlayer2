@@ -38,7 +38,7 @@ While Steve is shown his keys are Minecraft's: Ctrl = sprint, Shift = sneak, F5 
 | `/bridge travel away` or `back` | Send the Skyrim character to the safe home, or back | 3 |
 | `/bridge portal skyrim` | A trip to Skyrim | 4a |
 
-Minecraft's own keys that tests use: F5 = first or third person, F3+P = stop pausing when the window is not in front.
+Minecraft's own keys that tests use: F5 = first or third person. Minecraft does not pause behind Skyrim's window while Skyrim is connected (the mod handles it; no F3+P needed).
 
 ## Logs (what to send back)
 
