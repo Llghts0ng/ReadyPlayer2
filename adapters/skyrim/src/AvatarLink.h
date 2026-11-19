@@ -48,6 +48,9 @@ namespace AvatarLink
 		kTerrainStart = 20,    // TerrainStart
 		kTerrainSection = 21,  // TerrainSection, then boxCount TerrainBox
 		kTerrainEnd = 22,      // u32 request, u32 sections sent
+		// Step 5d-7c: after the end, while he is there, more kTerrainSection messages (new in range, or a block changed:
+		// replace what is there) and kTerrainDrop for a section left far behind.
+		kTerrainDrop = 23,     // TerrainDrop
 	};
 	struct TerrainStart
 	{
@@ -68,6 +71,10 @@ namespace AvatarLink
 		std::int16_t x0, y0, z0, x1, y1, z1;
 	};
 	static_assert(sizeof(TerrainBox) == 12);
+	struct TerrainDrop
+	{
+		std::int32_t sectionX, sectionY, sectionZ;
+	};
 	struct TerrainMessage
 	{
 		std::uint32_t             type;  // TerrainType

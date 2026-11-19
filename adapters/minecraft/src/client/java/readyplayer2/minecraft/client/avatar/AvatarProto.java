@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 19;  // 19: our keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for our player (5d-7b); 17: terrain (5d-7a)
+	public static final int VERSION = 20;  // 20: terrain kept up, REN_TERRAIN_DROP (5d-7c); 19: our keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for our player (5d-7b); 17: terrain (5d-7a)
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -141,7 +141,10 @@ public final class AvatarProto {
 	// then one REN_TERRAIN_SECTION per chunk section {i32 sectionX, sectionY, sectionZ; u32 boxCount} + boxCount boxes
 	// {i16 x0, y0, z0, x1, y1, z1} in sixteenths of a block relative to the section's lowest corner, then
 	// REN_TERRAIN_END {u32 request, u32 sections}.
-	public static final int REN_TERRAIN_START = 20, REN_TERRAIN_SECTION = 21, REN_TERRAIN_END = 22;
+	// Step 5d-7c: after the answer, while he is there, more REN_TERRAIN_SECTION messages (a section new in range, or sent again
+	// because a block changed: Skyrim replaces what it had), and REN_TERRAIN_DROP {i32 sectionX, sectionY, sectionZ} for a
+	// section left far behind.
+	public static final int REN_TERRAIN_START = 20, REN_TERRAIN_SECTION = 21, REN_TERRAIN_END = 22, REN_TERRAIN_DROP = 23;
 
 	public static final int PART_HEAD = 1, PART_BODY = 2, PART_RIGHT_ARM = 3, PART_LEFT_ARM = 4, PART_RIGHT_LEG = 5, PART_LEFT_LEG = 6;
 }

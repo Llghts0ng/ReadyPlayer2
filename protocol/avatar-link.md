@@ -160,7 +160,7 @@ Skyrim's live third-person skeleton has about 50 nodes (about 1.6 KB a frame); n
 ## 9. Transport
 
 - **On one PC:** shared memory, one pose slot per direction (newest pose only), in the Minecraft-Skyrim link (`AvatarProto.java`,
-  `AvatarLink.cpp`, version 18 (17 adds Minecraft's terrain for the Dragonborn, step 5d-7a: message kinds 20 to 22 in the message ring; 18, step 5d-7b: a slot saying where Skyrim's movement has put the Dragonborn, which Minecraft's player follows): Skyrim to Minecraft since 5d-3, Minecraft to Skyrim since 5d-5; since 5d-5b the Minecraft slot also carries overlay flags, 1 for the red hurt flash and 2 for the white flash). Appearance files are written
+  `AvatarLink.cpp`, version 20 (17 adds Minecraft's terrain for the Dragonborn, step 5d-7a: message kinds 20 to 22 in the message ring; 18, step 5d-7b: a slot saying where Skyrim's movement has put the Dragonborn, which Minecraft's player follows; 19, step 5d-7b2: Minecraft's keys and mouse for him; 20, step 5d-7c: the terrain is kept up as he walks, sections resent when a block changes, and message kind 23 drops a section left behind): Skyrim to Minecraft since 5d-3, Minecraft to Skyrim since 5d-5; since 5d-5b the Minecraft slot also carries overlay flags, 1 for the red hurt flash and 2 for the white flash). Appearance files are written
   to the cache folder; the sender announces the file's path and revision in its pose slot.
 - **Between players:** through the nexus (later): descriptions and pose frames only, never appearance files.
 

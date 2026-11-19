@@ -27,7 +27,8 @@
 		"ModelPartAccessor",
 		"PlayerTravelMixin",
 		"KeyboardHandlerMixin",
-		"MouseTurnMixin"
+		"MouseTurnMixin",
+		"TerrainChangeMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

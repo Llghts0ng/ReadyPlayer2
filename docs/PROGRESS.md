@@ -26,8 +26,9 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   are removed. Branch `dragonborn-ground-check` (5d-5c plus 5d-0) is tested and ready for the owner to merge.
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
   time"; option A DECIDED). **Now:** 5d-7a, 5d-7b and 5d-7b2 passed (Minecraft's window plays him with Skyrim's keys and
-  movement); next 5d-7c (new sections as he walks, changed blocks resent), then water, then the Skyrim multiplayer layer.
-- Current versions: Skyrim plugin 0.32 (branch `minecraft-terrain`), avatar link 19, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+  movement); 5d-7c (new sections as he walks, changed blocks resent) is built and waits for the owner's test; then
+  water, then the Skyrim multiplayer layer.
+- Current versions: Skyrim plugin 0.33 (branch `minecraft-terrain`), avatar link 20, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -66,7 +67,11 @@ Step 5 (avatar rendering):
   that its a pass"; plugin 0.32, link 19):** with Minecraft's window in front, Skyrim's own movement keys and the mouse go
   to Skyrim (`DragonbornControls.cpp` and `.java`); Minecraft's camera follows Skyrim's. Other keys and the mouse buttons
   stay Minecraft's for now (PROPOSED). Later improvement: the look lags on fast mouse moves (each turn goes to Skyrim and
-  back before Minecraft shows it). Then 5d-7c, then water (research first).
+  back before Minecraft shows it). **5d-7c built (plugin 0.33, link 20; waiting for the owner's test):** while he is
+  there, Minecraft sends sections that come into range (5 high now: 2 below his feet to 2 above), resends a section when
+  a block in it changes (`TerrainChangeMixin`), and drops sections 2 away; Skyrim swaps only the boxes that differ, keeps
+  old ones until the new ones are solid, and holds him at his last safe spot if he reaches a section not yet there.
+  Then water (research first).
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
@@ -98,6 +103,11 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
+0. [ ] **5d-7c, the ground keeps up (J, plugin 0.33).** RP2 2 (Minecraft): open your world, `/dragonborn`, F5. RP2 3
+   (Skyrim): load a save, press J, then click into Minecraft's window. (a) Walk one way for a long time (100 blocks or
+   more), over hills and down into a valley: he must never fall through the ground, and should not freeze. (b) Break a
+   block next to him and walk into the hole; place a block and walk into it. Expected: the hole is there in Skyrim too
+   and the new block stops him. Say if he ever froze for a moment, fell, or walked through something.
 1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
 2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or

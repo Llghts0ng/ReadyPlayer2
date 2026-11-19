@@ -13,6 +13,11 @@
 // from the importer's set of boxes in power-of-two sizes (1/16 block to 16 blocks per side). Objects can only be scaled
 // evenly, so each box is covered by at most 2 pieces per side (overlapping is fine for collision).
 //
+// Step 5d-7c (keeping up): while he is there, Minecraft sends sections that come into range as he walks, sends a section
+// again when a block in it changes, and drops sections left far behind. Each section's objects are kept apart: on a
+// change only the boxes that differ are swapped, and the old ones stay until the new ones are solid. If he ever reaches a
+// section that has not arrived yet, he is held at his last safe spot until it has.
+//
 // TEST (TEMPORARY, J key): J asks Minecraft for its terrain, moves the player into the space onto Minecraft's player's
 // spot, and holds him there until the boxes have loaded. J again removes the boxes and brings him back where he was.
 // The boxes are visible (sampled stone, tiled) so the owner can compare the shapes with Minecraft; Shift+J hides or shows
@@ -49,12 +54,33 @@ namespace McBlockCollision
 		std::uint32_t                    gRequest = 0;
 		Clock::time_point                gSince;
 		AvatarLink::TerrainStart         gStart{};
-		std::vector<std::pair<AvatarLink::TerrainSection, std::vector<AvatarLink::TerrainBox>>> gSections;
+		using SectionKey = std::tuple<int, int, int>;  // chunk section (Minecraft blocks / 16)
+		std::map<SectionKey, std::vector<AvatarLink::TerrainBox>> gSections;  // arrived before he is in the space
 		RE::NiPoint3                     gTarget;  // his feet in the space
 		float                            gHeading = 0.0f;
-		std::vector<RE::ObjectRefHandle> gShown, gPending;
 		RE::ObjectRefHandle              gReturn;  // XMarker where he stood before J
-		std::size_t                      gBoxes = 0;
+
+		// Step 5d-7c (keeping up): what is placed, per chunk section, so that a section can be replaced when a block in it
+		// changes (only the boxes that differ are swapped) or dropped when he has left it far behind.
+		struct Placed
+		{
+			AvatarLink::TerrainBox           box;
+			std::vector<RE::ObjectRefHandle> objects;
+		};
+		struct Section
+		{
+			std::vector<Placed>              boxes;
+			std::vector<RE::ObjectRefHandle> pending;   // placed, collision not loaded yet
+			std::vector<RE::ObjectRefHandle> retiring;  // replaced boxes: removed once pending is empty, so there is no gap
+			Clock::time_point                changed;
+			bool                             solid = false;  // its first boxes have their collision (safe to walk into)
+		};
+		std::map<SectionKey, Section> gWorld;
+		std::size_t                   gObjects = 0, gMissing = 0;
+		bool                          gSolidDirty = false;
+		RE::NiPoint3                  gSafe;  // his last spot with solid sections under and around his feet
+		// For the log, every 5 seconds.
+		std::size_t gNewSections = 0, gChangedSections = 0, gDroppedSections = 0, gKeptBoxes = 0, gNewBoxes = 0, gOldBoxes = 0, gHeldFrames = 0;
 
 		// Owner's decisions (November 18, 2026, after the 5d-7a test): the Dragonborn's jump reaches Minecraft's height while
 		// he is in Minecraft (Minecraft's world rule: a player jumps onto one block; Skyrim's own jump of about 76 units, 1.09
@@ -386,9 +412,11 @@ namespace McBlockCollision
 		// Hidden objects keep their collision: only drawing is switched off.
 		void ApplyVisibility()
 		{
-			for (const auto& handle : gShown)
-				if (auto ref = handle.get())
-					if (auto* node = ref->Get3D()) node->CullNode(!gBoxesVisible);
+			for (const auto& [key, section] : gWorld)
+				for (const auto& placed : section.boxes)
+					for (const auto& handle : placed.objects)
+						if (auto ref = handle.get())
+							if (auto* node = ref->Get3D()) node->CullNode(!gBoxesVisible);
 		}
 
 		RE::TESObjectCELL* SpaceCell() { return RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESObjectCELL>(kSpaceCellLocalId, kPlugin); }
@@ -418,66 +446,171 @@ namespace McBlockCollision
 		// Minecraft sixteenths relative to the anchor -> Skyrim units in the space.
 		RE::NiPoint3 ToSpace(double a_x16, double a_y16, double a_z16) { return McSpace::McToSky(a_x16 / 16.0, a_y16 / 16.0, a_z16 / 16.0); }
 
-		void RemoveShown()
+		void Delete(const RE::ObjectRefHandle& a_handle)
 		{
-			for (const auto& handle : gShown) {
-				if (auto ref = handle.get()) {
-					ref->Disable();
-					ref->SetDelete(true);
-				}
+			if (auto ref = a_handle.get()) {
+				ref->Disable();
+				ref->SetDelete(true);
+				if (gObjects > 0) --gObjects;
 			}
-			gShown.clear();
-			gPending.clear();
-			gBoxes = 0;
+		}
+
+		// A section's corner relative to the anchor, in sixteenths.
+		std::array<int, 3> Origin(const SectionKey& a_key)
+		{
+			const auto [x, y, z] = a_key;
+			return { (x * 16 - gStart.anchorX) * 16, (y * 16 - gStart.anchorY) * 16, (z * 16 - gStart.anchorZ) * 16 };
+		}
+
+		// One box from Minecraft as objects from our set (at most 2 pieces per side).
+		void PlaceBox(RE::PlayerCharacter* a_player, const std::array<int, 3>& a_o, Placed& a_placed, std::vector<RE::ObjectRefHandle>& a_pending)
+		{
+			static std::vector<std::pair<int, int>> px, py, pz;
+			const auto& b = a_placed.box;
+			Cover(a_o[0] + b.x0, a_o[0] + b.x1, px);  // Skyrim x = Minecraft x
+			Cover(a_o[2] + b.z0, a_o[2] + b.z1, pz);  // Skyrim y = Minecraft -z
+			Cover(a_o[1] + b.y0, a_o[1] + b.y1, py);  // Skyrim z = Minecraft y
+			for (const auto& [sx, kx] : px)
+				for (const auto& [sz, kz] : pz)
+					for (const auto& [sy, ky] : py) {
+						auto* form = gObjects < kMaxObjects ? BoxForm(kx, kz, ky) : nullptr;
+						if (!form) {
+							++gMissing;
+							continue;
+						}
+						auto ref = a_player->PlaceObjectAtMe(form, false);  // not persistent
+						if (!ref) continue;
+						ref->SetAngle({ 0.0f, 0.0f, 0.0f });
+						// Each box mesh is centred on its origin.
+						ref->SetPosition(ToSpace(sx + (1 << kx) * 0.5, sy + (1 << ky) * 0.5, sz + (1 << kz) * 0.5));
+						ref->Update3DPosition(true);
+						a_placed.objects.push_back(ref->GetHandle());
+						a_pending.push_back(ref->GetHandle());
+						++gObjects;
+					}
+		}
+
+		bool SameBox(const AvatarLink::TerrainBox& a, const AvatarLink::TerrainBox& b) { return std::memcmp(&a, &b, sizeof(a)) == 0; }
+
+		// A section arrived: new, or sent again because a block in it changed. Boxes that are still the same keep their
+		// objects; new ones are placed; the ones that went away are removed once the new ones are solid.
+		void SetSection(RE::PlayerCharacter* a_player, const SectionKey& a_key, const std::vector<AvatarLink::TerrainBox>& a_boxes)
+		{
+			auto [it, isNew] = gWorld.try_emplace(a_key);
+			Section&            section = it->second;
+			std::vector<Placed> old = std::move(section.boxes);
+			std::vector<bool>   kept(old.size(), false);
+			section.boxes.clear();
+			const auto origin = Origin(a_key);
+			for (const auto& b : a_boxes) {
+				bool found = false;
+				for (std::size_t j = 0; j < old.size() && !found; ++j) {
+					if (kept[j] || !SameBox(old[j].box, b)) continue;
+					kept[j] = found = true;
+					section.boxes.push_back(std::move(old[j]));
+					++gKeptBoxes;
+				}
+				if (found) continue;
+				Placed placed{ b, {} };
+				PlaceBox(a_player, origin, placed, section.pending);
+				section.boxes.push_back(std::move(placed));
+				++gNewBoxes;
+			}
+			for (std::size_t j = 0; j < old.size(); ++j) {
+				if (kept[j]) continue;
+				section.retiring.insert(section.retiring.end(), old[j].objects.begin(), old[j].objects.end());
+				++gOldBoxes;
+			}
+			section.changed = Clock::now();
+			++(isNew ? gNewSections : gChangedSections);
+			gSolidDirty = true;
+		}
+
+		void DropSection(const SectionKey& a_key)
+		{
+			auto it = gWorld.find(a_key);
+			if (it == gWorld.end()) return;
+			for (const auto& placed : it->second.boxes)
+				for (const auto& handle : placed.objects) Delete(handle);
+			for (const auto& handle : it->second.retiring) Delete(handle);
+			gWorld.erase(it);
+			++gDroppedSections;
+			gSolidDirty = true;
+		}
+
+		// Every frame: objects whose collision has loaded leave the pending lists (hidden if the boxes are hidden), and
+		// replaced boxes are removed once their section's new ones are solid (or after a second, whatever happens).
+		std::size_t Maintain()
+		{
+			using namespace std::chrono_literals;
+			std::size_t pending = 0;
+			const auto  now = Clock::now();
+			for (auto& [key, section] : gWorld) {
+				std::erase_if(section.pending, [](const RE::ObjectRefHandle& a_handle) {
+					auto ref = a_handle.get();
+					if (!ref) return true;
+					auto* node = ref->Get3D();
+					if (!node) return false;
+					node->CullNode(!gBoxesVisible);
+					return true;
+				});
+				if (section.pending.empty() || now - section.changed > 1s) {
+					section.solid = true;
+					for (const auto& handle : section.retiring) Delete(handle);
+					section.retiring.clear();
+				}
+				pending += section.pending.size();
+			}
+			if (gSolidDirty) {
+				gSolid.clear();
+				for (const auto& [key, section] : gWorld) {
+					const auto o = Origin(key);
+					for (const auto& placed : section.boxes) {
+						const auto& b = placed.box;
+						gSolid.push_back({ o[0] + b.x0, o[1] + b.y0, o[2] + b.z0, o[0] + b.x1, o[1] + b.y1, o[2] + b.z1 });
+					}
+				}
+				gSolidDirty = false;
+			}
+			return pending;
+		}
+
+		void RemoveAll()
+		{
+			for (const auto& [key, section] : gWorld) {
+				for (const auto& placed : section.boxes)
+					for (const auto& handle : placed.objects) Delete(handle);
+				for (const auto& handle : section.retiring) Delete(handle);
+			}
+			gWorld.clear();
+			gObjects = 0;
 			gSolid.clear();
+			gSolidDirty = false;
 			gLiftTo = kNoLift;
+		}
+
+		std::size_t BoxCount()
+		{
+			std::size_t n = 0;
+			for (const auto& [key, section] : gWorld) n += section.boxes.size();
+			return n;
 		}
 
 		void PlaceAll(RE::PlayerCharacter* a_player)
 		{
 			const auto start = Clock::now();
-			std::vector<std::pair<int, int>> px, py, pz;
-			std::size_t missing = 0;
-			for (const auto& [section, boxes] : gSections) {
-				// The section's corner relative to the anchor, in sixteenths.
-				const int ox = (section.sectionX * 16 - gStart.anchorX) * 16;
-				const int oy = (section.sectionY * 16 - gStart.anchorY) * 16;
-				const int oz = (section.sectionZ * 16 - gStart.anchorZ) * 16;
-				for (const auto& b : boxes) {
-					++gBoxes;
-					gSolid.push_back({ ox + b.x0, oy + b.y0, oz + b.z0, ox + b.x1, oy + b.y1, oz + b.z1 });
-					Cover(ox + b.x0, ox + b.x1, px);  // Skyrim x = Minecraft x
-					Cover(oz + b.z0, oz + b.z1, pz);  // Skyrim y = Minecraft -z
-					Cover(oy + b.y0, oy + b.y1, py);  // Skyrim z = Minecraft y
-					for (const auto& [sx, kx] : px)
-						for (const auto& [sz, kz] : pz)
-							for (const auto& [sy, ky] : py) {
-								if (gShown.size() >= kMaxObjects) {
-									++missing;
-									continue;
-								}
-								auto* form = BoxForm(kx, kz, ky);
-								if (!form) {
-									++missing;
-									continue;
-								}
-								auto ref = a_player->PlaceObjectAtMe(form, false);  // not persistent
-								if (!ref) continue;
-								ref->SetAngle({ 0.0f, 0.0f, 0.0f });
-								// Each box mesh is centred on its origin.
-								ref->SetPosition(ToSpace(sx + (1 << kx) * 0.5, sy + (1 << ky) * 0.5, sz + (1 << kz) * 0.5));
-								ref->Update3DPosition(true);
-								gShown.push_back(ref->GetHandle());
-								gPending.push_back(ref->GetHandle());
-							}
-				}
-			}
+			gMissing = 0;
+			for (const auto& [key, boxes] : gSections) SetSection(a_player, key, boxes);
+			gSections.clear();
+			gNewSections = gKeptBoxes = gNewBoxes = gOldBoxes = 0;
 			const auto ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
-			SKSE::log::info("Minecraft terrain: {} sections, {} boxes from Minecraft, placed as {} objects in {:.1f} ms{}", gSections.size(), gBoxes,
-				gShown.size(), ms, missing ? fmt::format(" ({} pieces NOT placed: box forms missing or over {} objects)", missing, kMaxObjects) : "");
+			SKSE::log::info("Minecraft terrain: {} sections, {} boxes from Minecraft, placed as {} objects in {:.1f} ms{}", gWorld.size(), BoxCount(), gObjects, ms,
+				gMissing ? fmt::format(" ({} pieces NOT placed: box forms missing or over {} objects)", gMissing, kMaxObjects) : "");
 		}
 
-		bool ReadMessages()  // true when the whole answer to our request has arrived
+		// Reads what Minecraft sent. Before he is in the space (a_live false) sections are kept in gSections; once he is
+		// there (step 5d-7c) they are placed, replaced or dropped at once. True when the whole first answer has arrived.
+		bool ReadMessages(RE::PlayerCharacter* a_player, bool a_live)
 		{
 			std::vector<AvatarLink::TerrainMessage> messages;
 			AvatarLink::TakeTerrain(messages);
@@ -486,7 +619,7 @@ namespace McBlockCollision
 				if (m.type == AvatarLink::kTerrainStart && m.payload.size() >= sizeof(AvatarLink::TerrainStart)) {
 					AvatarLink::TerrainStart s;
 					std::memcpy(&s, m.payload.data(), sizeof(s));
-					if (s.request != gRequest) continue;
+					if (s.request != gRequest || a_live) continue;
 					gStart = s;
 					gSections.clear();
 				} else if (m.type == AvatarLink::kTerrainSection && m.payload.size() >= sizeof(AvatarLink::TerrainSection) && gStart.request == gRequest) {
@@ -495,7 +628,15 @@ namespace McBlockCollision
 					const std::size_t have = (m.payload.size() - sizeof(s)) / sizeof(AvatarLink::TerrainBox);
 					std::vector<AvatarLink::TerrainBox> boxes(std::min<std::size_t>(s.boxCount, have));
 					if (!boxes.empty()) std::memcpy(boxes.data(), m.payload.data() + sizeof(s), boxes.size() * sizeof(AvatarLink::TerrainBox));
-					gSections.emplace_back(s, std::move(boxes));
+					const SectionKey key{ s.sectionX, s.sectionY, s.sectionZ };
+					if (a_live) SetSection(a_player, key, boxes);
+					else gSections[key] = std::move(boxes);
+				} else if (m.type == AvatarLink::kTerrainDrop && m.payload.size() >= sizeof(AvatarLink::TerrainDrop) && gStart.request == gRequest) {
+					AvatarLink::TerrainDrop d;
+					std::memcpy(&d, m.payload.data(), sizeof(d));
+					const SectionKey key{ d.sectionX, d.sectionY, d.sectionZ };
+					if (a_live) DropSection(key);
+					else gSections.erase(key);
 				} else if (m.type == AvatarLink::kTerrainEnd && m.payload.size() >= 4) {
 					std::uint32_t request;
 					std::memcpy(&request, m.payload.data(), 4);
@@ -503,6 +644,20 @@ namespace McBlockCollision
 				}
 			}
 			return done;
+		}
+
+		// Step 5d-7c: the sections around his feet (his own and the one below) are there and solid. If he has reached one
+		// that has not arrived yet (Minecraft is slower than his feet), he is held at his last safe spot until it has.
+		bool GroundReady(const RE::NiPoint3& a_p)
+		{
+			const auto mc = McSpace::SkyToMc(a_p);
+			const int  x = int(std::floor(mc.x + gStart.anchorX)) >> 4, z = int(std::floor(mc.z + gStart.anchorZ)) >> 4;
+			const int  y = int(std::floor(mc.y + gStart.anchorY)) >> 4, below = int(std::floor(mc.y + gStart.anchorY - 1.0)) >> 4;
+			for (const int sy : { y, below }) {
+				auto it = gWorld.find({ x, sy, z });
+				if (it == gWorld.end() || !it->second.solid) return false;
+			}
+			return true;
 		}
 
 		void Begin(RE::PlayerCharacter* a_player)
@@ -529,7 +684,7 @@ namespace McBlockCollision
 
 		void End(RE::PlayerCharacter* a_player)
 		{
-			RemoveShown();
+			RemoveAll();
 			SetJump(false);
 			FitBody(a_player, false);
 			AvatarLink::WriteDragonVisit({});  // flags 0: Minecraft's player moves by itself again
@@ -552,7 +707,7 @@ namespace McBlockCollision
 			const auto waited = Clock::now() - gSince;
 			switch (gState) {
 			case State::kWaiting:
-				if (ReadMessages()) {
+				if (ReadMessages(a_player, false)) {
 					gTarget = McSpace::McToSky(gStart.feetX - gStart.anchorX, gStart.feetY - gStart.anchorY + 0.02, gStart.feetZ - gStart.anchorZ);
 					gHeading = (gStart.yaw - 180.0f) / 57.2957795f;
 					if (auto* xmarker = RE::TESForm::LookupByID<RE::TESBoundObject>(kXMarker)) {
@@ -586,15 +741,13 @@ namespace McBlockCollision
 			case State::kHolding:
 				// Held on Minecraft's spot until every box has its collision, so he cannot fall through.
 				a_player->SetPosition(gTarget, true);
-				std::erase_if(gPending, [](const RE::ObjectRefHandle& a_handle) {
-					auto ref = a_handle.get();
-					return !ref || ref->Get3D() != nullptr;
-				});
-				if (gPending.empty() || waited > std::chrono::seconds(5)) {
+				if (const auto pending = Maintain(); pending == 0 || waited > std::chrono::seconds(5)) {
 					gState = State::kIn;
-					SKSE::log::info("Minecraft terrain: {} objects loaded with their collision {} ms after placing{}; he is free to move", gShown.size() - gPending.size(),
-						std::chrono::duration_cast<std::chrono::milliseconds>(waited).count(), gPending.empty() ? "" : " (some NOT loaded after 5 s)");
+					SKSE::log::info("Minecraft terrain: {} objects loaded with their collision {} ms after placing{}; he is free to move", gObjects - pending,
+						std::chrono::duration_cast<std::chrono::milliseconds>(waited).count(), pending == 0 ? "" : " (some NOT loaded after 5 s)");
 					gSince = Clock::now();
+					gSafe = gTarget;
+					gNewSections = gChangedSections = gDroppedSections = gKeptBoxes = gNewBoxes = gOldBoxes = gHeldFrames = 0;
 					ApplyVisibility();
 					SetJump(true);
 					FitBody(a_player, true);
@@ -606,7 +759,17 @@ namespace McBlockCollision
 				break;
 			case State::kIn:
 				{
-					const auto p = a_player->GetPosition();
+					// Step 5d-7c: sections new in range, changed, or left behind.
+					ReadMessages(a_player, true);
+					Maintain();
+					auto p = a_player->GetPosition();
+					if (GroundReady(p)) gSafe = p;
+					else {
+						if (gHeldFrames++ == 0)
+							SKSE::log::info("Minecraft terrain: he reached a section that has not arrived yet; held at his last safe spot until it has");
+						a_player->SetPosition(gSafe, true);
+						p = gSafe;
+					}
 					auto*      controller = a_player->GetCharController();
 					const bool standing = controller && controller->flags.any(RE::CHARACTER_FLAGS::kSupport);
 					ReportBlocked(a_player, standing);
@@ -635,6 +798,11 @@ namespace McBlockCollision
 					const auto mc = McSpace::SkyToMc(p);
 					SKSE::log::info("Minecraft terrain, last 5 s: feet at Minecraft ({:.2f}, {:.2f}, {:.2f}), {}, {} step-ups", mc.x + gStart.anchorX, mc.y + gStart.anchorY,
 						mc.z + gStart.anchorZ, standing ? "standing" : "in the air", std::exchange(gSteps, 0));
+					SKSE::log::info("Minecraft terrain, last 5 s: {} new sections, {} changed ({} boxes kept, {} placed, {} removed), {} dropped; {} sections, {} objects now{}{}",
+						std::exchange(gNewSections, 0), std::exchange(gChangedSections, 0), std::exchange(gKeptBoxes, 0), std::exchange(gNewBoxes, 0), std::exchange(gOldBoxes, 0),
+						std::exchange(gDroppedSections, 0), gWorld.size(), gObjects, gHeldFrames ? fmt::format("; held {} frames waiting for a section", gHeldFrames) : "",
+						gMissing ? fmt::format("; {} pieces NOT placed (over {} objects)", gMissing, kMaxObjects) : "");
+					gHeldFrames = 0;
 				}
 				break;
 			default: break;

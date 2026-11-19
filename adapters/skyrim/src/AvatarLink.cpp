@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 19;  // 19: Minecraft's keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for Minecraft's player (5d-7b); 17: terrain
+		constexpr std::uint32_t kVersion = 20;  // 20: terrain kept up as he walks, kTerrainDrop (5d-7c); 19: Minecraft's keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for Minecraft's player (5d-7b); 17: terrain
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -317,7 +317,8 @@ namespace AvatarLink
 			case kHand: OnHand(payload, bytes); break;
 			case kTerrainStart:
 			case kTerrainSection:
-			case kTerrainEnd: gTerrain.push_back({ type, std::vector<std::uint8_t>(payload, payload + bytes) }); break;
+			case kTerrainEnd:
+			case kTerrainDrop: gTerrain.push_back({ type, std::vector<std::uint8_t>(payload, payload + bytes) }); break;
 			default: ++gOtherMessages; break;
 			}
 			tail += (8ull + bytes + 7) & ~7ull;
