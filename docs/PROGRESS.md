@@ -123,7 +123,7 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-8b, water border test (plugin 0.51).** On flat dry ground after J: P (Skyrim's own pieces), swim to the end of the row and back twice; then Shift+P (ours), the same. Claude compares the lost frames at the joins. Then the owner's idea: one big swim box that stays with him (see the history entry 44). Earlier, 0.50: RP2 2 (Minecraft, on a lake's shore) and RP2 3: J, then from
+1. [ ] **5d-8b, border test DONE (0.51: Skyrim's own water loses a frame at joins too); waiting for the owner's go for the big swim box.** Old text: On flat dry ground after J: P (Skyrim's own pieces), swim to the end of the row and back twice; then Shift+P (ours), the same. Claude compares the lost frames at the joins. Then the owner's idea: one big swim box that stays with him (see the history entry 44). Earlier, 0.50: RP2 2 (Minecraft, on a lake's shore) and RP2 3: J, then from
    Minecraft's window walk into the lake (jumping in is fine now), swim around, dive (not deeper than 16 blocks), a river,
    a one-block stream, a bucket-filled hole, a long coast walk. Say if he ever drops through. Claude reads the logs.
 2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
