@@ -29,15 +29,20 @@ namespace DragonbornControls
 		std::atomic_bool gFront{ true };
 		std::atomic_bool gMenuOpen{ false };
 
-		// The action Skyrim's control map gives this button in the input context Skyrim is in now (the top of its context stack:
-		// gameplay, or the open menu's). Empty if it gives none, as with Skyrim's own devices.
+		// The action Skyrim's control map gives this button now: the first input context, from the top of Skyrim's context stack
+		// down, that maps it. The inventory's own context maps no mouse movement; the item menus' context below it maps it to
+		// "Cursor" (controlmap.txt; owner's test of 0.73: asking only the top context, the pointer froze in the inventory).
+		// Empty if no context maps it.
 		RE::BSFixedString UserEvent(std::uint32_t a_id, RE::INPUT_DEVICE a_device)
 		{
 			auto* controls = RE::ControlMap::GetSingleton();
 			if (!controls) return {};
 			const auto& stack = controls->GetRuntimeData().contextPriorityStack;
-			const auto  context = stack.empty() ? RE::UserEvents::INPUT_CONTEXT_ID::kGameplay : stack.back();
-			const auto  name = controls->GetUserEventName(a_id, a_device, context);
+			for (auto i = stack.size(); i > 0; --i) {
+				const auto name = controls->GetUserEventName(a_id, a_device, stack[i - 1]);
+				if (!name.empty()) return RE::BSFixedString(std::string(name).c_str());
+			}
+			const auto name = controls->GetUserEventName(a_id, a_device, RE::UserEvents::INPUT_CONTEXT_ID::kGameplay);
 			return name.empty() ? RE::BSFixedString{} : RE::BSFixedString(std::string(name).c_str());
 		}
 

@@ -218,6 +218,11 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     them (`DragonbornControls.onMouseButton`); passed through as is, left click blocked. Menus drawn partly in 3D (skills,
     map) are not in the interface picture: `SkyrimInterface.cpp` sends the whole frame while one is open.
 
+40. **Skyrim's control map (6c-2, owner's test of 0.73):** readable as plain text inside `Skyrim - Interface.bsa`
+    (`grep -a`; the PC table is the one with keyboard codes such as `Forward 0x11`; the earlier tables are gamepads). Mouse
+    movement is button 0xA (Look in gameplay, Cursor in item menus, favourites, map and the cursor context); the inventory's
+    own context maps nothing, so an injected button's label must come from the first context down the stack that maps it.
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;
