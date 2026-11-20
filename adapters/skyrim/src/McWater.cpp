@@ -232,10 +232,26 @@ namespace McWater
 			}
 		}
 
+		// 0.57: the owner's test of 0.56 showed no exit recognised as the player's (FindCollidableRef never returned him),
+		// and the glide test crashed when the phantom was moved. Both are now looked at before acting: every exit while he
+		// is inside another live piece is sorted by what left (the player, another reference, or the Havok owner's type
+		// name), and the glide test logs the types it finds before it touches anything, inside __try.
+		const char* TypeNameGuarded(const void* a_object)
+		{
+			__try {
+				return a_object ? typeid(*static_cast<const RE::hkBaseObject*>(a_object)).name() : "nothing";
+			} __except (EXCEPTION_EXECUTE_HANDLER) {
+				return "unreadable";
+			}
+		}
+
+		std::mutex                         gKindsLock;
+		std::map<std::string, std::size_t> gExitKinds;  // what left a piece while he was inside another, last 5 s
+
 		void HookedExited(PlaceableWater* a_this, RE::hkpCollidable* a_collidable)
 		{
 			auto* player = RE::PlayerCharacter::GetSingleton();
-			if (a_collidable && player && RE::TESHavokUtilities::FindCollidableRef(*a_collidable) == player) {
+			if (a_collidable && player) {
 				const auto feet = player->GetPosition();
 				bool       inside = false;
 				{
@@ -244,9 +260,20 @@ namespace McWater
 						if ((!l.water || l.water != a_this) && std::fabs(feet.x - l.x) < l.half && std::fabs(feet.y - l.y) < l.half && feet.z < l.top) inside = true;
 				}
 				if (inside) {
-					++gSwallowed;
-					if (::GetCurrentThreadId() != gMainThread) ++gOffThread;
-					return;
+					auto*             ref = RE::TESHavokUtilities::FindCollidableRef(*a_collidable);
+					const std::string kind = ref == player ? std::string("the player") :
+					                         ref            ? fmt::format("reference {:08X}", ref->GetFormID()) :
+					                                          fmt::format("no reference, Havok owner {}", TypeNameGuarded(a_collidable->GetOwner()));
+					{
+						std::lock_guard lock(gKindsLock);
+						++gExitKinds[kind];
+					}
+					// The player, or (UNVERIFIED) his character controller's own phantom, which has no reference.
+					if (ref == player || (!ref && (kind.find("Char") != std::string::npos || kind.find("char") != std::string::npos))) {
+						++gSwallowed;
+						if (::GetCurrentThreadId() != gMainThread) ++gOffThread;
+						return;
+					}
 				}
 				++gPassed;
 			}
@@ -261,21 +288,50 @@ namespace McWater
 		}
 		std::size_t gNoSwimBox = 0;  // live pieces whose engine swim box was not found (last frame)
 
-		// 0.56 glide test: the piece's own Havok phantom (root collision object -> bhkSimpleShapePhantom -> hkpShapePhantom)
-		// is moved to him every frame under the physics world's write lock, so the swim volume itself follows him.
+
+		// The glide test's phantom move, guarded (0.56 crashed here).
+		bool SetPositionGuarded(RE::hkpShapePhantom* a_phantom, const RE::hkVector4& a_to)
+		{
+			__try {
+				a_phantom->SetPosition(a_to);
+				return true;
+			} __except (EXCEPTION_EXECUTE_HANDLER) {
+				return false;
+			}
+		}
+
+		bool gPhantomLogged = false, gPhantomBroken = false;
+
 		bool MovePhantom(RE::TESObjectREFR* a_ref, const RE::NiPoint3& a_to)
 		{
+			if (gPhantomBroken) return false;
 			auto* root = a_ref->Get3D();
 			auto* collision = root ? root->GetCollisionObject() : nullptr;
 			auto* body = collision ? collision->body.get() : nullptr;
-			auto* phantom = body ? static_cast<RE::hkpShapePhantom*>(body->referencedObject.get()) : nullptr;
+			auto* object = body ? body->referencedObject.get() : nullptr;
 			auto* cell = a_ref->GetParentCell();
 			auto* world = cell ? cell->GetbhkWorld() : nullptr;
-			if (!phantom || !world) return false;
+			if (!gPhantomLogged) {
+				gPhantomLogged = true;
+				SKSE::log::info("Minecraft water test: the piece's collision: root {}, collision object {}, body {}, Havok object {}, world {}",
+					root ? TypeNameGuarded(root) : "none", collision ? TypeNameGuarded(collision) : "none", body ? TypeNameGuarded(body) : "none",
+					object ? TypeNameGuarded(object) : "none", world ? "found" : "none");
+			}
+			if (!object || !world) return false;
+			if (std::string_view(TypeNameGuarded(object)).find("ShapePhantom") == std::string_view::npos) {
+				gPhantomBroken = true;
+				SKSE::log::warn("Minecraft water test: the Havok object is not a shape phantom; not moved");
+				return false;
+			}
 			constexpr float k = 69.99125f;
-			RE::BSWriteLockGuard lock(world->worldLock);
-			phantom->SetPosition(RE::hkVector4(a_to.x / k, a_to.y / k, a_to.z / k, 0.0f));
-			return true;
+			world->worldLock.LockForWrite();
+			const bool ok = SetPositionGuarded(static_cast<RE::hkpShapePhantom*>(object), RE::hkVector4(a_to.x / k, a_to.y / k, a_to.z / k, 0.0f));
+			world->worldLock.UnlockForWrite();
+			if (!ok) {
+				gPhantomBroken = true;
+				SKSE::log::error("Minecraft water test: moving the phantom faulted; not tried again");
+			}
+			return ok;
 		}
 
 		void SwitchOff(Piece& a_p)
@@ -451,9 +507,17 @@ namespace McWater
 		if (Clock::now() < report) return;
 		report = Clock::now() + std::chrono::seconds(5);
 		GlideReport();
-		if (gSwallowed || gPassed)
-			SKSE::log::info("Minecraft water joins, last 5 s: he left a piece while still inside another {} times (the engine's exit was skipped; {} of them off the main thread); real exits let through {}",
-				gSwallowed.exchange(0), gOffThread.exchange(0), gPassed.exchange(0));
+		{
+			std::string kinds;
+			{
+				std::lock_guard lock(gKindsLock);
+				for (const auto& [kind, count] : gExitKinds) kinds += fmt::format(" [{}: {}]", kind, count);
+				gExitKinds.clear();
+			}
+			if (gSwallowed || gPassed || !kinds.empty())
+				SKSE::log::info("Minecraft water joins, last 5 s: exits skipped {} ({} off the main thread), let through {}; what left a piece while he was inside another:{}",
+					gSwallowed.exchange(0), gOffThread.exchange(0), gPassed.exchange(0), kinds.empty() ? " nothing" : kinds);
+		}
 		if (gWater.empty()) return;
 		std::size_t boxes = 0;
 		for (const auto& [key, section] : gWater) boxes += section.boxes.size();
