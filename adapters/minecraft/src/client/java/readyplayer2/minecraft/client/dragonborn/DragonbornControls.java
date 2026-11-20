@@ -111,6 +111,12 @@ public final class DragonbornControls {
 		return false;
 	}
 
+	/** His body's facing to draw: Skyrim's heading while he visits, else {@code fallback} (Minecraft's own body turn). */
+	public static float visitBodyYaw(float fallback) {
+		AvatarLink.DragonVisit v = visit;
+		return v != null ? v.yaw() : fallback;
+	}
+
 	/** Minecraft is about to turn our player by the mouse (MouseTurnMixin). True: Skyrim turns him instead. */
 	public static boolean onTurn(double dx, double dy) {
 		if (visit == null) return false;

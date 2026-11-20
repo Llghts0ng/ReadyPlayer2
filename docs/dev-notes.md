@@ -208,6 +208,11 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     he twitched while moving or turning (owner: only after J). Write things Minecraft combines at the same moment
     (`McBlockCollision::PublishVisit`, right after `PoseSender::Frame`).
 
+38. **Minecraft turns the body after the head (5d-6a):** while he visits, the head follows our camera (Skyrim's), and Minecraft's
+    tick swings the body when head and body are over about 50 degrees apart; setting the body back each frame made him
+    shake with the camera at his front side (owner's test of 0.68). The drawer takes Skyrim's heading directly while he
+    visits (`DragonbornControls.visitBodyYaw`).
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;

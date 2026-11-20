@@ -113,7 +113,11 @@ public final class DragonbornMode {
 		AvatarLink.setWantPose(true);  // repeated each frame: the link may have connected (or Skyrim restarted) since
 		Matrix4f[] bones = currentPose(client);
 		if (switchToLive(client)) bones = currentPose(client);
-		renderer.submit(poseStack, collector, state.bodyRot, bones, state.lightCoords, overlay);
+		// While he visits, his body faces Skyrim's heading directly, not Minecraft's body turn: Minecraft swings the body after the
+		// head (our camera direction) when they are over about 50 degrees apart, and each frame we turned it back, so with the
+		// camera to his front side he shook even standing still (owner's test of 0.68; none from behind).
+		float bodyYaw = DragonbornControls.visitBodyYaw(state.bodyRot);
+		renderer.submit(poseStack, collector, bodyYaw, bones, state.lightCoords, overlay);
 		drawNanos += System.nanoTime() - start;
 		draws++;
 		long now = System.currentTimeMillis();
