@@ -31,6 +31,8 @@
 
 #include "McSpace.h"
 
+#include <detours/detours.h>
+
 namespace McWater
 {
 	namespace
@@ -182,6 +184,65 @@ namespace McWater
 		void GlideReport();
 		void ClearGlide();
 
+		// 0.54, the joins: each placed water piece has an engine swim box, BGSWaterCollisionManager::bhkPlaceableWater
+		// (kept in the reference's ExtraWaterData, as the open-source Water Collision Crash Fix NG reads it). When he
+		// leaves one, its NotifyCollidableExited clears his water, and the piece he is already in does not say so again
+		// (0.51 test: one lost frame about 2 blocks past every join, Skyrim's own pieces too). So that function is
+		// intercepted (Microsoft Detours): after it, every other live piece he is inside is asked to announce what is in
+		// it again (RefreshOverlaps: "removes then immediately re-adds every tracked collidable"). UNVERIFIED that this
+		// closes the gap, and on which thread the engine calls it (the log says).
+		using PlaceableWater = RE::BGSWaterCollisionManager::bhkPlaceableWater;
+		struct LivePiece
+		{
+			PlaceableWater* water;
+			float           x, y, half, top;  // Skyrim units
+		};
+		std::mutex             gLiveLock;
+		std::vector<LivePiece> gLive;  // rebuilt every frame by Update (and the glide test)
+
+		using ExitedFn = void (*)(PlaceableWater*, RE::hkpCollidable*);
+		ExitedFn                 gExited = nullptr;
+		thread_local bool        tRefreshing = false;
+		DWORD                    gMainThread = 0;
+		std::atomic<std::size_t> gExitsRefreshed{ 0 }, gRefreshes{ 0 }, gOffThread{ 0 };
+
+		PlaceableWater* PlaceableOf(RE::TESObjectREFR* a_ref)
+		{
+			auto* data = a_ref ? a_ref->extraList.GetByType<RE::ExtraWaterData>() : nullptr;
+			return data && data->unk18 ? static_cast<PlaceableWater*>(data->unk18.get()) : nullptr;
+		}
+
+		void HookedExited(PlaceableWater* a_this, RE::hkpCollidable* a_collidable)
+		{
+			gExited(a_this, a_collidable);
+			if (tRefreshing) return;
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			if (!player) return;
+			const auto                   feet = player->GetPosition();
+			std::vector<PlaceableWater*> inside;
+			{
+				std::lock_guard lock(gLiveLock);
+				for (const auto& l : gLive)
+					if (l.water != a_this && std::fabs(feet.x - l.x) < l.half && std::fabs(feet.y - l.y) < l.half && feet.z < l.top) inside.push_back(l.water);
+			}
+			if (inside.empty()) return;
+			++gExitsRefreshed;
+			if (::GetCurrentThreadId() != gMainThread) ++gOffThread;
+			tRefreshing = true;
+			for (auto* w : inside) {
+				w->RefreshOverlaps();
+				++gRefreshes;
+			}
+			tRefreshing = false;
+		}
+
+		void AddLive(RE::TESObjectREFR* a_ref, const RE::NiPoint3& a_centre, float a_top, std::size_t& a_missing)
+		{
+			if (auto* w = PlaceableOf(a_ref)) gLive.push_back({ w, a_centre.x, a_centre.y, 8.0f * float(McSpace::kUnitsPerBlock), a_top });
+			else ++a_missing;
+		}
+		std::size_t gNoSwimBox = 0;  // live pieces whose engine swim box was not found (last frame)
+
 		void SwitchOff(Piece& a_p)
 		{
 			if (auto ref = a_p.handle.get(); ref && !ref->IsDisabled()) ref->Disable();
@@ -280,6 +341,17 @@ namespace McWater
 	void Update(RE::PlayerCharacter* a_player)
 	{
 		++gFrames;
+		{
+			std::lock_guard lock(gLiveLock);
+			gLive.clear();
+			gNoSwimBox = 0;
+			for (auto& p : gPieces)
+				if (p.on)
+					if (auto ref = p.handle.get()) {
+						const auto c = PlaceOf(p.layer, p.tx, p.tz, p.top);
+						AddLive(ref.get(), c, c.z, gNoSwimBox);
+					}
+		}
 		gPlacedLastFrame = std::exchange(gPlacedThisFrame, 0);
 		gUnderHimLastFrame = std::exchange(gUnderHimThisFrame, false);
 		const auto feet = a_player->GetPosition();
@@ -344,6 +416,9 @@ namespace McWater
 		if (Clock::now() < report) return;
 		report = Clock::now() + std::chrono::seconds(5);
 		GlideReport();
+		if (gExitsRefreshed || gNoSwimBox)
+			SKSE::log::info("Minecraft water joins, last 5 s: he left a piece while inside another {} times; those were asked to announce him again {} times ({} of the calls off the main thread); live pieces without an engine swim box: {}",
+				gExitsRefreshed.exchange(0), gRefreshes.exchange(0), gOffThread.exchange(0), gNoSwimBox);
 		if (gWater.empty()) return;
 		std::size_t boxes = 0;
 		for (const auto& [key, section] : gWater) boxes += section.boxes.size();
@@ -352,8 +427,23 @@ namespace McWater
 			std::exchange(gPlacedUnderHim, 0), gPieces.size(), std::exchange(gHolds, 0));
 	}
 
+	void Install()
+	{
+		gMainThread = ::GetCurrentThreadId();
+		gExited = reinterpret_cast<ExitedFn>(REL::RelocationID(31314, 32098).address());  // bhkPlaceableWater::NotifyCollidableExited (CommonLib)
+		DetourTransactionBegin();
+		DetourUpdateThread(::GetCurrentThread());
+		DetourAttach(reinterpret_cast<PVOID*>(&gExited), reinterpret_cast<PVOID>(&HookedExited));
+		const LONG result = DetourTransactionCommit();
+		SKSE::log::info("Minecraft water: intercepted bhkPlaceableWater::NotifyCollidableExited: {}", result == NO_ERROR ? "ok" : "FAILED");
+	}
+
 	void Clear()
 	{
+		{
+			std::lock_guard lock(gLiveLock);
+			gLive.clear();
+		}
 		gWater.clear();
 		for (auto& p : gPieces)
 			if (auto ref = p.handle.get()) {
@@ -447,6 +537,26 @@ namespace McWater
 				gGlide.area->center.x = at.x;
 				gGlide.area->center.y = at.y;
 			}
+			// 0.54: the engine swim box is told to update (bhkPlaceableWater::Update, CommonLib), and where it really is
+			// is logged once a second (its own GetTransform, Havok units: 1 = 69.99125 Skyrim units).
+			if (gGlide.following)
+				if (auto* w = PlaceableOf(ref.get())) {
+					w->Update();
+					{
+						std::lock_guard lock(gLiveLock);
+						gLive.push_back({ w, at.x, at.y, kHalf, gGlide.surface });
+					}
+					if (gGlide.frames % 60 == 0) {
+						RE::hkTransform t;
+						w->GetTransform(t);
+						const float k = 69.99125f;
+						SKSE::log::info("Minecraft water test: the engine swim box is at {:.0f} {:.0f} {:.0f}; the piece at {:.0f} {:.0f} {:.0f}; he at {:.0f} {:.0f} {:.0f}",
+							t.translation.quad.m128_f32[0] * k, t.translation.quad.m128_f32[1] * k, t.translation.quad.m128_f32[2] * k, at.x, at.y, at.z, a_feet.x, a_feet.y, a_feet.z);
+					}
+				} else if (!gGlide.areaWarned) {
+					gGlide.areaWarned = true;
+					SKSE::log::warn("Minecraft water test: the gliding piece has no engine swim box (ExtraWaterData)");
+				}
 			if (gGlide.following) {
 				++gGlide.inFrames;
 				if (!a_skyWater) {

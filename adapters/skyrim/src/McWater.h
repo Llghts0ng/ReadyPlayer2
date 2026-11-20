@@ -13,6 +13,7 @@ namespace McWater
 	void DropSection(const SectionKey& a_key);
 	void Shift(const RE::NiPoint3& a_delta);      // re-centring: the water data and the pieces move with him
 	void Update(RE::PlayerCharacter* a_player);  // every frame while he is in the space
+	void Install();                              // at start: intercepts the engine's "he left this water" (0.54, the joins)
 	void Clear();                                // the visit ends: the pieces are removed
 	// TEST (TEMPORARY, plugin 0.52; owner's idea of one water box that moves with him): P places one of our 16 x 16 x 16
 	// pieces 10 blocks ahead, surface 2 blocks above his feet. Once he swims into it, it glides after him with Papyrus
