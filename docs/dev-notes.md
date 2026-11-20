@@ -198,6 +198,10 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     read every vertex after the first from the wrong place and filled Minecraft's screen with spinning triangles).
     Also, in memory Skyrim keeps positions as 4 floats even when the flag says half floats (0.62 test: size 28, flags
     0x1b): tell the size by where the next attribute starts (16 or 8), as `DragonbornExporter.cpp` does.
+    Skin partitions (0.64 dump): triangle lists hold whole-shape vertex indices; partitions share vertices (do not give a
+    vertex one partition); the partition tables (vertexMap, bonePalette, weights) are complete; there is no whole-shape
+    index copy (rawIndexData null). Skin bones the skeleton lacks are null in `NiSkinInstance::bones`: move them to the
+    nearest existing bone. Offline check from a dump: `scripts/glb-writer-check/DumpRebuild.cpp`.
 
 ## Ways to check work without the owner
 

@@ -190,7 +190,7 @@ namespace DragonbornExporter
 
 		struct ShapeReport
 		{
-			int shapes = 0, skipped = 0, vertices = 0, triangles = 0, localBones = 0, globalBones = 0, unmatchedBones = 0;
+			int shapes = 0, skipped = 0, vertices = 0, triangles = 0, localBones = 0, globalBones = 0, unmatchedBones = 0, missingBones = 0;
 			std::string notes;
 		};
 
@@ -405,8 +405,10 @@ namespace DragonbornExporter
 			std::vector<int>             boneJoint;
 			if (skin) {
 				const auto boneCount = skinData->GetBoneCount();
+				std::vector<bool> missing(boneCount, false);
 				for (std::uint32_t b = 0; b < boneCount; ++b) {
 					auto* bone = skin->bones ? skin->bones[b] : nullptr;
+					missing[b] = bone == nullptr;
 					if (!bone) {
 						boneToModel.emplace_back();
 						boneJoint.push_back(0);
@@ -416,6 +418,29 @@ namespace DragonbornExporter
 					if (!a_jointOf.contains(bone)) a_report.unmatchedBones++;
 					boneJoint.push_back(jointFor(bone));
 				}
+				// Bones the mesh asks for that this skeleton lacks (the test copy's 50-bone skeleton has no finger or forearm
+				// twist bones, so they are null): their weight goes to the existing bone of this skin that sat nearest in the
+				// mesh's bind pose (fingers to the hand, twists to the forearm), so those vertices move with it. Without this
+				// they stayed put while the arm moved (0.64 test: sheets from the shoulders to below the feet; checked
+				// offline from the raw dump: feet at 0, head at 1.90 m, arms and hands in place).
+				int moved = 0;
+				for (std::uint32_t b = 0; b < boneCount; ++b) {
+					if (!missing[b]) continue;
+					const auto here = skinData->GetBoneDataSkinToBone(b).Invert().translate;
+					float      best = (std::numeric_limits<float>::max)();
+					int        nearest = -1;
+					for (std::uint32_t o = 0; o < boneCount; ++o) {
+						if (missing[o]) continue;
+						const float d = here.GetDistance(skinData->GetBoneDataSkinToBone(o).Invert().translate);
+						if (d < best) best = d, nearest = int(o);
+					}
+					if (nearest >= 0) {
+						boneToModel[b] = boneToModel[nearest];
+						boneJoint[b] = boneJoint[nearest];
+						moved++;
+					}
+				}
+				a_report.missingBones += moved;
 			}
 			const RE::NiTransform rigidToModel = a_rootInv * a_geom->world;
 			const int             rigidJoint = jointFor(a_geom->parent);
@@ -751,10 +776,10 @@ namespace DragonbornExporter
 			for (auto* g : a_shapes) AddShape(g, rootInv, jointOf, *job, imageOf, report, dumping ? &debug : nullptr);
 			if (dumping) job->debugJson = debug.dump();
 			SKSE::log::info("Exporter: revision {}: {} shapes ({} vertices, {} triangles), {} skipped, {} joints, {} textures ({} to decode); "
-							"bone indices per partition in {} shapes, whole skin in {}; {} skin bones not in the pose (they follow a parent); "
+							"bone indices per partition in {} shapes, whole skin in {}; {} skin bones not in the pose (they follow a parent); {} bones this skeleton lacks (moved to the nearest bone); "
 							"read in {} ms{}",
 				job->revision, report.shapes, report.vertices, report.triangles, report.skipped, job->model.joints.size(), job->textureKeys.size(),
-				job->ddsToDecode.size(), report.localBones, report.globalBones, report.unmatchedBones,
+				job->ddsToDecode.size(), report.localBones, report.globalBones, report.unmatchedBones, report.missingBones,
 				std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count(), report.notes);
 			if (job->model.primitives.empty()) {
 				SKSE::log::warn("Exporter: nothing to write");
