@@ -65,3 +65,8 @@ The player swims, but drops a little at regular intervals. Each drop matches exa
 5. **Alternative designs:**
    - One huge stationary swim box (256×256 blocks) that only moves when the water height changes, with visual-only water planes elsewhere. Unknown whether Skyrim draws water that has no collision, or swims in water that has no plane.
    - A custom WATR record that is invisible.
+
+## After the second opinion (claude.ai, November 19)
+- Its fix 3 (cell water present at load, height changed at runtime) was already our 0.46: the importer gave RP2_MinecraftSpace the has-water flag and DefaultIntWaterWaistHeightStill; Skyrim ignored the runtime height.
+- Its key point holds: on a visit the player plays from Minecraft's window, so Skyrim's water needs only a swim volume.
+- 0.56 builds its fixes 1 (skip the engine's exit while our records say he is in another piece) and 2 (move the piece's own Havok phantom with hkpShapePhantom::SetPosition under bhkWorld::worldLock).

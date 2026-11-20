@@ -204,7 +204,7 @@ namespace McWater
 		ExitedFn                 gExited = nullptr;
 		thread_local bool        tRefreshing = false;
 		DWORD                    gMainThread = 0;
-		std::atomic<std::size_t> gExitsRefreshed{ 0 }, gRefreshes{ 0 }, gOffThread{ 0 };
+		std::atomic<std::size_t> gOffThread{ 0 };
 
 		PlaceableWater* PlaceableOf(RE::TESObjectREFR* a_ref)
 		{
@@ -212,21 +212,14 @@ namespace McWater
 			return data && data->unk18 ? static_cast<PlaceableWater*>(data->unk18.get()) : nullptr;
 		}
 
-		// 0.55: the owner's test of 0.54 crashed on the first join (RefreshOverlaps inside the engine's own exit step). Now
-		// only he is announced to the piece he is still in (NotifyCollidableEntered, what the engine itself does when he
-		// swims into a piece), and the call is guarded: if it faults, the log says so and it is not tried again.
-		bool                gAnnounceBroken = false;
-		std::atomic<bool>   gAnnounceFaultLogged{ false };
-
-		bool AnnounceGuarded(PlaceableWater* a_water, RE::hkpCollidable* a_collidable)
-		{
-			__try {
-				a_water->NotifyCollidableEntered(a_collidable);
-				return true;
-			} __except (EXCEPTION_EXECUTE_HANDLER) {
-				return false;
-			}
-		}
+		// 0.56 (second opinion from claude.ai, November 19): the engine seems to keep one current water per actor, last
+		// event wins, so leaving piece A clears his water although he is already in piece B. 0.54 (RefreshOverlaps in the
+		// exit step) crashed; 0.55 (announce him to B) never ran, since most pieces have no ExtraWaterData. Now: when the
+		// player leaves a piece while our own records say he is inside another live piece, the engine's exit is simply not
+		// run (swallowed). Real exits (he is in none of our pieces) go through. Swallowed exits are only counted.
+		// UNVERIFIED: whether a piece that still lists him after it is switched off causes trouble (crashes are fine for
+		// the owner's tests).
+		std::atomic<std::size_t> gSwallowed{ 0 }, gPassed{ 0 };
 
 		bool UpdateGuarded(PlaceableWater* a_water, RE::hkTransform& a_out)
 		{
@@ -241,38 +234,49 @@ namespace McWater
 
 		void HookedExited(PlaceableWater* a_this, RE::hkpCollidable* a_collidable)
 		{
-			gExited(a_this, a_collidable);
-			if (tRefreshing || gAnnounceBroken || !a_collidable) return;
 			auto* player = RE::PlayerCharacter::GetSingleton();
-			if (!player || RE::TESHavokUtilities::FindCollidableRef(*a_collidable) != player) return;
-			const auto                   feet = player->GetPosition();
-			std::vector<PlaceableWater*> inside;
-			{
-				std::lock_guard lock(gLiveLock);
-				for (const auto& l : gLive)
-					if (l.water != a_this && std::fabs(feet.x - l.x) < l.half && std::fabs(feet.y - l.y) < l.half && feet.z < l.top) inside.push_back(l.water);
-			}
-			if (inside.empty()) return;
-			++gExitsRefreshed;
-			if (::GetCurrentThreadId() != gMainThread) ++gOffThread;
-			tRefreshing = true;
-			for (auto* w : inside) {
-				if (!AnnounceGuarded(w, a_collidable)) {
-					gAnnounceBroken = true;
-					if (!gAnnounceFaultLogged.exchange(true)) SKSE::log::error("Minecraft water joins: announcing him to the piece he is in faulted; switched off for this session");
-					break;
+			if (a_collidable && player && RE::TESHavokUtilities::FindCollidableRef(*a_collidable) == player) {
+				const auto feet = player->GetPosition();
+				bool       inside = false;
+				{
+					std::lock_guard lock(gLiveLock);
+					for (const auto& l : gLive)
+						if ((!l.water || l.water != a_this) && std::fabs(feet.x - l.x) < l.half && std::fabs(feet.y - l.y) < l.half && feet.z < l.top) inside = true;
 				}
-				++gRefreshes;
+				if (inside) {
+					++gSwallowed;
+					if (::GetCurrentThreadId() != gMainThread) ++gOffThread;
+					return;
+				}
+				++gPassed;
 			}
-			tRefreshing = false;
+			gExited(a_this, a_collidable);
 		}
 
 		void AddLive(RE::TESObjectREFR* a_ref, const RE::NiPoint3& a_centre, float a_top, std::size_t& a_missing)
 		{
-			if (auto* w = PlaceableOf(a_ref)) gLive.push_back({ w, a_centre.x, a_centre.y, 8.0f * float(McSpace::kUnitsPerBlock), a_top });
-			else ++a_missing;
+			auto* w = PlaceableOf(a_ref);
+			if (!w) ++a_missing;
+			gLive.push_back({ w, a_centre.x, a_centre.y, 8.0f * float(McSpace::kUnitsPerBlock), a_top });
 		}
 		std::size_t gNoSwimBox = 0;  // live pieces whose engine swim box was not found (last frame)
+
+		// 0.56 glide test: the piece's own Havok phantom (root collision object -> bhkSimpleShapePhantom -> hkpShapePhantom)
+		// is moved to him every frame under the physics world's write lock, so the swim volume itself follows him.
+		bool MovePhantom(RE::TESObjectREFR* a_ref, const RE::NiPoint3& a_to)
+		{
+			auto* root = a_ref->Get3D();
+			auto* collision = root ? root->GetCollisionObject() : nullptr;
+			auto* body = collision ? collision->body.get() : nullptr;
+			auto* phantom = body ? static_cast<RE::hkpShapePhantom*>(body->referencedObject.get()) : nullptr;
+			auto* cell = a_ref->GetParentCell();
+			auto* world = cell ? cell->GetbhkWorld() : nullptr;
+			if (!phantom || !world) return false;
+			constexpr float k = 69.99125f;
+			RE::BSWriteLockGuard lock(world->worldLock);
+			phantom->SetPosition(RE::hkVector4(a_to.x / k, a_to.y / k, a_to.z / k, 0.0f));
+			return true;
+		}
 
 		void SwitchOff(Piece& a_p)
 		{
@@ -447,9 +451,9 @@ namespace McWater
 		if (Clock::now() < report) return;
 		report = Clock::now() + std::chrono::seconds(5);
 		GlideReport();
-		if (gExitsRefreshed || gNoSwimBox)
-			SKSE::log::info("Minecraft water joins, last 5 s: he left a piece while inside another {} times; he was announced to the piece he is in {} times ({} of the calls off the main thread); live pieces without an engine swim box: {}",
-				gExitsRefreshed.exchange(0), gRefreshes.exchange(0), gOffThread.exchange(0), gNoSwimBox);
+		if (gSwallowed || gPassed)
+			SKSE::log::info("Minecraft water joins, last 5 s: he left a piece while still inside another {} times (the engine's exit was skipped; {} of them off the main thread); real exits let through {}",
+				gSwallowed.exchange(0), gOffThread.exchange(0), gPassed.exchange(0));
 		if (gWater.empty()) return;
 		std::size_t boxes = 0;
 		for (const auto& [key, section] : gWater) boxes += section.boxes.size();
@@ -564,52 +568,35 @@ namespace McWater
 					}
 				}
 			}
+			// 0.56: the swim volume (the piece's own Havok phantom) is moved to him every frame; the drawn piece stays where
+			// it was switched on (nobody sees Skyrim's water on a visit: Minecraft draws it). The water area (0.53) follows
+			// the phantom. gGlide.target is where the phantom is.
+			if (!gGlide.following) return;
+			const RE::NiPoint3 to{ a_feet.x, a_feet.y, gGlide.surface };
+			if (std::hypot(to.x - gGlide.target.x, to.y - gGlide.target.y) > 0.1f * float(McSpace::kUnitsPerBlock)) {
+				if (MovePhantom(ref.get(), to)) {
+					gGlide.target = to;
+					++gGlide.sends;
+				} else ++gGlide.sendFailures;
+			}
+			const auto& swim = gGlide.target;
 			if (gGlide.area) {
-				gGlide.area->center.x = at.x;
-				gGlide.area->center.y = at.y;
+				gGlide.area->center.x = swim.x;
+				gGlide.area->center.y = swim.y;
 			}
-			// 0.54: the engine swim box is told to update (bhkPlaceableWater::Update, CommonLib), and where it really is
-			// is logged once a second (its own GetTransform, Havok units: 1 = 69.99125 Skyrim units).
-			if (gGlide.following)
-				if (auto* w = PlaceableOf(ref.get())) {
-					RE::hkTransform t;
-					if (!UpdateGuarded(w, t)) {
-						if (!gGlide.areaWarned) SKSE::log::error("Minecraft water test: updating the engine swim box faulted");
-						gGlide.areaWarned = true;
-						return;
-					}
-					{
-						std::lock_guard lock(gLiveLock);
-						gLive.push_back({ w, at.x, at.y, kHalf, gGlide.surface });
-					}
-					if (gGlide.frames % 60 == 0) {
-						const float k = 69.99125f;
-						SKSE::log::info("Minecraft water test: the engine swim box is at {:.0f} {:.0f} {:.0f}; the piece at {:.0f} {:.0f} {:.0f}; he at {:.0f} {:.0f} {:.0f}",
-							t.translation.quad.m128_f32[0] * k, t.translation.quad.m128_f32[1] * k, t.translation.quad.m128_f32[2] * k, at.x, at.y, at.z, a_feet.x, a_feet.y, a_feet.z);
-					}
-				} else if (!gGlide.areaWarned) {
-					gGlide.areaWarned = true;
-					SKSE::log::warn("Minecraft water test: the gliding piece has no engine swim box (ExtraWaterData)");
-				}
-			if (gGlide.following) {
-				++gGlide.inFrames;
-				if (!a_skyWater) {
-					++gGlide.lostFrames;
-					SKSE::log::info("Minecraft water test: Skyrim has no water for him in the gliding piece ({:.1f} blocks from its centre, piece at {:.0f} {:.0f} {:.0f}, he at {:.0f} {:.0f} {:.0f})",
-						std::hypot(a_feet.x - at.x, a_feet.y - at.y) / float(McSpace::kUnitsPerBlock), at.x, at.y, at.z, a_feet.x, a_feet.y, a_feet.z);
-				}
-				const float travelled = std::hypot(a_feet.x - gGlide.followedFrom.x, a_feet.y - gGlide.followedFrom.y) / float(McSpace::kUnitsPerBlock);
-				gGlide.furthest = std::max(gGlide.furthest, travelled);
-				// Every third frame, if he is more than half a block from where it was sent: send it to him (fast, so it
-				// keeps up; his swim is about 2 to 3 blocks a second).
-				const RE::NiPoint3 to{ a_feet.x, a_feet.y, gGlide.surface };
-				if (++gGlide.frames % 3 == 0 && std::hypot(to.x - gGlide.target.x, to.y - gGlide.target.y) > 0.5f * float(McSpace::kUnitsPerBlock)) {
-					if (TranslateTo(ref.get(), to, 700.0f)) {
-						gGlide.target = to;
-						++gGlide.sends;
-					} else ++gGlide.sendFailures;
-				}
+			{
+				std::lock_guard lock(gLiveLock);
+				gLive.push_back({ PlaceableOf(ref.get()), swim.x, swim.y, kHalf, gGlide.surface });
 			}
+			++gGlide.inFrames;
+			++gGlide.frames;
+			if (!a_skyWater) {
+				++gGlide.lostFrames;
+				SKSE::log::info("Minecraft water test: Skyrim has no water for him in the gliding swim box ({:.1f} blocks from its centre; he at {:.0f} {:.0f} {:.0f}, the drawn piece at {:.0f} {:.0f} {:.0f})",
+					std::hypot(a_feet.x - swim.x, a_feet.y - swim.y) / float(McSpace::kUnitsPerBlock), a_feet.x, a_feet.y, a_feet.z, at.x, at.y, at.z);
+			}
+			const float travelled = std::hypot(a_feet.x - gGlide.followedFrom.x, a_feet.y - gGlide.followedFrom.y) / float(McSpace::kUnitsPerBlock);
+			gGlide.furthest = std::max(gGlide.furthest, travelled);
 		}
 
 		void GlideReport()
