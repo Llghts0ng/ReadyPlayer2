@@ -100,7 +100,9 @@ Step 5 (avatar rendering):
     skeleton has 50 of the file's 99 bones, open task above); TEMPORARY raw-data dump still written (remove when done).
   - Owner, November 20 (DECIDED): skip the finger bones for now; keep the TEMPORARY diagnostics until sure they are not
     needed; next, in order: (1) skin tint (5d-6b), (2) camera parity, then (3) the Dragonborn's Skyrim interface over
-    Minecraft. (1) and (2) passed November 20; NEXT: (3), research first.
+    Minecraft. (1) and (2) passed November 20. (3) researched: plan
+    `docs/research/skyrim-interface-in-minecraft.md` (an overlay: Skyrim draws its menus into a see-through picture,
+    Minecraft lays it over its frame; steps 6c-1 HUD, 6c-2 menus and keys, 6c-3 3D parts). WAITING: owner confirms the plan.
   - [x] 5d-6b PASSED (owner, November 20): skin, face and hair coloured as Skyrim colours them, baked into the file (skin
     tint and face formulas from Skyrim's shader as reproduced by Community Shaders, `GlbWriter.h`; the face's tint picture
     copied from the graphics card with DirectXTex). Normal maps later. Then appearance descriptions and samplers for worn items
