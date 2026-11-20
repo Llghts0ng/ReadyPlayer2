@@ -131,9 +131,39 @@ namespace SkyrimInterface
 		}
 
 		// Step 6c-3 diagnostics: every target the item's drawing binds, logged once per visit.
-		std::string gItemBinds;
-		int         gItemBindCount = 0;
-		bool        gItemBindsLogged = false;
+		std::vector<std::string> gItemBindTexts;
+		std::vector<int>         gItemBindDraws;  // draw calls while that target was bound
+		int                      gItemBindCount = 0;
+		bool                     gItemBindsLogged = false;
+
+		std::string ItemBindsText()
+		{
+			std::string text;
+			for (std::size_t i = 0; i < gItemBindTexts.size(); ++i) {
+				text += std::format("{}[{}, {} draws]", text.empty() ? "" : " ", gItemBindTexts[i], i < gItemBindDraws.size() ? gItemBindDraws[i] : 0);
+			}
+			return text;
+		}
+
+		void NoteItemDraw()
+		{
+			if (gInItem > 0 && !gItemBindsLogged && !gItemBindDraws.empty()) ++gItemBindDraws.back();
+		}
+
+		using DrawIndexedFn = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, UINT, UINT, INT);
+		using DrawFn = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, UINT, UINT);
+		DrawIndexedFn gDrawIndexed = nullptr;
+		DrawFn        gDraw = nullptr;
+		void STDMETHODCALLTYPE HookedDrawIndexed(ID3D11DeviceContext* a_this, UINT a_count, UINT a_start, INT a_base)
+		{
+			NoteItemDraw();
+			gDrawIndexed(a_this, a_count, a_start, a_base);
+		}
+		void STDMETHODCALLTYPE HookedDraw(ID3D11DeviceContext* a_this, UINT a_count, UINT a_start)
+		{
+			NoteItemDraw();
+			gDraw(a_this, a_count, a_start);
+		}
 
 		void NoteItemBind(ID3D11RenderTargetView* a_rtv, UINT a_count, bool a_swapped)
 		{
@@ -153,7 +183,8 @@ namespace SkyrimInterface
 				}
 				if (resource) resource->Release();
 			}
-			gItemBinds += std::format("{}[{} targets: {}{}]", gItemBinds.empty() ? "" : " ", a_count, what, a_swapped ? ", to the item picture" : "");
+			gItemBindTexts.push_back(std::format("{} targets: {}{}", a_count, what, a_swapped ? ", to the item picture" : ""));
+			gItemBindDraws.push_back(0);
 		}
 
 		void STDMETHODCALLTYPE HookedSetTargets(ID3D11DeviceContext* a_this, UINT a_count, ID3D11RenderTargetView* const* a_rtvs, ID3D11DepthStencilView* a_dsv)
@@ -162,7 +193,9 @@ namespace SkyrimInterface
 			// go to the item picture; the screen itself is left alone (Skyrim's final copy of that scene, world included, owner's
 			// test of 0.75: swapping everything put Skyrim's whole world view, solid, over the menus).
 			if (gInItem > 0 && gCapturing && a_this == gContext && a_count >= 1 && a_rtvs) {
-				const bool swap = IsScreenTarget(a_rtvs[0]) && !IsBackBuffer(a_rtvs[0]) && gItemRtv;
+				// Only the pass that binds several targets (colour plus a second one: the item's own geometry). Owner's test of 0.76:
+				// taking the one-target passes too put Skyrim's world backdrop and a two-channel helper image (green patches) in.
+				const bool swap = a_count >= 2 && IsScreenTarget(a_rtvs[0]) && !IsBackBuffer(a_rtvs[0]) && gItemRtv;
 				NoteItemBind(a_rtvs[0], a_count, swap);
 				if (swap) {
 					ID3D11RenderTargetView* swapped[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
@@ -238,7 +271,7 @@ namespace SkyrimInterface
 			SafeRelease(dsv);
 			if (!gItemBindsLogged && gItemBindCount > 0) {
 				gItemBindsLogged = true;
-				SKSE::log::info("Skyrim interface: the 3D item's drawing bound: {}", gItemBinds);
+				SKSE::log::info("Skyrim interface: the 3D item's drawing bound: {}", ItemBindsText());
 			}
 		}
 
@@ -400,6 +433,10 @@ float4 PSMain(float4 pos : SV_Position) : SV_Target {
 			static REL::Relocation<RenderItemFn> renderItem{ RELOCATION_ID(50882, 51755) };  // Inventory3DManager::Render (CommonLib)
 			gRenderItem = reinterpret_cast<RenderItemFn>(renderItem.address());
 			DetourAttach(reinterpret_cast<PVOID*>(&gRenderItem), reinterpret_cast<PVOID>(&HookedRenderItem));
+			gDrawIndexed = reinterpret_cast<DrawIndexedFn>(contextTable[12]);  // ID3D11DeviceContext::DrawIndexed (6c-3 diagnostics)
+			gDraw = reinterpret_cast<DrawFn>(contextTable[13]);                // ID3D11DeviceContext::Draw
+			DetourAttach(reinterpret_cast<PVOID*>(&gDrawIndexed), reinterpret_cast<PVOID>(&HookedDrawIndexed));
+			DetourAttach(reinterpret_cast<PVOID*>(&gDraw), reinterpret_cast<PVOID>(&HookedDraw));
 			const LONG result = DetourTransactionCommit();
 			gHooked = result == NO_ERROR;
 			gHookFailed = !gHooked;
@@ -591,7 +628,8 @@ float4 PSMain(float4 pos : SV_Position) : SV_Target {
 			if (want) {
 				gCaptureStart = gLastReport = Clock::now();
 				gChecked = gItemChecked = gWantItemCheck = gItemBindsLogged = false;
-				gItemBinds.clear();
+				gItemBindTexts.clear();
+				gItemBindDraws.clear();
 				gItemBindCount = 0;
 				gInventorySince = {};
 				gSwaps = gSwapsLogged = gShipped = 0;

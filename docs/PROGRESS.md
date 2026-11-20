@@ -104,7 +104,7 @@ Step 5 (avatar rendering):
     HUD, Loading, Fader and spinner menus caught). 6c-2 PASSED (owner, November 20: "All passed"; plugin 0.74): every key,
     the mouse buttons and wheel go to Skyrim, labelled from the first context down its stack that maps them; all of them
     while a Skyrim menu is open; T and / stay Minecraft's otherwise; skills and map menus sent as Skyrim's whole frame.
-    6c-3 in progress (owner chose it, November 20; branch `inventory-3d-item`; 0.75 failed, 0.76 untested, test 1 below): the item menus'
+    6c-3 in progress (owner chose it, November 20; branch `inventory-3d-item`; 0.75 failed, 0.76 item visible with backdrop, 0.77 untested, test 1 below): the item menus'
     3D item (Inventory3DManager::Render, Address Library 50882 / 51755) drawn into the picture like the menus. Open: typed text in menus; Skyrim's menu sounds
     wait in its stopped audio engine and all play when Skyrim comes to the front (to settle when its sounds play in
     Minecraft). The spell crash waits for combat (owner, November 20).
@@ -145,7 +145,8 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6c-3 retry, the inventory's 3D item (plugin 0.76; only Skyrim rebuilt).** 0.75 put Skyrim's whole world view over the
+1. [ ] **6c-3 third try (plugin 0.77; only Skyrim rebuilt).** 0.76: the item appeared, but with Skyrim's world backdrop and
+   green patches (one-target passes taken too); 0.77 takes only the two-target pass. 0.75 put Skyrim's whole world view over the
    menus (the item's drawing ends with a full-screen copy of its 3D scene); 0.76 catches only the scene, in a picture of its own. RP2 1, 2 and 3, J in Skyrim, click
    Minecraft's window, I, pick a few items (a sword, armour, a potion), and turn one with the mouse. Expected: the turning item
    in the middle as in Skyrim. Say if it is missing, a dark box, or see-through; I read the logs and the check picture.
