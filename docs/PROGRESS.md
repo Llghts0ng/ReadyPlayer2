@@ -34,7 +34,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 0.52 (branch `minecraft-terrain`), avatar link 21, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.53 (branch `minecraft-terrain`), avatar link 21, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -123,7 +123,7 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-8b, glide test (plugin 0.52).** Flat dry ground after J, P, swim into the piece, swim around a minute (it should follow). Say if you dip or it stops following. Claude reads the log. (0.51 border test done: Skyrim's own water loses a frame at joins too.) Old text: On flat dry ground after J: P (Skyrim's own pieces), swim to the end of the row and back twice; then Shift+P (ours), the same. Claude compares the lost frames at the joins. Then the owner's idea: one big swim box that stays with him (see the history entry 44). Earlier, 0.50: RP2 2 (Minecraft, on a lake's shore) and RP2 3: J, then from
+1. [ ] **5d-8b, glide test (plugin 0.53: the swim area now moves too).** Flat dry ground after J, P, swim into the piece, swim around a minute (it should follow). Say if you dip or it stops following. Claude reads the log. (0.51 border test done: Skyrim's own water loses a frame at joins too.) Old text: On flat dry ground after J: P (Skyrim's own pieces), swim to the end of the row and back twice; then Shift+P (ours), the same. Claude compares the lost frames at the joins. Then the owner's idea: one big swim box that stays with him (see the history entry 44). Earlier, 0.50: RP2 2 (Minecraft, on a lake's shore) and RP2 3: J, then from
    Minecraft's window walk into the lake (jumping in is fine now), swim around, dive (not deeper than 16 blocks), a river,
    a one-block stream, a bucket-filled hole, a long coast walk. Say if he ever drops through. Claude reads the logs.
 2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,

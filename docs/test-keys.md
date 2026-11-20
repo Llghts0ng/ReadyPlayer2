@@ -18,7 +18,7 @@ replace them later. Keep this file open while testing.
 | Y | Show Steve in place of your character (Minecraft must be running, in a world). Y again: back | 5b |
 | F5 | While Steve is shown: first or third person (Steve's keys follow Minecraft's) | 5e-1 |
 | J | With Minecraft open in a world: go onto Minecraft's real terrain around Minecraft's player (visible stone boxes in an empty space; his jump reaches Minecraft's 1.25 blocks there; since 5d-7b Minecraft's player follows him; since 5d-7b2 he can be played from Minecraft's window with Skyrim's movement keys and the mouse; since 5d-7c the ground keeps up as he walks, and blocks broken or placed in Minecraft change in Skyrim too; since 5d-8b Minecraft's water is Skyrim water there, so he swims). J again: back where you were. Shift+J: hide or show the boxes (they stay solid). Do not save or load while there | 5d-7a |
-| P | TEST (5d-8b, plugin 0.52): on Minecraft's terrain (after J), on flat dry ground: one water piece 10 blocks ahead, surface 2 blocks above your feet. Swim into it; from then on it glides after you. Swim around in it for a minute. P again: off. The log counts lost water frames | 5d-8b |
+| P | TEST (5d-8b, plugin 0.53): on Minecraft's terrain (after J), on flat dry ground: one water piece 10 blocks ahead, surface 2 blocks above your feet. Swim into it; from then on it glides after you. Swim around in it for a minute. P again: off. The log counts lost water frames | 5d-8b |
 | K / L | Place a Minecraft stone block where you look / remove the block you look at | 1 |
 | H | Send your character to the safe holding cell and back | 2 |
 | O | A trip to Minecraft (needs the hub) | 4a |

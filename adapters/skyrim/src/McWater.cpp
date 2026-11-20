@@ -381,6 +381,9 @@ namespace McWater
 			float               surface = 0;   // Skyrim units
 			RE::NiPoint3        target;        // where it was last sent
 			RE::NiPoint3        followedFrom;  // where he was when it started following
+			RE::NiPoint3        placedAt;      // where it was switched on
+			RE::NiPointer<RE::BSMultiBoundAABB> area;  // its area in Skyrim's water system (moved with it, 0.53)
+			bool                areaWarned = false;
 			float               furthest = 0;  // blocks he has taken it from there
 			int                 frames = 0;
 			std::size_t         inFrames = 0, lostFrames = 0, sends = 0, sendFailures = 0;
@@ -419,6 +422,30 @@ namespace McWater
 				gGlide.following = true;
 				gGlide.followedFrom = a_feet;
 				SKSE::log::info("Minecraft water test: he is in the gliding piece and Skyrim agrees; from now on it follows him");
+			}
+			// 0.52's test: TranslateTo moves the drawn water but Skyrim's water system keeps the piece's area (a
+			// BSMultiBoundAABB in a TESWaterObject, centre in world coordinates) where it was switched on, so he stopped
+			// swimming about one piece-width on. 0.53: that area is found once and its centre moved with the piece.
+			if (gGlide.following && !gGlide.area) {
+				if (auto* system = RE::TESWaterSystem::GetSingleton()) {
+					for (const auto& object : system->waterObjects) {
+						if (!object) continue;
+						for (const auto& bound : object->multiBounds)
+							if (bound && std::fabs(bound->center.x - gGlide.placedAt.x) < 2.0f && std::fabs(bound->center.y - gGlide.placedAt.y) < 2.0f) {
+								gGlide.area = bound;
+								SKSE::log::info("Minecraft water test: found the piece's water area (centre {:.0f} {:.0f} {:.0f}, size {:.0f} {:.0f} {:.0f}; water height {:.0f}); it moves with the piece from now on",
+									bound->center.x, bound->center.y, bound->center.z, bound->size.x, bound->size.y, bound->size.z, -object->plane.constant);
+							}
+					}
+					if (!gGlide.area && !gGlide.areaWarned) {
+						gGlide.areaWarned = true;
+						SKSE::log::warn("Minecraft water test: the piece's water area was not found in Skyrim's water system ({} water objects)", system->waterObjects.size());
+					}
+				}
+			}
+			if (gGlide.area) {
+				gGlide.area->center.x = at.x;
+				gGlide.area->center.y = at.y;
 			}
 			if (gGlide.following) {
 				++gGlide.inFrames;
@@ -470,6 +497,7 @@ namespace McWater
 			if (auto ref = gGlide.piece.get(); ref && !ref->IsDisabled()) ref->Disable();
 			SKSE::log::info("Minecraft water test: gliding piece off (it went with him up to {:.1f} blocks from where it started following)", gGlide.furthest);
 			gGlide.on = gGlide.following = false;
+			gGlide.area.reset();
 			return;
 		}
 		// 10 blocks ahead along his facing (its near edge 2 blocks ahead), so he swims into it rather than it appearing
@@ -494,6 +522,9 @@ namespace McWater
 		gGlide.on = true;
 		gGlide.following = false;
 		gGlide.target = at;
+		gGlide.placedAt = at;
+		gGlide.area.reset();
+		gGlide.areaWarned = false;
 		gGlide.furthest = 0;
 		gGlide.inFrames = gGlide.lostFrames = gGlide.sends = gGlide.sendFailures = 0;
 		SKSE::log::info("Minecraft water test: gliding piece (our 16 x 16 x 16) placed 10 blocks ahead, surface 2 blocks above his feet; swim into it");
