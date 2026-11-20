@@ -17,7 +17,7 @@
 // never waits for the graphics card.
 //
 // The skills menu (its stars) and the map are drawn partly in 3D and cover the screen: while one is open, Skyrim's whole frame is
-// sent instead (6c-2 fix). The inventory's turning item is still missing (step 6c-3). The compass and the activation prompt stay: the space cell holds nothing to point at or activate, and
+// sent instead (6c-2 fix). The item menus' turning 3D item (Inventory3DManager::Render) is drawn into our picture too (6c-3). The compass and the activation prompt stay: the space cell holds nothing to point at or activate, and
 // Skyrim's north is Minecraft's north (Skyrim y is Minecraft -z).
 
 #include "SkyrimInterface.h"
@@ -64,6 +64,9 @@ namespace SkyrimInterface
 		std::uint64_t           gSwaps = 0, gSwapsLogged = 0, gShipped = 0;
 		Clock::time_point       gCaptureStart{}, gLastReport{};
 		bool                    gChecked = false;  // this visit's PNG check is written
+		bool                    gItemChecked = false;  // step 6c-3: this visit's inventory check is written
+		bool                    gWantItemCheck = false;
+		Clock::time_point       gInventorySince{};
 
 		template <class T>
 		void SafeRelease(T*& a_ptr)
@@ -118,9 +121,11 @@ namespace SkyrimInterface
 			return gSetTargets(a_this, a_count, a_rtvs, a_dsv);
 		}
 
-		void HookedDisplay(RE::GFxMovieView* a_this)
+		// Runs a_draw with every screen-sized render target swapped for ours: the one bound now and any bound inside it.
+		template <class F>
+		void IntoOurPicture(F&& a_draw)
 		{
-			if (!gCapturing || gFullFrame || !gRtv || !gContext) return gDisplay(a_this);  // whole frame: menus draw on the screen as usual
+			if (!gCapturing || gFullFrame || !gRtv || !gContext) return a_draw();  // whole frame: drawn on the screen as usual
 			ID3D11RenderTargetView* before[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
 			ID3D11DepthStencilView* dsv = nullptr;
 			gContext->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, before, &dsv);
@@ -133,12 +138,31 @@ namespace SkyrimInterface
 				++gSwaps;
 			}
 			++gInDisplay;
-			gDisplay(a_this);
+			a_draw();
 			--gInDisplay;
-			// Put back what Skyrim had bound, so its own drawing after the menus is unchanged.
+			// Put back what Skyrim had bound, so its own drawing afterwards is unchanged.
 			gSetTargets(gContext, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, before, dsv);
 			for (auto*& rtv : before) SafeRelease(rtv);
 			SafeRelease(dsv);
+		}
+
+		void HookedDisplay(RE::GFxMovieView* a_this)
+		{
+			IntoOurPicture([&] { gDisplay(a_this); });
+		}
+
+		// Step 6c-3: the inventory's (and the other item menus') turning 3D item is drawn by Inventory3DManager::Render, by the
+		// 3D renderer, not by a menu's movie; it goes into our picture too.
+		using RenderItemFn = void (*)(RE::Inventory3DManager*);
+		RenderItemFn         gRenderItem = nullptr;
+		std::atomic_uint32_t gItemRenders{ 0 }, gItemSwaps{ 0 };
+
+		void HookedRenderItem(RE::Inventory3DManager* a_this)
+		{
+			++gItemRenders;
+			const auto swapsBefore = gSwaps;
+			IntoOurPicture([&] { gRenderItem(a_this); });
+			gItemSwaps += static_cast<std::uint32_t>(gSwaps - swapsBefore);
 		}
 
 		void Hook(IDXGISwapChain* a_swapChain)
@@ -162,10 +186,13 @@ namespace SkyrimInterface
 			DetourUpdateThread(::GetCurrentThread());
 			DetourAttach(reinterpret_cast<PVOID*>(&gDisplay), reinterpret_cast<PVOID>(&HookedDisplay));
 			DetourAttach(reinterpret_cast<PVOID*>(&gSetTargets), reinterpret_cast<PVOID>(&HookedSetTargets));
+			static REL::Relocation<RenderItemFn> renderItem{ RELOCATION_ID(50882, 51755) };  // Inventory3DManager::Render (CommonLib)
+			gRenderItem = reinterpret_cast<RenderItemFn>(renderItem.address());
+			DetourAttach(reinterpret_cast<PVOID*>(&gRenderItem), reinterpret_cast<PVOID>(&HookedRenderItem));
 			const LONG result = DetourTransactionCommit();
 			gHooked = result == NO_ERROR;
 			gHookFailed = !gHooked;
-			SKSE::log::info("Skyrim interface: menus' Display() at {:X} (SkyrimSE.exe+{:X}) and OMSetRenderTargets intercepted: {}",
+			SKSE::log::info("Skyrim interface: menus' Display() at {:X} (SkyrimSE.exe+{:X}), the item menus' 3D item and OMSetRenderTargets intercepted: {}",
 				reinterpret_cast<std::uintptr_t>(gDisplayAddress), reinterpret_cast<std::uintptr_t>(gDisplayAddress) - REL::Module::get().base(),
 				gHooked ? "ok" : "FAILED");
 		}
@@ -227,18 +254,18 @@ namespace SkyrimInterface
 			return true;
 		}
 
-		std::filesystem::path CheckFile()
+		std::filesystem::path CheckFile(const char* a_name)
 		{
 			PWSTR                 wide = nullptr;
 			std::filesystem::path base;
 			if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &wide))) base = wide;
 			CoTaskMemFree(wide);
-			return base / "ReadyPlayer2" / "cache" / "skyrim" / "interface-check.png";
+			return base / "ReadyPlayer2" / "cache" / "skyrim" / a_name;
 		}
 
 		// Once per visit, about 3 seconds in: one frame to a PNG and what its transparency looks like. Premultiplied means no
 		// colour channel above its alpha; "partly see-through" pixels are the soft edges and the shaded backgrounds.
-		void Check(const std::uint8_t* a_rgba, UINT a_w, UINT a_h)
+		void Check(const std::uint8_t* a_rgba, UINT a_w, UINT a_h, const char* a_name)
 		{
 			std::uint64_t clear = 0, solid = 0, partial = 0, overAlpha = 0;
 			for (std::uint64_t i = 0, n = std::uint64_t(a_w) * a_h; i < n; ++i) {
@@ -254,16 +281,16 @@ namespace SkyrimInterface
 					if (p[0] > a || p[1] > a || p[2] > a) ++overAlpha;
 				}
 			}
-			SKSE::log::info("Skyrim interface check: {}x{}: {} clear, {} solid, {} partly see-through pixels; {} with colour above "
+			SKSE::log::info("Skyrim interface check ({}): {}x{}: {} clear, {} solid, {} partly see-through pixels; {} with colour above "
 							"their alpha (0 expected if premultiplied); {} screen targets swapped so far",
-				a_w, a_h, clear, solid, partial, overAlpha, gSwaps);
+				a_name, a_w, a_h, clear, solid, partial, overAlpha, gSwaps);
 			Glb::Rgba image;
 			image.width = a_w;
 			image.height = a_h;
 			image.pixels.assign(a_rgba, a_rgba + std::uint64_t(a_w) * a_h * 4);
 			std::vector<std::uint8_t> png;
 			std::string               error;
-			const auto                path = CheckFile();
+			const auto                path = CheckFile(a_name);
 			std::error_code           ec;
 			std::filesystem::create_directories(path.parent_path(), ec);
 			if (Glb::EncodePng(image, false, png, error)) {
@@ -319,7 +346,14 @@ namespace SkyrimInterface
 				++gShipped;
 				if (!gChecked && Clock::now() - gCaptureStart > std::chrono::seconds(3)) {
 					gChecked = true;
-					Check(dst, gW, gH);
+					Check(dst, gW, gH, "interface-check.png");
+				}
+				if (gWantItemCheck && !gStagingOpaque[a_index]) {
+					gWantItemCheck = false;
+					gItemChecked = true;
+					SKSE::log::info("Skyrim interface: inventory 3D item: drawn {} times so far, {} screen targets swapped while drawing it",
+						gItemRenders.load(), gItemSwaps.load());
+					Check(dst, gW, gH, "interface-check-inventory.png");
 				}
 			}
 			gContext->Unmap(gStaging[a_index], 0);
@@ -335,7 +369,8 @@ namespace SkyrimInterface
 		if (want != gCapturing) {
 			if (want) {
 				gCaptureStart = gLastReport = Clock::now();
-				gChecked = false;
+				gChecked = gItemChecked = gWantItemCheck = false;
+				gInventorySince = {};
 				gSwaps = gSwapsLogged = gShipped = 0;
 			}
 			if (want) {
@@ -391,6 +426,13 @@ namespace SkyrimInterface
 		gCapturing = true;
 		// For the next frame: whole frame while a menu drawn partly in 3D is open.
 		if (auto* ui = RE::UI::GetSingleton()) {
+			// Step 6c-3 check: once per visit, a second after the inventory opens (its item has loaded by then).
+			if (ui->IsMenuOpen(RE::InventoryMenu::MENU_NAME)) {
+				if (gInventorySince == Clock::time_point{}) gInventorySince = Clock::now();
+				if (!gItemChecked && Clock::now() - gInventorySince > std::chrono::seconds(1)) gWantItemCheck = true;
+			} else {
+				gInventorySince = {};
+			}
 			const bool full = ui->IsMenuOpen(RE::StatsMenu::MENU_NAME) || ui->IsMenuOpen(RE::MapMenu::MENU_NAME);
 			if (full != gFullFrame) {
 				gFullFrame = full;

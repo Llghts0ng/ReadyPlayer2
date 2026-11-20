@@ -104,7 +104,8 @@ Step 5 (avatar rendering):
     HUD, Loading, Fader and spinner menus caught). 6c-2 PASSED (owner, November 20: "All passed"; plugin 0.74): every key,
     the mouse buttons and wheel go to Skyrim, labelled from the first context down its stack that maps them; all of them
     while a Skyrim menu is open; T and / stay Minecraft's otherwise; skills and map menus sent as Skyrim's whole frame.
-    NEXT: owner chooses 6c-3 (the inventory's turning 3D item) or combat. Open: typed text in menus; Skyrim's menu sounds
+    6c-3 BUILT, untested (owner chose it, November 20; branch `inventory-3d-item`, plugin 0.75; test 1 below): the item menus'
+    3D item (Inventory3DManager::Render, Address Library 50882 / 51755) drawn into the picture like the menus. Open: typed text in menus; Skyrim's menu sounds
     wait in its stopped audio engine and all play when Skyrim comes to the front (to settle when its sounds play in
     Minecraft). The spell crash waits for combat (owner, November 20).
   - [ ] BUG (owner, November 20): Skyrim crashed pressing J with a spell in his hands (fire spell art adds 17 effect
@@ -144,10 +145,13 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **6c-3, the inventory's 3D item (plugin 0.75; only Skyrim rebuilt).** RP2 1, 2 and 3, J in Skyrim, click
+   Minecraft's window, I, pick a few items (a sword, armour, a potion), and turn one with the mouse. Expected: the turning item
+   in the middle as in Skyrim. Say if it is missing, a dark box, or see-through; I read the logs and the check picture.
+2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.
