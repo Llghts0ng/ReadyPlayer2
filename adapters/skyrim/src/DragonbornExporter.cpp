@@ -23,6 +23,7 @@
 #include "GlbWriter.h"
 
 #include <DirectXPackedVector.h>
+#include <nlohmann/json.hpp>
 #include <ShlObj.h>
 
 namespace DragonbornExporter
@@ -184,6 +185,7 @@ namespace DragonbornExporter
 			std::vector<std::pair<std::string, std::vector<std::uint8_t>>> ddsToDecode;  // key -> DDS bytes (not cached yet)
 			std::filesystem::path                               file;
 			std::uint32_t                                       revision = 0;
+			std::string                                         debugJson;  // raw data for offline checks (first file of a session)
 		};
 
 		struct ShapeReport
@@ -194,7 +196,7 @@ namespace DragonbornExporter
 
 		// Adds one shape to a_job's model. a_jointOf: node -> joint index (the pose stream's bones).
 		void AddShape(RE::BSGeometry* a_geom, const RE::NiTransform& a_rootInv, const std::unordered_map<const RE::NiAVObject*, int>& a_jointOf,
-			Job& a_job, std::map<std::string, int>& a_imageOf, ShapeReport& a_report)
+			Job& a_job, std::map<std::string, int>& a_imageOf, ShapeReport& a_report, nlohmann::json* a_debug)
 		{
 			auto&       rd = a_geom->GetGeometryRuntimeData();
 			const char* name = a_geom->name.c_str();
@@ -282,6 +284,62 @@ namespace DragonbornExporter
 				else if (next == 8) fullPrecision = false;
 			}
 
+			if (a_debug) {  // TEMPORARY diagnostic (5d-6a): everything Skyrim gives for this shape, for offline checks
+				auto hex = [](const void* a_p, std::size_t a_bytes) {
+					static constexpr char digits[] = "0123456789abcdef";
+					std::string out;
+					if (!a_p) return out;
+					out.reserve(a_bytes * 2);
+					for (std::size_t k = 0; k < a_bytes; ++k) {
+						const auto b = static_cast<const std::uint8_t*>(a_p)[k];
+						out.push_back(digits[b >> 4]);
+						out.push_back(digits[b & 15]);
+					}
+					return out;
+				};
+				auto transform = [](const RE::NiTransform& a_t) {
+					nlohmann::json m = nlohmann::json::array();
+					for (int r = 0; r < 3; ++r) for (int c = 0; c < 3; ++c) m.push_back(a_t.rotate.entry[r][c]);
+					m.push_back(a_t.translate.x), m.push_back(a_t.translate.y), m.push_back(a_t.translate.z), m.push_back(a_t.scale);
+					return m;
+				};
+				nlohmann::json s = { { "name", shapeName }, { "dynamic", a_geom->AsDynamicTriShape() != nullptr }, { "vertexCount", vertexCount },
+					{ "desc", fmt::format("{:016x}", rawDesc) }, { "stride", stride }, { "fullPrecision", fullPrecision },
+					{ "vertices", hex(raw, std::size_t(vertexCount) * stride) }, { "skinned", skin != nullptr },
+					{ "rigidToModel", transform(a_rootInv * a_geom->world) } };
+				if (auto* tri = a_geom->AsTriShape()) s["triShapeTriangles"] = tri->GetTrishapeRuntimeData().triangleCount;
+				if (!dynamicPositions.empty()) s["dynamic"] = dynamicPositions;
+				if (skin) {
+					auto* buf = partition->partitions[0].buffData;
+					s["partitionVertexCount"] = partition->vertexCount;
+					s["hasRawIndexData"] = buf->rawIndexData != nullptr;
+					if (buf->rawIndexData && a_geom->AsTriShape()) {
+						s["rawIndexData"] = hex(buf->rawIndexData, std::size_t(a_geom->AsTriShape()->GetTrishapeRuntimeData().triangleCount) * 6);
+					}
+					nlohmann::json parts = nlohmann::json::array();
+					for (std::uint32_t p = 0; p < partition->numPartitions; ++p) {
+						const auto& pa = partition->partitions[p];
+						const std::size_t perVertex = std::size_t(pa.vertices) * pa.bonesPerVertex;
+						parts.push_back({ { "vertices", pa.vertices }, { "triangles", pa.triangles }, { "numBones", pa.numBones },
+							{ "strips", pa.strips }, { "bonesPerVertex", pa.bonesPerVertex }, { "sameBuffer", pa.buffData == buf },
+							{ "desc", fmt::format("{:016x}", [&] { std::uint64_t d; std::memcpy(&d, &pa.vertexDesc, 8); return d; }()) },
+							{ "bones", hex(pa.bones, std::size_t(pa.numBones) * 2) }, { "vertexMap", hex(pa.vertexMap, std::size_t(pa.vertices) * 2) },
+							{ "weights", hex(pa.weights, perVertex * 4) }, { "bonePalette", hex(pa.bonePalette, perVertex) },
+							{ "triList", hex(pa.triList, std::size_t(pa.triangles) * 6) } });
+					}
+					s["partitions"] = parts;
+					nlohmann::json bones = nlohmann::json::array();
+					for (std::uint32_t b = 0; b < skinData->GetBoneCount(); ++b) {
+						auto* bone = skin->bones ? skin->bones[b] : nullptr;
+						bones.push_back({ { "name", bone ? bone->name.c_str() : "" }, { "world", bone ? transform(bone->world) : nlohmann::json() },
+							{ "skinToBone", transform(skinData->GetBoneDataSkinToBone(b)) } });
+					}
+					s["bones"] = bones;
+					s["rootInv"] = transform(a_rootInv);
+				}
+				(*a_debug)["shapes"].push_back(s);
+			}
+
 			auto position = [&](std::uint32_t i) {
 				if (!dynamicPositions.empty()) return RE::NiPoint3(dynamicPositions[i * 4], dynamicPositions[i * 4 + 1], dynamicPositions[i * 4 + 2]);
 				const auto* v = raw + std::size_t(i) * stride + offPos;
@@ -310,7 +368,16 @@ namespace DragonbornExporter
 						}
 					}
 				}
-				for (std::uint32_t p = 0; p < partition->numPartitions; ++p) {
+				// The whole shape's index list, as the graphics card draws it, when Skyrim keeps a copy (0.63 test: reading
+				// the partitions' own lists gave a jagged face and sheets hanging from the shoulders).
+				const auto* shared = partition->partitions[0].buffData;
+				const auto  shapeTriangles = a_geom->AsTriShape() ? a_geom->AsTriShape()->GetTrishapeRuntimeData().triangleCount : 0;
+				const bool fromList = shared->rawIndexData && shapeTriangles > 0;
+				if (fromList) {
+					for (std::uint32_t t = 0; t < std::uint32_t(shapeTriangles) * 3; ++t) indices.push_back(shared->rawIndexData[t]);
+					a_report.notes += fmt::format(" [{}: triangles from the shape's index list]", shapeName);
+				}
+				for (std::uint32_t p = 0; p < partition->numPartitions && !fromList; ++p) {
 					const auto& part = partition->partitions[p];
 					if (!part.triList || part.strips) continue;
 					// Shared vertex buffer: the indices are the shape's own (global) when each one is a vertex of this
@@ -355,15 +422,50 @@ namespace DragonbornExporter
 
 			// Bone indices in the vertices count within each partition's bone list (the usual SSE layout) or the skin's
 			// whole list. Both are tried; the right one keeps the shape together (the wrong one scatters its vertices).
+			// The partitions' own tables (per partition vertex: its shape vertex, bones and weights), when Skyrim keeps
+			// them for every vertex: they say plainly which skin bone each weight belongs to.
+			std::vector<std::uint16_t> tableBones;
+			std::vector<float>         tableWeights;
+			if (skin) {
+				tableBones.assign(std::size_t(vertexCount) * 4, 0);
+				tableWeights.assign(std::size_t(vertexCount) * 4, 0.0f);
+				std::vector<bool> covered(vertexCount, false);
+				bool              complete = true;
+				for (std::uint32_t p = 0; p < partition->numPartitions && complete; ++p) {
+					const auto& pa = partition->partitions[p];
+					if (!pa.vertexMap || !pa.weights || !pa.bonePalette || !pa.bones || pa.bonesPerVertex == 0 || pa.bonesPerVertex > 4) {
+						complete = false;
+						break;
+					}
+					for (std::uint32_t k = 0; k < pa.vertices; ++k) {
+						const auto vtx = pa.vertexMap[k];
+						if (vtx >= vertexCount) continue;
+						covered[vtx] = true;
+						for (std::uint32_t j = 0; j < pa.bonesPerVertex; ++j) {
+							const auto local = pa.bonePalette[std::size_t(k) * pa.bonesPerVertex + j];
+							tableBones[std::size_t(vtx) * 4 + j] = local < pa.numBones ? pa.bones[local] : 0;
+							tableWeights[std::size_t(vtx) * 4 + j] = pa.weights[std::size_t(k) * pa.bonesPerVertex + j];
+						}
+					}
+				}
+				if (complete) complete = std::all_of(covered.begin(), covered.end(), [](bool c) { return c; });
+				if (!complete) {
+					tableBones.clear();
+					tableWeights.clear();
+				}
+				a_report.notes += fmt::format(" [{}: bone weights from {}]", shapeName, complete ? "the partition tables" : "the vertices");
+			}
+			const bool useTable = !tableBones.empty();
+
 			auto skinVertex = [&](std::uint32_t i, bool a_local, std::uint16_t a_joints[4], float a_weights[4], RE::NiPoint3* a_pos, RE::NiPoint3* a_normal) {
 				const auto* v = raw + std::size_t(i) * stride + offSkin;
 				RE::NiPoint3 p{}, n{};
 				const auto   src = position(i), srcN = normal(i);
 				for (int k = 0; k < 4; ++k) {
-					a_weights[k] = Half(v + 2 * k);
+					a_weights[k] = useTable ? tableWeights[std::size_t(i) * 4 + k] : Half(v + 2 * k);
 					if (!(a_weights[k] > 0.0f && a_weights[k] <= 1.001f)) a_weights[k] = 0.0f;  // also NaN: never in the sum
-					std::uint32_t bone = v[8 + k];
-					if (a_local) {
+					std::uint32_t bone = useTable ? tableBones[std::size_t(i) * 4 + k] : v[8 + k];
+					if (a_local && !useTable) {
 						const auto part = partOf[i] >= 0 ? partOf[i] : 0;
 						const auto& pa = partition->partitions[part];
 						bone = bone < pa.numBones && pa.bones ? pa.bones[bone] : 0;
@@ -383,7 +485,7 @@ namespace DragonbornExporter
 				*a_normal = n;
 			};
 			bool local = true;
-			if (skin && hasSkin && partition->numPartitions > 1) {
+			if (skin && hasSkin && !useTable && partition->numPartitions > 1) {
 				auto spread = [&](bool a_local) {
 					RE::NiPoint3              centre{};
 					std::vector<RE::NiPoint3> pts(vertexCount);
@@ -432,7 +534,7 @@ namespace DragonbornExporter
 				RE::NiPoint3  p, n;
 				std::uint16_t j[4] = { 0, 0, 0, 0 };
 				float         w[4] = { 1.0f, 0.0f, 0.0f, 0.0f };
-				if (skin && hasSkin) {
+				if (skin && (hasSkin || useTable)) {
 					skinVertex(i, local, j, w, &p, &n);
 				} else {
 					p = rigidToModel * position(i);
@@ -586,6 +688,11 @@ namespace DragonbornExporter
 			std::string error;
 			if (Glb::Write(a_job->model, a_job->file, error)) {
 				std::error_code ec;
+				if (!a_job->debugJson.empty()) {  // TEMPORARY diagnostic (5d-6a)
+					auto          debugFile = a_job->file;
+					std::ofstream out(debugFile.replace_extension(".debug.json"), std::ios::binary);
+					out << a_job->debugJson;
+				}
 				const auto      bytes = std::filesystem::file_size(a_job->file, ec);
 				SKSE::log::info("Exporter: wrote {} ({} KB, {} textures decoded) in {} ms{}", a_job->file.filename().string(), bytes / 1024,
 					a_job->ddsToDecode.size(), std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count(),
@@ -639,7 +746,10 @@ namespace DragonbornExporter
 
 			std::map<std::string, int> imageOf;
 			ShapeReport                report;
-			for (auto* g : a_shapes) AddShape(g, rootInv, jointOf, *job, imageOf, report);
+			nlohmann::json debug = { { "revision", job->revision }, { "shapes", nlohmann::json::array() } };
+			const bool     dumping = job->revision == 1;  // TEMPORARY diagnostic (5d-6a): Skyrim's raw data, read offline
+			for (auto* g : a_shapes) AddShape(g, rootInv, jointOf, *job, imageOf, report, dumping ? &debug : nullptr);
+			if (dumping) job->debugJson = debug.dump();
 			SKSE::log::info("Exporter: revision {}: {} shapes ({} vertices, {} triangles), {} skipped, {} joints, {} textures ({} to decode); "
 							"bone indices per partition in {} shapes, whole skin in {}; {} skin bones not in the pose (they follow a parent); "
 							"read in {} ms{}",
