@@ -35,7 +35,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 0.61 (branch `dragonborn-real-character`, from `minecraft-terrain`), avatar link 22, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.62 (branch `dragonborn-real-character`, from `minecraft-terrain`), avatar link 22, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -89,7 +89,7 @@ Step 5 (avatar rendering):
 - [ ] Later polishing (owner, November 19): does Steve swim in Skyrim's placed rivers and streams? His water map comes
   from the cell's water height lookup (`StevePuppet.cpp`), which may not see placed water (UNVERIFIED).
 - [ ] 5d-6. The Dragonborn's real character in Minecraft (branch `dragonborn-real-character`).
-  - [ ] 5d-6a (built, owner test 1): Skyrim's live exporter (`DragonbornExporter.cpp`, `GlbWriter.cpp`; plugin 0.61, link 22)
+  - [ ] 5d-6a (0.62 fix built, owner test 1): Skyrim's live exporter (`DragonbornExporter.cpp`, `GlbWriter.cpp`; link 22)
     writes every visible shape of his third-person 3D (body, sculpted face, hair, armour, weapons) as a .glb when his
     look changes; Minecraft loads it instead of the sampled body. Bind pose = pose at export (PROPOSED). Checked offline
     (writer check, builds); untested in the games. Unverified: whether worn weapons have a CPU vertex copy.
@@ -124,7 +124,7 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-6a, your real Dragonborn in Minecraft.** RP2 1, 2 and 3 (they install and build the new versions).
+1. [ ] **5d-6a, your real Dragonborn in Minecraft.** RP2 1, 2 and 3 (they install and build the new versions; plugin 0.62).
    In Minecraft type `/dragonborn`, press F5, and wait a few seconds. Expected: a chat line "His look from Skyrim
    (revision 1) loaded ...", and the Dragonborn in Minecraft looks like your Skyrim character (face, hair, armour,
    weapons). Then in Skyrim take off or change a piece of armour: a few seconds later Minecraft shows the change. Send a

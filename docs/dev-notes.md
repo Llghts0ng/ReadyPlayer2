@@ -193,6 +193,9 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     variable named `far` gives baffling syntax errors. `NiBinaryStream::binary_read` is protected; read a game file
     through `BSResourceNiBinaryStream::stream` (its `totalSize` and `DoRead`), as `DragonbornExporter.cpp` does. A global
     `std::thread` still running when Skyrim quits ends the game with an error: detach worker threads.
+    **Never use CommonLib's `VertexDesc::GetSize()`:** it counts 16 bytes for a position even when positions are 3 half
+    floats (8 bytes), which most character meshes use; the vertex size is the description's low 4 bits x 4 (plugin 0.61
+    read every vertex after the first from the wrong place and filled Minecraft's screen with spinning triangles).
 
 ## Ways to check work without the owner
 

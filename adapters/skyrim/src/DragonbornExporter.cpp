@@ -235,9 +235,32 @@ namespace DragonbornExporter
 				const auto triangles = a_geom->AsTriShape() ? a_geom->AsTriShape()->GetTrishapeRuntimeData().triangleCount : 0;
 				for (std::uint32_t t = 0; t < std::uint32_t(triangles) * 3; ++t) indices.push_back(rd.rendererData->rawIndexData[t]);
 			}
+			// The sculpted face: Skyrim writes its morphed positions (4 floats per vertex) into its dynamic data; the rest
+			// of each vertex is in the skin partition's copy, which then may have no positions at all.
+			std::vector<float> dynamicPositions;
+			if (auto* dyn = a_geom->AsDynamicTriShape()) {
+				auto&               dd = dyn->GetDynamicTrishapeRuntimeData();
+				RE::BSSpinLockGuard guard(dd.lock);
+				if (vertexCount == 0) vertexCount = dd.dataSize / 16u;
+				if (dd.dynamicData && vertexCount && dd.dataSize >= vertexCount * 16u) {
+					dynamicPositions.resize(std::size_t(vertexCount) * 4);
+					std::memcpy(dynamicPositions.data(), dd.dynamicData, dynamicPositions.size() * sizeof(float));
+				}
+			}
 			const auto flags = desc.GetFlags();
-			if (vertexCount == 0 || !(flags & RE::BSGraphics::Vertex::VF_VERTEX)) return skip("no vertices");
-			const std::uint32_t stride = desc.GetSize();
+			// The vertex size is Skyrim's own number in the description (in 4-byte steps). Not VertexDesc::GetSize(): it
+			// counts 16 bytes for a position even when the position is 3 half floats (8 bytes), which most character
+			// meshes use (owner's test of 0.61: every vertex after the first was read from the wrong place).
+			std::uint64_t rawDesc = 0;
+			static_assert(sizeof(desc) == sizeof(rawDesc));
+			std::memcpy(&rawDesc, &desc, sizeof(rawDesc));  // its bits are private in CommonLib
+			const std::uint32_t stride = static_cast<std::uint32_t>(rawDesc & 0xF) * 4;
+			if (vertexCount == 0 || stride == 0 || (!(flags & RE::BSGraphics::Vertex::VF_VERTEX) && dynamicPositions.empty())) {
+				a_report.skipped++;
+				a_report.notes += fmt::format(" [{}: no vertices (count {}, flags {:#x}, size {}, {})]", shapeName, vertexCount,
+					std::uint32_t(flags), stride, a_geom->AsDynamicTriShape() ? "face shape" : "plain shape");
+				return;
+			}
 			const bool          fullPrecision = (flags & RE::BSGraphics::Vertex::VF_FULLPREC) != 0;
 			const auto          offPos = desc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_POSITION);
 			const auto          offUv = desc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_TEXCOORD0);
@@ -246,18 +269,6 @@ namespace DragonbornExporter
 			const auto          offSkin = desc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_SKINNING);
 			const bool          hasUv = flags & RE::BSGraphics::Vertex::VF_UV, hasNormal = flags & RE::BSGraphics::Vertex::VF_NORMAL;
 			const bool          hasColor = flags & RE::BSGraphics::Vertex::VF_COLORS, hasSkin = flags & RE::BSGraphics::Vertex::VF_SKINNED;
-
-			// The sculpted face: Skyrim writes its morphed positions (4 floats per vertex) here; the rest of each vertex is
-			// in the skin partition's copy.
-			std::vector<float> dynamicPositions;
-			if (auto* dyn = a_geom->AsDynamicTriShape()) {
-				auto&               dd = dyn->GetDynamicTrishapeRuntimeData();
-				RE::BSSpinLockGuard guard(dd.lock);
-				if (dd.dynamicData && dd.dataSize >= vertexCount * 16u) {
-					dynamicPositions.resize(std::size_t(vertexCount) * 4);
-					std::memcpy(dynamicPositions.data(), dd.dynamicData, dynamicPositions.size() * sizeof(float));
-				}
-			}
 
 			auto position = [&](std::uint32_t i) {
 				if (!dynamicPositions.empty()) return RE::NiPoint3(dynamicPositions[i * 4], dynamicPositions[i * 4 + 1], dynamicPositions[i * 4 + 2]);
@@ -336,6 +347,7 @@ namespace DragonbornExporter
 				const auto   src = position(i), srcN = normal(i);
 				for (int k = 0; k < 4; ++k) {
 					a_weights[k] = Half(v + 2 * k);
+					if (!(a_weights[k] > 0.0f && a_weights[k] <= 1.001f)) a_weights[k] = 0.0f;  // also NaN: never in the sum
 					std::uint32_t bone = v[8 + k];
 					if (a_local) {
 						const auto part = partOf[i] >= 0 ? partOf[i] : 0;
@@ -407,6 +419,20 @@ namespace DragonbornExporter
 					prim.joints[i * 4 + k] = j[k];
 					prim.weights[i * 4 + k] = w[k];
 				}
+			}
+			// Safety net (owner's test of 0.61: misread vertices filled Minecraft's screen): a shape with any vertex that is
+			// not a number or lies over 3 m from his feet was read wrongly, so it is left out and logged.
+			int bad = 0;
+			for (std::size_t k = 0; k < prim.positions.size(); k += 3) {
+				const float x = prim.positions[k], y = prim.positions[k + 1], z = prim.positions[k + 2];
+				if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) || x * x + y * y + z * z > 9.0f) bad++;
+			}
+			if (bad > 0) {
+				a_report.skipped++;
+				a_report.notes += fmt::format(" [{}: {} of {} vertices impossible (flags {:#x}, size {}, {} partitions, bones {}); left out]",
+					shapeName, bad, vertexCount, std::uint32_t(flags), stride, partition ? partition->numPartitions : 0,
+					local ? "per partition" : "whole skin");
+				return;
 			}
 			for (auto& index : indices) {
 				if (index >= vertexCount) index = 0;  // a bad triangle becomes a dot rather than an error
