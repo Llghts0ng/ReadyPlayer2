@@ -98,6 +98,9 @@ Step 5 (avatar rendering):
     live exporter writes his real look (body, face, hair, armour, weapons) when it changes; Minecraft follows outfit changes.
     Known gaps: skin grey (no tint yet, 5d-6b); fingers do not bend and missing bones follow the nearest bone (the live
     skeleton has 50 of the file's 99 bones, open task above); TEMPORARY raw-data dump still written (remove when done).
+  - Owner, November 20 (DECIDED): skip the finger bones for now; keep the TEMPORARY diagnostics until sure they are not
+    needed; next, in order: (1) skin tint (5d-6b), (2) camera parity, then (3) the Dragonborn's Skyrim interface over
+    Minecraft.
   - [ ] 5d-6b: the face's painted tint, skin tint, normal maps. Then appearance descriptions and samplers for worn items
     (Skyrim armour first); shared surfaces and controls vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
