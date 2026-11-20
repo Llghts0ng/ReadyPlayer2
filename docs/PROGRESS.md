@@ -134,7 +134,7 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-6b, his skin colour.** RP2 1, 2 and 3 (plugin 0.69). In Minecraft `/dragonborn`, F5. Expected: his skin, face
+1. [ ] **5d-6b, his skin colour.** RP2 1, 2 and 3 (plugin 0.70). In Minecraft `/dragonborn`, F5. Expected: his skin, face
    (with any make-up or warpaint) and hair coloured as in Skyrim, not grey. Screenshot next to the same view in Skyrim.
 2. [ ] **Camera parity.** Same start, then J in Skyrim. Expected: Minecraft's view matches Skyrim's exactly (same place
    behind his shoulder, same distance; first person too). Turn the camera and walk; say where they differ.
