@@ -388,7 +388,13 @@ public final class AvatarLink {
 	}
 
 	/** Step 5d-7b: where Skyrim's movement has put the Dragonborn (Minecraft coordinates). */
-	public record DragonVisit(int flags, int frame, double x, double y, double z, float yaw, float pitch, float camYaw, float camPitch, int[] skyrimKeys) {
+	public record DragonVisit(int flags, int frame, double x, double y, double z, float yaw, float pitch, float camYaw, float camPitch, int[] skyrimKeys,
+			double camX, double camY, double camZ) {
+		/** Version 23 (camera parity): Skyrim sent where its camera is (camX, camY, camZ, Minecraft coordinates). */
+		public boolean hasCamera() {
+			return (flags & DV_CAMERA) != 0;
+		}
+
 		public boolean active() {
 			return (flags & DV_ACTIVE) != 0;
 		}
@@ -426,7 +432,8 @@ public final class AvatarLink {
 			int[] keys = new int[16];
 			for (int i = 0; i < 16; i++) keys[i] = s.get(JAVA_INT, b + 56 + 4L * i);
 			DragonVisit v = new DragonVisit(s.get(JAVA_INT, b + 8), s.get(JAVA_INT, b + 12), s.get(JAVA_DOUBLE, b + 16), s.get(JAVA_DOUBLE, b + 24),
-				s.get(JAVA_DOUBLE, b + 32), s.get(JAVA_FLOAT, b + 40), s.get(JAVA_FLOAT, b + 44), s.get(JAVA_FLOAT, b + 48), s.get(JAVA_FLOAT, b + 52), keys);
+				s.get(JAVA_DOUBLE, b + 32), s.get(JAVA_FLOAT, b + 40), s.get(JAVA_FLOAT, b + 44), s.get(JAVA_FLOAT, b + 48), s.get(JAVA_FLOAT, b + 52), keys,
+				s.get(JAVA_DOUBLE, b + 120), s.get(JAVA_DOUBLE, b + 128), s.get(JAVA_DOUBLE, b + 136));
 			if ((int) INT.getAcquire(s, b) == seq1) return v;
 		}
 		return null;

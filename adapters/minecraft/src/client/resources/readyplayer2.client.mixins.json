@@ -28,7 +28,8 @@
 		"PlayerTravelMixin",
 		"KeyboardHandlerMixin",
 		"MouseTurnMixin",
-		"TerrainChangeMixin"
+		"TerrainChangeMixin",
+		"CameraParityMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -1104,6 +1104,24 @@ namespace McBlockCollision
 			v = gPendingVisit;
 			gVisitPending = false;
 		}
+		// Camera parity (owner, November 20): where Skyrim's camera is and looks, read now (end of the frame: where the picture
+		// was taken from), so Minecraft's camera can sit exactly there instead of Minecraft's own third-person place.
+		auto* camera = RE::PlayerCamera::GetSingleton();
+		if (camera && camera->cameraRoot) {
+			const auto&        world = camera->cameraRoot->world;
+			const auto&        r = world.rotate;
+			const RE::NiPoint3 fwd{ r.entry[0][1], r.entry[1][1], r.entry[2][1] };  // camera forward (+Y), as SendVisit
+			const float        flat = std::hypot(fwd.x, fwd.y);
+			if (flat > 1e-4f || std::fabs(fwd.z) > 1e-4f) {
+				v.camYaw = McSpace::HeadingToMcYaw(std::atan2(fwd.x, fwd.y));
+				v.camPitch = -std::atan2(fwd.z, flat) * 57.2957795f;
+			}
+			const auto mc = McSpace::SkyToMc(world.translate);
+			v.camX = mc.x + gStart.anchorX;
+			v.camY = mc.y + gStart.anchorY;
+			v.camZ = mc.z + gStart.anchorZ;
+			v.flags |= AvatarLink::kDragonCamera;
+		}
 		AvatarLink::WriteDragonVisit(v);
 	}
 

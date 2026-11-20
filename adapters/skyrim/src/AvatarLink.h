@@ -85,7 +85,7 @@ namespace AvatarLink
 
 	// --- Step 5d-7b: the Dragonborn visiting Minecraft. Skyrim's movement moves him over Minecraft's terrain; Minecraft's
 	// player follows (Minecraft coordinates, feet). Written every frame while he is there; flags 0 when he leaves.
-	enum DragonVisitFlag : std::uint32_t { kDragonActive = 1, kDragonStanding = 2, kDragonSneaking = 4, kDragonSprinting = 8, kDragonFirstPerson = 16 };
+	enum DragonVisitFlag : std::uint32_t { kDragonActive = 1, kDragonStanding = 2, kDragonSneaking = 4, kDragonSprinting = 8, kDragonFirstPerson = 16, kDragonCamera = 32 };
 	struct DragonVisit
 	{
 		std::uint32_t flags;    // DragonVisitFlag
@@ -96,8 +96,9 @@ namespace AvatarLink
 		float         camYaw;   // step 5d-7b2: where Skyrim's camera looks (Minecraft's camera follows), Minecraft degrees
 		float         camPitch;
 		std::uint32_t skyrimKeys[16];  // step 5d-7b2: bit per SDL scancode 0-511, the keys Skyrim's own controls take from Minecraft
+		double        camX, camY, camZ;  // version 23 (camera parity): where Skyrim's camera is, Minecraft coordinates (with kDragonCamera)
 	};
-	static_assert(sizeof(DragonVisit) == 112);
+	static_assert(sizeof(DragonVisit) == 136);
 	void WriteDragonVisit(const DragonVisit& a_visit);
 	// Step 5d-7b2, Minecraft -> Skyrim: while Minecraft's window is in front during the visit, the keys it hands Skyrim and its
 	// mouse movement (running totals, so nothing is lost between Skyrim's frames).

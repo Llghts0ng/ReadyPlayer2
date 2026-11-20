@@ -111,6 +111,11 @@ public final class DragonbornControls {
 		return false;
 	}
 
+	/** Skyrim's latest visit while he visits (this frame's), else null. */
+	public static AvatarLink.@org.jspecify.annotations.Nullable DragonVisit currentVisit() {
+		return visit;
+	}
+
 	/** His body's facing to draw: Skyrim's heading while he visits, else {@code fallback} (Minecraft's own body turn). */
 	public static float visitBodyYaw(float fallback) {
 		AvatarLink.DragonVisit v = visit;

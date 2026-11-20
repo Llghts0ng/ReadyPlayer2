@@ -36,7 +36,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 0.69 (branch `dragonborn-real-character`, from `minecraft-terrain`), avatar link 22, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.70 (branch `dragonborn-real-character`, from `minecraft-terrain`), avatar link 23, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -85,9 +85,9 @@ Step 5 (avatar rendering):
   problem"; plugin 0.39):** at 150 blocks from the space's centre a shifted copy of every box is built, and he moves onto
   it in one frame once solid. Boxes Skyrim refuses are tried again; ground counts as ready only when every box exists.
   Owner's rule (November 19): your own Dragonborn must stay exactly in sync in multiplayer; other visitors may lag a little.
-- [ ] Camera parity (owner's idea, November 20): while he visits, Minecraft's camera should sit exactly where Skyrim's does
-  (Skyrim's over-the-shoulder place and distance), not Minecraft's own third-person orbit. Needs the camera position in the
-  visit message (no room left in its slot: link change). Not the cause of the jitter (that was message timing, 0.68).
+- [ ] Camera parity (owner's idea, November 20; built, owner test 2): while he visits, Minecraft's camera sits exactly where
+  Skyrim's camera is (plugin 0.70, link 23: the visit carries the camera position, read at the end of Skyrim's frame;
+  `CameraParityMixin`).
 - [ ] Water polish (later; owner, November 19): the swim piece flips between two heights at a shore; plugin 0.60 (deep
   piece, height changes only near the surface) is not yet tried in the deep cave; a dry cave beside water, below its
   surface, may count as water.
@@ -136,10 +136,12 @@ is in the history file's session entries.
 
 1. [ ] **5d-6b, his skin colour.** RP2 1, 2 and 3 (plugin 0.69). In Minecraft `/dragonborn`, F5. Expected: his skin, face
    (with any make-up or warpaint) and hair coloured as in Skyrim, not grey. Screenshot next to the same view in Skyrim.
-2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+2. [ ] **Camera parity.** Same start, then J in Skyrim. Expected: Minecraft's view matches Skyrim's exactly (same place
+   behind his shoulder, same distance; first person too). Turn the camera and walk; say where they differ.
+3. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+4. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+5. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+6. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.

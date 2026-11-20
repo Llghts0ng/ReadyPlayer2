@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 22;  // 22: the Dragonborn's live appearance file with his pose (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up as he walks, kTerrainDrop (5d-7c); 19: Minecraft's keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for Minecraft's player (5d-7b); 17: terrain
+		constexpr std::uint32_t kVersion = 23;  // 23: the visit carries Skyrim's camera position; its slot 0x200, drive at +0x100 (camera parity); 22: the Dragonborn's live appearance file with his pose (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up as he walks, kTerrainDrop (5d-7c); 19: Minecraft's keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for Minecraft's player (5d-7b); 17: terrain
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -90,10 +90,10 @@ namespace AvatarLink
 		static_assert(kPosePath + kPosePathBytes <= kPoseBytes);
 		// Step 5d-7b, the Dragonborn visiting Minecraft (Skyrim writes, newest only, sequence rule as the visit state; fields from +8):
 		// where Skyrim's movement has put him, for Minecraft's player to follow (AvatarLink.h, DragonVisit).
-		constexpr std::uint64_t kOffDragonVisit = kOffMcPose + kPoseBytes, kDragonVisitBytes = 0x100;
+		constexpr std::uint64_t kOffDragonVisit = kOffMcPose + kPoseBytes, kDragonVisitBytes = 0x200;  // 0x200 since version 23
 		// Step 5d-7b2: Minecraft's keys and mouse for Skyrim (Minecraft writes; same sequence rule, fields from +8; DragonDrive).
-		constexpr std::uint64_t kOffDragonDrive = kOffDragonVisit + 0x80;
-		static_assert(8 + sizeof(DragonVisit) <= 0x80 && 0x80 + 8 + sizeof(DragonDrive) <= kDragonVisitBytes);
+		constexpr std::uint64_t kOffDragonDrive = kOffDragonVisit + 0x100;  // +0x100 since version 23 (was +0x80)
+		static_assert(8 + sizeof(DragonVisit) <= 0x100 && 0x100 + 8 + sizeof(DragonDrive) <= kDragonVisitBytes);
 		constexpr std::uint64_t kMappingBytes = kOffDragonVisit + kDragonVisitBytes;
 		struct InputEntry
 		{
