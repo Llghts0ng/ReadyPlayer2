@@ -101,11 +101,12 @@ Step 5 (avatar rendering):
     `docs/research/skyrim-interface-in-minecraft.md` (an overlay: Skyrim draws its menus into a see-through picture,
     Minecraft lays it over its frame; steps 6c-1 HUD, 6c-2 menus and keys, 6c-3 3D parts). Plan DECIDED (owner, November 20;
     his menus never pause the world). 6c-1 PASSED (owner, November 20: "the hud is all working"; transparency check clean,
-    HUD, Loading, Fader and spinner menus caught). 6c-2 tested twice (0.72: mouse buttons swapped, skills menu without its 3D, fixed in 0.73; 0.73: pointer frozen in the
-    inventory, fixed in 0.74; test 1 below). Open: Skyrim's menu sounds wait in its stopped audio engine and all play when
-    Skyrim comes to the front (owner, November 20; to settle when Skyrim's sounds play in Minecraft): every key,
-    the mouse buttons and wheel go to Skyrim, labelled from its control map in its current context; all of them while a Skyrim
-    menu is open; T and / stay Minecraft's otherwise. The spell crash waits for combat (owner, November 20).
+    HUD, Loading, Fader and spinner menus caught). 6c-2 PASSED (owner, November 20: "All passed"; plugin 0.74): every key,
+    the mouse buttons and wheel go to Skyrim, labelled from the first context down its stack that maps them; all of them
+    while a Skyrim menu is open; T and / stay Minecraft's otherwise; skills and map menus sent as Skyrim's whole frame.
+    NEXT: owner chooses 6c-3 (the inventory's turning 3D item) or combat. Open: typed text in menus; Skyrim's menu sounds
+    wait in its stopped audio engine and all play when Skyrim comes to the front (to settle when its sounds play in
+    Minecraft). The spell crash waits for combat (owner, November 20).
   - [ ] BUG (owner, November 20): Skyrim crashed pressing J with a spell in his hands (fire spell art adds 17 effect
     nodes to the pose walk: MagicRight, emitters). Log stops at the move into the space cell, before the interface turns
     on. Crash Logger installed in the test copy (owner allowed, November 20; `third_party/crashlogger.md`). Owner: look into it
@@ -143,17 +144,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6c-2 retest (plugin 0.74, link 25; only Skyrim rebuilt since 0.73).** 0.73: pointer froze in the inventory
-   (fixed in 0.74: labels now come from the first context down Skyrim's stack that maps the button). 0.72: mouse buttons
-   (left click arrived as right: fixed) and the skills menu without its stars (now the whole frame is sent for skills and map). RP2 1, 2 and 3, a Minecraft
-   world, J in Skyrim, click Minecraft's window. Try: Tab (then the mouse and clicks in that menu), I (equip a sword: his body
-   in Minecraft changes), the wheel in a list, Esc (journal: save), P (magic), M (map: the 3D map itself is not expected yet).
-   Left click is now Skyrim's attack (Minecraft mobs take no damage yet; breaking blocks with the mouse is off while he
-   visits). T and / still open Minecraft's chat. Say what works and what does not; a screenshot of a menu helps.
-2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.
