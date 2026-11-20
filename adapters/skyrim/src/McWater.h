@@ -2,8 +2,8 @@
 
 #include "AvatarLink.h"
 
-// Step 5d-8, Minecraft's water as Skyrim water (docs/research/minecraft-water-in-skyrim.md). See McWater.cpp: since 0.48
-// two water pieces follow him wherever Minecraft has water near his feet. McBlockCollision.cpp owns the sections and
+// Step 5d-8, Minecraft's water as Skyrim water (docs/research/minecraft-water-in-skyrim.md). See McWater.cpp: since 0.49
+// a 5 x 5 grid of 8 x 8 water pieces travels with him; the piece he is in is never switched off. McBlockCollision.cpp owns the sections and
 // calls these alongside its own boxes.
 namespace McWater
 {

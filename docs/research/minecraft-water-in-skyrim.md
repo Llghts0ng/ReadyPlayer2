@@ -97,3 +97,7 @@ Still open (UNVERIFIED):
   Minecraft has water within 4 blocks of his feet, centred on him with its top at that surface; when he is 4 blocks from
   its centre or the surface changes, the other is switched on at the new spot and the first switched off 6 frames later.
   Only the way that always worked (one piece switched on by itself) is used. Limit: water deeper than 16 blocks.
+- **0.49:** 0.48 lost his water for one frame at every hand-over (owner: "I fall a little each time" at the edge). Switching
+  off the piece he is in is the cause. Now a 5 x 5 grid of 8 x 8 x 16 pieces fixed to the block grid travels with him; only
+  the far row moves (at least 8 blocks from him), and the piece he is in stays on. Limit: a tile with two surface heights
+  takes the most common one.

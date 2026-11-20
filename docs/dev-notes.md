@@ -180,7 +180,9 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     piece again did not move its phantom; Disable and Enable made the water flicker. Since 0.45 no water objects: Skyrim
     is told the water height each frame (0.45 `ProcessInWater`: ignored; 0.46 the space cell's own water height, moved
     each frame: ignored too). 0.47 back to pieces, made 4 a frame: mostly worked. 0.48: two pieces follow him
-    (`McWater.cpp`). The phantom reading below proved wrong (it said "off" for pieces that worked). Reading a phantom's place: node
+    (`McWater.cpp`); each hand-over lost his water for exactly one frame: **switching off the piece he is in takes his water
+    away even if another piece is already on around him**; swimming from one piece into the one beside it is fine. 0.49: a
+    5 x 5 grid of 8 x 8 pieces, the piece he is in is never switched off or moved. The phantom reading below proved wrong (it said "off" for pieces that worked). Reading a phantom's place: node
     `collisionObject` -> `bhkNiCollisionObject::body` -> `referencedObject` as `hkpShapePhantom` -> `motionState`
     (Havok units, times 69.99).
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
