@@ -1,6 +1,6 @@
 # The Dragonborn's Skyrim interface over Minecraft (research, November 20, 2026)
 
-Status: PROPOSED plan (Claude Code), waiting for the owner's confirmation. Applies DECIDED principle 20 (controls and menus
+Status: DECIDED (owner confirmed the plan, November 20, 2026: "go ahead all is good"). Applies DECIDED principle 20 (controls and menus
 follow the character) and master design 4.4 item 1c (overlays only for 2D personal screens).
 
 ## Goal
@@ -51,6 +51,9 @@ Shown: health, magicka, stamina, shout meter, sneak eye, crosshair (Skyrim's; Mi
 subtitles, the arrow count, the charge meters. Hidden at first: the compass (it would point at Skyrim's holding cell),
 the activation prompt ("Open chest" for things in the holding cell) and the enemy health bar (enemies are Minecraft mobs,
 which come with combat translation). Hiding uses the same HUD element paths as 5e-1 (vanilla paths; SkyUI may differ).
+*Changed while building 6c-1 (Claude Code):* nothing is hidden. While he visits he stands in the Minecraft space cell, which
+holds only invisible boxes, so there is nothing to point at, activate or fight there, and Skyrim's north is Minecraft's north
+(Skyrim y is Minecraft -z), so the compass is right. Minecraft's crosshair, hotbar, hearts, hunger and effects are hidden.
 
 ## Getting the picture to Minecraft
 

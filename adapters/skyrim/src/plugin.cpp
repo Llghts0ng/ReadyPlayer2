@@ -26,6 +26,7 @@
 #include "SteveCamera.h"
 #include "McBlockCollision.h"
 #include "DragonbornControls.h"
+#include "SkyrimInterface.h"
 #include "SteveCombat.h"
 #include "SteveControls.h"
 #include "SteveSounds.h"
@@ -78,6 +79,7 @@ namespace
 		GltfAvatar::Frame();  // step 5d-5: Steve's body by the shared method, while he is shown (Y)
 		SteveControls::Frame();  // step 5e-1: who gets the keys this frame; Skyrim's HUD gives way to Minecraft's
 		Overlay::Draw(swapChain);  // step 5e-1: Minecraft's HUD and menus on top of Skyrim's picture
+		SkyrimInterface::Frame(static_cast<IDXGISwapChain*>(swapChain));  // step 6c-1: the Dragonborn's interface goes to Minecraft while he visits
 		if (gBackground && !PoseTest::WantsFullRate() && !PoseSender::WantsFullRate()) {
 			++gBackgroundFrames;
 			const auto period = std::chrono::duration<double>(1.0 / kBackgroundFps);

@@ -18,6 +18,7 @@
 		"InputConstantsMixin",
 		"FramerateLimitMixin",
 		"HudVignetteMixin",
+		"HudSkyrimInterfaceMixin",
 		"KeyMappingAccessor",
 		"EntityCollideMixin",
 		"WaitingForPlayerChunkMixin",

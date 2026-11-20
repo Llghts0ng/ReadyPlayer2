@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 23;  // 23: the visit carries Skyrim's camera position; its slot 0x200, drive at +0x100 (camera parity); 22: the Dragonborn's live appearance file with his pose (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up as he walks, kTerrainDrop (5d-7c); 19: Minecraft's keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for Minecraft's player (5d-7b); 17: terrain
+		constexpr std::uint32_t kVersion = 24;  // 24: the Dragonborn's Skyrim interface picture, Skyrim -> Minecraft (6c-1); 23: the visit carries Skyrim's camera position; its slot 0x200, drive at +0x100 (camera parity); 22: the Dragonborn's live appearance file with his pose (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up as he walks, kTerrainDrop (5d-7c); 19: Minecraft's keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for Minecraft's player (5d-7b); 17: terrain
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -94,7 +94,11 @@ namespace AvatarLink
 		// Step 5d-7b2: Minecraft's keys and mouse for Skyrim (Minecraft writes; same sequence rule, fields from +8; DragonDrive).
 		constexpr std::uint64_t kOffDragonDrive = kOffDragonVisit + 0x100;  // +0x100 since version 23 (was +0x80)
 		static_assert(8 + sizeof(DragonVisit) <= 0x100 && 0x100 + 8 + sizeof(DragonDrive) <= kDragonVisitBytes);
-		constexpr std::uint64_t kMappingBytes = kOffDragonVisit + kDragonVisitBytes;
+		// Step 6c-1 (version 24): the Dragonborn's Skyrim interface, Skyrim -> Minecraft; the same triple buffer as the HUD overlay
+		// (control word, frames at +8, slot headers from +0x40), in the other direction. Skyrim's back slot starts at 1, Minecraft's front at 2.
+		constexpr std::uint64_t kOffSkyUiCtl = (kOffDragonVisit + kDragonVisitBytes + 0xFFF) & ~0xFFFull;
+		constexpr std::uint64_t kOffSkyUiPixels = kOffSkyUiCtl + 0x1000;
+		constexpr std::uint64_t kMappingBytes = kOffSkyUiPixels + 3 * kOverlaySlotBytes;
 		struct InputEntry
 		{
 			std::uint16_t type, code;
@@ -246,6 +250,7 @@ namespace AvatarLink
 		std::memset(gView + kOffVisit, 0, 0x1000);
 		std::memset(gView + kOffCollision, 0, kColData);
 		std::memset(gView + kOffDragonVisit, 0, kDragonVisitBytes);
+		std::memset(gView + kOffSkyUiCtl, 0, 0x1000);
 		auto* h = Head();
 		h->skyrimPid = ::GetCurrentProcessId();
 		h->skyrimHeartbeatMs = ::GetTickCount64();
@@ -367,6 +372,29 @@ namespace AvatarLink
 			if (seq.load(std::memory_order_relaxed) == s1) return true;
 		}
 		return false;
+	}
+
+	namespace
+	{
+		std::uint32_t gSkyUiBack = 1;  // our private slot; Minecraft's front starts at 2, the middle at 0
+	}
+
+	std::uint8_t* SkyUiBackSlot()
+	{
+		return gView ? gView + kOffSkyUiPixels + kOverlaySlotBytes * gSkyUiBack : nullptr;
+	}
+
+	void PublishSkyUi(std::uint32_t a_width, std::uint32_t a_height, std::uint64_t a_frameId)
+	{
+		if (!gView) return;
+		auto* header = reinterpret_cast<OverlaySlotHeader*>(gView + kOffSkyUiCtl + 0x40 + 0x40 * gSkyUiBack);
+		header->width = a_width;
+		header->height = a_height;
+		header->flags = 0;  // rows top-down
+		header->frameId = a_frameId;
+		auto state = std::atomic_ref<std::uint32_t>(*reinterpret_cast<std::uint32_t*>(gView + kOffSkyUiCtl));
+		gSkyUiBack = state.exchange(gSkyUiBack | static_cast<std::uint32_t>(kOverlayDirty), std::memory_order_acq_rel) & 3;
+		std::atomic_ref<std::uint64_t>(*reinterpret_cast<std::uint64_t*>(gView + kOffSkyUiCtl + 8)).fetch_add(1, std::memory_order_relaxed);
 	}
 
 	void RequestTerrain(std::uint32_t a_request)

@@ -224,6 +224,7 @@ namespace DragonbornControls
 	}
 
 	void SetVisiting(bool a_visiting) { gVisiting = a_visiting; }
+	bool Visiting() { return gVisiting; }
 
 	void SetFront(bool a_front) { gFront = a_front; }
 

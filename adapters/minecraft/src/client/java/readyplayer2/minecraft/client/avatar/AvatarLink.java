@@ -279,6 +279,26 @@ public final class AvatarLink {
 		return shm;
 	}
 
+	// --- Step 6c-1: the Dragonborn's Skyrim interface (Skyrim -> us; the same triple buffer, the other way) ------------
+
+	/** A picture of Skyrim's interface: its pixels are at {@code offset} in {@link #segment()} (RGBA8, premultiplied, top-down). */
+	public record SkyUiFrame(long offset, int width, int height, long frameId) {}
+
+	private static int skyUiFront = 2;  // our slot; Skyrim's back starts at 1, the middle at 0
+
+	/** A newer interface picture than last time (valid until the next call), or null: keep the last one. */
+	public static @Nullable SkyUiFrame acquireSkyUi() {
+		MemorySegment s = shm;
+		if (s == null) return null;
+		int state = (int) INT.getAcquire(s, OFF_SKY_UI_CTL + OC_STATE);
+		if ((state & OVERLAY_DIRTY) == 0) return null;
+		skyUiFront = ((int) INT.getAndSet(s, OFF_SKY_UI_CTL + OC_STATE, skyUiFront)) & 3;
+		long hdr = OFF_SKY_UI_CTL + OC_SLOT_HEADERS + skyUiFront * SLOT_HEADER_BYTES;
+		int width = s.get(JAVA_INT, hdr), height = s.get(JAVA_INT, hdr + 4);
+		if (width <= 0 || height <= 0 || width > MAX_OVERLAY_W || height > MAX_OVERLAY_H) return null;
+		return new SkyUiFrame(OFF_SKY_UI_PIXELS + skyUiFront * OVERLAY_SLOT_BYTES, width, height, s.get(JAVA_LONG, hdr + 16));
+	}
+
 	// --- Step 5e-4: Minecraft movement (adapted from SkyCraft's SkyLink seqlock state and collision ring) -------------
 
 	/** What Skyrim says about its player and world this frame (Minecraft coordinates). */

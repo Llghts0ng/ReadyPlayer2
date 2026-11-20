@@ -112,6 +112,12 @@ namespace AvatarLink
 	static_assert(sizeof(DragonDrive) == 88);
 	bool ReadDragonDrive(DragonDrive& a_out);  // false: nothing consistent to read
 
+	// Step 6c-1 (version 24), Skyrim -> Minecraft: the Dragonborn's Skyrim interface (HUD and menus) while he visits, as a
+	// picture Minecraft lays over its own (RGBA8, premultiplied alpha, rows top-down; same triple buffer as Minecraft's HUD
+	// picture, OverlaySlotHeader). Flags bit 0 is never set here (rows run top-down).
+	std::uint8_t* SkyUiBackSlot();  // where the next picture goes (kOverlaySlotBytes); nullptr without the link
+	void          PublishSkyUi(std::uint32_t a_width, std::uint32_t a_height, std::uint64_t a_frameId);
+
 	// --- Step 5e-1: being Steve in Skyrim ---
 	void SetSkyrimFront(bool a_front);  // Skyrim is (or is no longer) the front window
 	void SetViewport(std::uint32_t a_width, std::uint32_t a_height);  // Skyrim's picture size: Minecraft draws its HUD at it
