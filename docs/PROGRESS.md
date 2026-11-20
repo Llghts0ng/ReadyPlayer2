@@ -85,7 +85,7 @@ Step 5 (avatar rendering):
   problem"; plugin 0.39):** at 150 blocks from the space's centre a shifted copy of every box is built, and he moves onto
   it in one frame once solid. Boxes Skyrim refuses are tried again; ground counts as ready only when every box exists.
   Owner's rule (November 19): your own Dragonborn must stay exactly in sync in multiplayer; other visitors may lag a little.
-- [ ] Camera parity (owner's idea, November 20; built, owner test 2): while he visits, Minecraft's camera sits exactly where
+- [x] Camera parity PASSED (owner, November 20; owner's idea): while he visits, Minecraft's camera sits exactly where
   Skyrim's camera is (plugin 0.70, link 23: the visit carries the camera position, read at the end of Skyrim's frame;
   `CameraParityMixin`).
 - [ ] Water polish (later; owner, November 19): the swim piece flips between two heights at a shore; plugin 0.60 (deep
@@ -100,8 +100,8 @@ Step 5 (avatar rendering):
     skeleton has 50 of the file's 99 bones, open task above); TEMPORARY raw-data dump still written (remove when done).
   - Owner, November 20 (DECIDED): skip the finger bones for now; keep the TEMPORARY diagnostics until sure they are not
     needed; next, in order: (1) skin tint (5d-6b), (2) camera parity, then (3) the Dragonborn's Skyrim interface over
-    Minecraft.
-  - [ ] 5d-6b (0.69 built, owner test 1): skin, face and hair coloured as Skyrim colours them, baked into the file (skin
+    Minecraft. (1) and (2) passed November 20; NEXT: (3), research first.
+  - [x] 5d-6b PASSED (owner, November 20): skin, face and hair coloured as Skyrim colours them, baked into the file (skin
     tint and face formulas from Skyrim's shader as reproduced by Community Shaders, `GlbWriter.h`; the face's tint picture
     copied from the graphics card with DirectXTex). Normal maps later. Then appearance descriptions and samplers for worn items
     (Skyrim armour first); shared surfaces and controls vocabularies (spec section 8).
@@ -134,14 +134,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-6b, his skin colour.** RP2 1, 2 and 3 (plugin 0.70). In Minecraft `/dragonborn`, F5. Expected: his skin, face
-   (with any make-up or warpaint) and hair coloured as in Skyrim, not grey. Screenshot next to the same view in Skyrim.
-2. [ ] **Camera parity.** Same start, then J in Skyrim. Expected: Minecraft's view matches Skyrim's exactly (same place
-   behind his shoulder, same distance; first person too). Turn the camera and walk; say where they differ.
-3. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-4. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-5. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-6. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.
