@@ -212,12 +212,39 @@ namespace McWater
 			return data && data->unk18 ? static_cast<PlaceableWater*>(data->unk18.get()) : nullptr;
 		}
 
+		// 0.55: the owner's test of 0.54 crashed on the first join (RefreshOverlaps inside the engine's own exit step). Now
+		// only he is announced to the piece he is still in (NotifyCollidableEntered, what the engine itself does when he
+		// swims into a piece), and the call is guarded: if it faults, the log says so and it is not tried again.
+		bool                gAnnounceBroken = false;
+		std::atomic<bool>   gAnnounceFaultLogged{ false };
+
+		bool AnnounceGuarded(PlaceableWater* a_water, RE::hkpCollidable* a_collidable)
+		{
+			__try {
+				a_water->NotifyCollidableEntered(a_collidable);
+				return true;
+			} __except (EXCEPTION_EXECUTE_HANDLER) {
+				return false;
+			}
+		}
+
+		bool UpdateGuarded(PlaceableWater* a_water, RE::hkTransform& a_out)
+		{
+			__try {
+				a_water->Update();
+				a_water->GetTransform(a_out);
+				return true;
+			} __except (EXCEPTION_EXECUTE_HANDLER) {
+				return false;
+			}
+		}
+
 		void HookedExited(PlaceableWater* a_this, RE::hkpCollidable* a_collidable)
 		{
 			gExited(a_this, a_collidable);
-			if (tRefreshing) return;
+			if (tRefreshing || gAnnounceBroken || !a_collidable) return;
 			auto* player = RE::PlayerCharacter::GetSingleton();
-			if (!player) return;
+			if (!player || RE::TESHavokUtilities::FindCollidableRef(*a_collidable) != player) return;
 			const auto                   feet = player->GetPosition();
 			std::vector<PlaceableWater*> inside;
 			{
@@ -230,7 +257,11 @@ namespace McWater
 			if (::GetCurrentThreadId() != gMainThread) ++gOffThread;
 			tRefreshing = true;
 			for (auto* w : inside) {
-				w->RefreshOverlaps();
+				if (!AnnounceGuarded(w, a_collidable)) {
+					gAnnounceBroken = true;
+					if (!gAnnounceFaultLogged.exchange(true)) SKSE::log::error("Minecraft water joins: announcing him to the piece he is in faulted; switched off for this session");
+					break;
+				}
 				++gRefreshes;
 			}
 			tRefreshing = false;
@@ -417,7 +448,7 @@ namespace McWater
 		report = Clock::now() + std::chrono::seconds(5);
 		GlideReport();
 		if (gExitsRefreshed || gNoSwimBox)
-			SKSE::log::info("Minecraft water joins, last 5 s: he left a piece while inside another {} times; those were asked to announce him again {} times ({} of the calls off the main thread); live pieces without an engine swim box: {}",
+			SKSE::log::info("Minecraft water joins, last 5 s: he left a piece while inside another {} times; he was announced to the piece he is in {} times ({} of the calls off the main thread); live pieces without an engine swim box: {}",
 				gExitsRefreshed.exchange(0), gRefreshes.exchange(0), gOffThread.exchange(0), gNoSwimBox);
 		if (gWater.empty()) return;
 		std::size_t boxes = 0;
@@ -541,14 +572,17 @@ namespace McWater
 			// is logged once a second (its own GetTransform, Havok units: 1 = 69.99125 Skyrim units).
 			if (gGlide.following)
 				if (auto* w = PlaceableOf(ref.get())) {
-					w->Update();
+					RE::hkTransform t;
+					if (!UpdateGuarded(w, t)) {
+						if (!gGlide.areaWarned) SKSE::log::error("Minecraft water test: updating the engine swim box faulted");
+						gGlide.areaWarned = true;
+						return;
+					}
 					{
 						std::lock_guard lock(gLiveLock);
 						gLive.push_back({ w, at.x, at.y, kHalf, gGlide.surface });
 					}
 					if (gGlide.frames % 60 == 0) {
-						RE::hkTransform t;
-						w->GetTransform(t);
 						const float k = 69.99125f;
 						SKSE::log::info("Minecraft water test: the engine swim box is at {:.0f} {:.0f} {:.0f}; the piece at {:.0f} {:.0f} {:.0f}; he at {:.0f} {:.0f} {:.0f}",
 							t.translation.quad.m128_f32[0] * k, t.translation.quad.m128_f32[1] * k, t.translation.quad.m128_f32[2] * k, at.x, at.y, at.z, a_feet.x, a_feet.y, a_feet.z);
