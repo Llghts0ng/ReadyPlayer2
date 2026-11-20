@@ -14,9 +14,8 @@ namespace McWater
 	void Shift(const RE::NiPoint3& a_delta);      // re-centring: the water data and the pieces move with him
 	void Update(RE::PlayerCharacter* a_player);  // every frame while he is in the space
 	void Clear();                                // the visit ends: the pieces are removed
-	// TEST (TEMPORARY, plugin 0.51; owner: "double check that our water object choice is not the issue"): a row of 5 water
-	// pieces edge to edge from his feet along his facing (snapped to north, east, south or west), surface 2 blocks above
-	// his feet: Skyrim's own Water1024 (a_skyrims) or our 16 x 16 x 16. The log counts the frames he loses Skyrim's water
-	// while inside the row, and where. Pressing again replaces the row; the visit's end removes it.
-	void TestRow(RE::PlayerCharacter* a_player, bool a_skyrims);
+	// TEST (TEMPORARY, plugin 0.52; owner's idea of one water box that moves with him): P places one of our 16 x 16 x 16
+	// pieces 10 blocks ahead, surface 2 blocks above his feet. Once he swims into it, it glides after him with Papyrus
+	// TranslateTo (no switching off). The log counts frames he loses Skyrim's water in it. P again: off.
+	void TestGlide(RE::PlayerCharacter* a_player);
 }

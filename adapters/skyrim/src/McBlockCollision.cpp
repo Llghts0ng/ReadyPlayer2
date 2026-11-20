@@ -1061,13 +1061,10 @@ namespace McBlockCollision
 				if (ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME))) return RE::BSEventNotifyControl::kContinue;
 				for (auto* e = *a_events; e; e = e->next) {
 					auto* button = e->AsButtonEvent();
-					// TEST (TEMPORARY, plugin 0.51): P / Shift+P, a row of Skyrim's own water pieces or ours (McWater::TestRow).
+					// TEST (TEMPORARY, plugin 0.52): P, a water piece that glides after him (McWater::TestGlide).
 					if (button && button->GetDevice() == RE::INPUT_DEVICE::kKeyboard && button->IsDown() && button->GetIDCode() == 0x19 &&
 						SteveControls::ForSkyrim(button)) {
-						auto*      input = RE::BSInputDeviceManager::GetSingleton();
-						auto*      keyboard = input ? input->GetKeyboard() : nullptr;
-						const bool shift = keyboard && (keyboard->IsPressed(0x2A) || keyboard->IsPressed(0x36));
-						if (gState == State::kIn) McWater::TestRow(player, !shift);
+						if (gState == State::kIn) McWater::TestGlide(player);
 						else SKSE::log::info("Minecraft water test: P works only on Minecraft's terrain (press J first)");
 						continue;
 					}

@@ -176,30 +176,11 @@ namespace McWater
 			return true;
 		}
 
-		// TEST (TEMPORARY, 0.51): the border test rows (McWater.h TestRow).
-		struct TestRowState
-		{
-			std::vector<RE::ObjectRefHandle> pieces[2];  // [1]: Skyrim's own; kept, switched off when not in use
-			bool                             on = false, skyrims = false;
-			float                            x0 = 0, x1 = 0, y0 = 0, y1 = 0, surface = 0;  // its area (Skyrim units)
-			RE::NiPoint3                     start, step;                                  // from his feet, one piece per step
-			std::size_t                      inFrames = 0, lostFrames = 0;
-		};
-		TestRowState gRow;
 
-		void TestRowFrame(const RE::NiPoint3& a_feet, bool a_skyWater)
-		{
-			if (!gRow.on) return;
-			const bool inside = a_feet.x >= gRow.x0 && a_feet.x <= gRow.x1 && a_feet.y >= gRow.y0 && a_feet.y <= gRow.y1 &&
-			                    a_feet.z < gRow.surface - 0.3f * float(McSpace::kUnitsPerBlock);
-			if (!inside) return;
-			++gRow.inFrames;
-			if (a_skyWater) return;
-			++gRow.lostFrames;
-			const float along = (a_feet - gRow.start).Dot(gRow.step) / gRow.step.SqrLength();
-			SKSE::log::info("Minecraft water test: in the row of {} pieces, Skyrim has no water for him at {:.2f} pieces along (a whole number is a border)",
-				gRow.skyrims ? "Skyrim's own" : "our", along);
-		}
+		// The glide test (TEMPORARY, 0.52), at the end of this file.
+		void GlideFrame(RE::PlayerCharacter* a_player, const RE::NiPoint3& a_feet, bool a_skyWater);
+		void GlideReport();
+		void ClearGlide();
 
 		void SwitchOff(Piece& a_p)
 		{
@@ -340,7 +321,7 @@ namespace McWater
 			gLastFeetZ = feet.z;
 		}
 		gSkyWaterLastFrame = skyWater;
-		TestRowFrame(feet, skyWater);
+		GlideFrame(a_player, feet, skyWater);
 		static bool lastSwim = false, lastWet = false, lastGap = false;
 		static auto next = Clock::now();
 		const bool  wet = here.has_value();
@@ -362,9 +343,7 @@ namespace McWater
 		static auto report = Clock::now() + std::chrono::seconds(5);
 		if (Clock::now() < report) return;
 		report = Clock::now() + std::chrono::seconds(5);
-		if (gRow.on && gRow.inFrames)
-			SKSE::log::info("Minecraft water test, last 5 s: in the row of {} pieces {} frames, Skyrim had no water for him in {} of them",
-				gRow.skyrims ? "Skyrim's own" : "our", std::exchange(gRow.inFrames, 0), std::exchange(gRow.lostFrames, 0));
+		GlideReport();
 		if (gWater.empty()) return;
 		std::size_t boxes = 0;
 		for (const auto& [key, section] : gWater) boxes += section.boxes.size();
@@ -382,13 +361,7 @@ namespace McWater
 				ref->SetDelete(true);
 			}
 		gPieces.clear();
-		for (auto& kind : gRow.pieces)
-			for (auto& h : kind)
-				if (auto ref = h.get()) {
-					ref->Disable();
-					ref->SetDelete(true);
-				}
-		gRow = {};
+		ClearGlide();
 		gCentreX = gCentreZ = INT_MIN;
 		gDirty = true;
 		gHolding = 0;
@@ -398,66 +371,131 @@ namespace McWater
 
 namespace McWater
 {
-	void TestRow(RE::PlayerCharacter* a_player, bool a_skyrims)
+	namespace
 	{
-		constexpr int kCount = 5;
-		auto*         form = a_skyrims ? RE::TESForm::LookupByID<RE::TESObjectACTI>(0x0CC7B3) : PieceForm();  // Skyrim.esm Water1024DefaultIntWaistStill
-		if (!form) {
-			SKSE::log::error("Minecraft water test: {} water piece not found", a_skyrims ? "Skyrim's" : "our");
-			return;
+		// TEST (TEMPORARY, 0.52): the glide test (McWater.h TestGlide).
+		struct GlideState
+		{
+			RE::ObjectRefHandle piece;
+			bool                on = false, following = false;
+			float               surface = 0;   // Skyrim units
+			RE::NiPoint3        target;        // where it was last sent
+			RE::NiPoint3        followedFrom;  // where he was when it started following
+			float               furthest = 0;  // blocks he has taken it from there
+			int                 frames = 0;
+			std::size_t         inFrames = 0, lostFrames = 0, sends = 0, sendFailures = 0;
+		};
+		GlideState gGlide;
+		constexpr float kHalf = 8.0f * float(McSpace::kUnitsPerBlock);  // our 16 x 16 piece
+
+		// Papyrus ObjectReference.TranslateTo on the piece (the way Skyrim's own movable water moves, UNVERIFIED that it is
+		// what Nchardak uses). The piece has no script, so a plain ObjectReference script object is bound to it once.
+		bool TranslateTo(RE::TESObjectREFR* a_ref, const RE::NiPoint3& a_to, float a_speed)
+		{
+			auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			if (!vm) return false;
+			auto*      policy = vm->GetObjectHandlePolicy();
+			const auto handle = policy->GetHandleForObject(static_cast<RE::VMTypeID>(RE::FormType::Reference), a_ref);
+			if (handle == policy->EmptyHandle()) return false;
+			RE::BSTSmartPointer<RE::BSScript::Object> object;
+			if (!vm->FindBoundObject(handle, "ObjectReference", object)) {
+				if (!vm->CreateObject("ObjectReference", object) || !object) return false;
+				vm->GetObjectBindPolicy()->BindObject(object, handle);
+			}
+			auto* args = RE::MakeFunctionArguments(float(a_to.x), float(a_to.y), float(a_to.z), 0.0f, 0.0f, 0.0f, float(a_speed), 0.0f);
+			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
+			return vm->DispatchMethodCall(object, "TranslateTo", args, callback);
 		}
-		// The other kind's row is switched off: only one row at a time.
-		for (auto& kind : gRow.pieces)
-			for (auto& h : kind)
-				if (auto ref = h.get(); ref && !ref->IsDisabled()) ref->Disable();
 
-		// Its size from its bounds (the game's own numbers, so Skyrim's piece lines up as well as ours).
-		const auto& b = form->boundData;
-		const float sx = float(b.boundMax.x - b.boundMin.x), sy = float(b.boundMax.y - b.boundMin.y);
-		const float cx = (b.boundMax.x + b.boundMin.x) / 2.0f, cy = (b.boundMax.y + b.boundMin.y) / 2.0f;
-
-		// Along his facing, snapped to north, east, south or west (the pieces are not turned).
-		const float heading = a_player->GetAngleZ();
-		const int   quarter = int(std::lround(heading / 1.5707963f)) & 3;  // 0 north (+y), 1 east (+x), 2 south, 3 west
-		const float dx = quarter == 1 ? 1.0f : quarter == 3 ? -1.0f : 0.0f, dy = quarter == 0 ? 1.0f : quarter == 2 ? -1.0f : 0.0f;
-		const auto  feet = a_player->GetPosition();
-		const float surface = feet.z + 2.0f * float(McSpace::kUnitsPerBlock);
-		const float length = dx != 0 ? sx : sy;
-		gRow.step = { dx * length, dy * length, 0.0f };
-		gRow.start = feet;  // he stands at the middle of the first piece's back half: centre half a piece ahead
-		auto& kind = gRow.pieces[a_skyrims ? 1 : 0];
-		for (int i = 0; i < kCount; ++i) {
-			const RE::NiPoint3 centre = feet + gRow.step * (i + 0.25f);
-			const RE::NiPoint3 at{ centre.x - cx, centre.y - cy, surface - float(b.boundMax.z) };
-			if (i < int(kind.size())) {
-				if (auto ref = kind[i].get()) {
-					if (!ref->IsDisabled()) ref->Disable();
-					ref->SetPosition(at);
-					ref->Enable(false);
-					continue;
+		void GlideFrame(RE::PlayerCharacter* a_player, const RE::NiPoint3& a_feet, bool a_skyWater)
+		{
+			if (!gGlide.on) return;
+			auto ref = gGlide.piece.get();
+			if (!ref) return;
+			const auto at = ref->GetPosition();
+			const bool inside = std::fabs(a_feet.x - at.x) < kHalf && std::fabs(a_feet.y - at.y) < kHalf &&
+			                    a_feet.z < gGlide.surface - 0.3f * float(McSpace::kUnitsPerBlock);
+			if (inside && !gGlide.following && a_skyWater) {
+				gGlide.following = true;
+				gGlide.followedFrom = a_feet;
+				SKSE::log::info("Minecraft water test: he is in the gliding piece and Skyrim agrees; from now on it follows him");
+			}
+			if (gGlide.following) {
+				++gGlide.inFrames;
+				if (!a_skyWater) {
+					++gGlide.lostFrames;
+					SKSE::log::info("Minecraft water test: Skyrim has no water for him in the gliding piece ({:.1f} blocks from its centre, piece at {:.0f} {:.0f} {:.0f}, he at {:.0f} {:.0f} {:.0f})",
+						std::hypot(a_feet.x - at.x, a_feet.y - at.y) / float(McSpace::kUnitsPerBlock), at.x, at.y, at.z, a_feet.x, a_feet.y, a_feet.z);
+				}
+				const float travelled = std::hypot(a_feet.x - gGlide.followedFrom.x, a_feet.y - gGlide.followedFrom.y) / float(McSpace::kUnitsPerBlock);
+				gGlide.furthest = std::max(gGlide.furthest, travelled);
+				// Every third frame, if he is more than half a block from where it was sent: send it to him (fast, so it
+				// keeps up; his swim is about 2 to 3 blocks a second).
+				const RE::NiPoint3 to{ a_feet.x, a_feet.y, gGlide.surface };
+				if (++gGlide.frames % 3 == 0 && std::hypot(to.x - gGlide.target.x, to.y - gGlide.target.y) > 0.5f * float(McSpace::kUnitsPerBlock)) {
+					if (TranslateTo(ref.get(), to, 700.0f)) {
+						gGlide.target = to;
+						++gGlide.sends;
+					} else ++gGlide.sendFailures;
 				}
 			}
-			auto handle = RE::TESDataHandler::GetSingleton()->CreateReferenceAtLocation(form, at, { 0.0f, 0.0f, 0.0f }, a_player->GetParentCell(), nullptr,
+		}
+
+		void GlideReport()
+		{
+			if (!gGlide.on) return;
+			SKSE::log::info("Minecraft water test, last 5 s: gliding piece {}; in it {} frames, Skyrim had no water for him in {} of them; sent after him {} times ({} refused); taken up to {:.1f} blocks from where it started following",
+				gGlide.following ? "following him" : "waiting for him", std::exchange(gGlide.inFrames, 0), std::exchange(gGlide.lostFrames, 0), std::exchange(gGlide.sends, 0),
+				std::exchange(gGlide.sendFailures, 0), gGlide.furthest);
+		}
+
+		void ClearGlide()
+		{
+			if (auto ref = gGlide.piece.get()) {
+				ref->Disable();
+				ref->SetDelete(true);
+			}
+			gGlide = {};
+		}
+	}
+
+	void TestGlide(RE::PlayerCharacter* a_player)
+	{
+		auto* form = PieceForm();
+		if (!form) {
+			SKSE::log::error("Minecraft water test: our water piece not found");
+			return;
+		}
+		if (gGlide.on) {
+			if (auto ref = gGlide.piece.get(); ref && !ref->IsDisabled()) ref->Disable();
+			SKSE::log::info("Minecraft water test: gliding piece off (it went with him up to {:.1f} blocks from where it started following)", gGlide.furthest);
+			gGlide.on = gGlide.following = false;
+			return;
+		}
+		// 10 blocks ahead along his facing (its near edge 2 blocks ahead), so he swims into it rather than it appearing
+		// around him (0.51: that takes about 50 frames to count).
+		const float heading = a_player->GetAngleZ();
+		const auto  feet = a_player->GetPosition();
+		const float u = float(McSpace::kUnitsPerBlock);
+		gGlide.surface = feet.z + 2.0f * u;
+		const RE::NiPoint3 at{ feet.x + std::sin(heading) * 10.0f * u, feet.y + std::cos(heading) * 10.0f * u, gGlide.surface };
+		if (auto ref = gGlide.piece.get()) {
+			if (!ref->IsDisabled()) ref->Disable();
+			ref->SetPosition(at);
+			ref->Enable(false);
+		} else {
+			gGlide.piece = RE::TESDataHandler::GetSingleton()->CreateReferenceAtLocation(form, at, { 0.0f, 0.0f, 0.0f }, a_player->GetParentCell(), nullptr,
 				nullptr, nullptr, {}, false, true);
-			if (!handle) {
-				SKSE::log::error("Minecraft water test: Skyrim refused piece {} of the row", i + 1);
+			if (!gGlide.piece) {
+				SKSE::log::error("Minecraft water test: Skyrim refused the gliding piece");
 				return;
 			}
-			if (i < int(kind.size())) kind[i] = handle;
-			else kind.push_back(handle);
 		}
-		const RE::NiPoint3 a = feet - gRow.step * 0.25f, z = feet + gRow.step * (kCount - 0.25f);
-		const float        halfAcross = (dx != 0 ? sy : sx) / 2.0f;
-		gRow.x0 = std::min(a.x, z.x) - (dx != 0 ? 0 : halfAcross);
-		gRow.x1 = std::max(a.x, z.x) + (dx != 0 ? 0 : halfAcross);
-		gRow.y0 = std::min(a.y, z.y) - (dy != 0 ? 0 : halfAcross);
-		gRow.y1 = std::max(a.y, z.y) + (dy != 0 ? 0 : halfAcross);
-		gRow.surface = surface;
-		gRow.on = true;
-		gRow.skyrims = a_skyrims;
-		gRow.inFrames = gRow.lostFrames = 0;
-		SKSE::log::info("Minecraft water test: a row of {} {} pieces ({:.0f} x {:.0f} units each, bounds z {} to {}) laid {} from his feet, surface 2 blocks above them; borders at 0.75, 1.75, 2.75 and 3.75 pieces along",
-			kCount, a_skyrims ? "Skyrim's own Water1024" : "our 16 x 16 x 16", sx, sy, b.boundMin.z, b.boundMax.z,
-			quarter == 0 ? "north" : quarter == 1 ? "east" : quarter == 2 ? "south" : "west");
+		gGlide.on = true;
+		gGlide.following = false;
+		gGlide.target = at;
+		gGlide.furthest = 0;
+		gGlide.inFrames = gGlide.lostFrames = gGlide.sends = gGlide.sendFailures = 0;
+		SKSE::log::info("Minecraft water test: gliding piece (our 16 x 16 x 16) placed 10 blocks ahead, surface 2 blocks above his feet; swim into it");
 	}
 }

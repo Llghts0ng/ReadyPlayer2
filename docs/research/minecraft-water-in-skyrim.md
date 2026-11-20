@@ -104,3 +104,6 @@ Still open (UNVERIFIED):
 - **0.50:** 0.49 was much better; the remaining lost frames came at borders between pieces. Now 16 x 16 pieces, a second
   layer shifted half a piece so he enters the next piece before leaving the last (owner's idea; UNVERIFIED that this keeps
   his water), and a lost frame carries on his up or down movement. Two layers draw two water planes: watch for odd-looking water.
+- **0.51 border test:** Skyrim's own Water1024 also loses his water for a frame about 2 blocks past each join; ours the same.
+  A piece switched on around him takes about 50 frames to count. **0.52 glide test:** online, no fix for this is known;
+  Skyrim's movable water (Nchardak) is script-moved, so one piece now glides after him with Papyrus TranslateTo.
