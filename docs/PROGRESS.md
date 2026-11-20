@@ -26,12 +26,11 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   are removed. Branch `dragonborn-ground-check` (5d-5c plus 5d-0) is tested and ready for the owner to merge.
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
   time"; option A DECIDED). **Now:** 5d-7a to 5d-7c passed, with smooth walking and jumping from Minecraft's window and
-  long walks (re-centring). **Water (5d-8, plan DECIDED, owner, November 19):**
-  `docs/research/minecraft-water-in-skyrim.md`. 5d-8a (test pool) passed; 5d-8b (Minecraft's water, plugin 0.58,
-  link 21): every join between water pieces costs Skyrim one frame of water (Skyrim's own pieces too), so 0.41 to 0.57
-  never stopped the dips (record: `docs/research/minecraft-water-swim-gaps-summary.md`). 0.58: one big swim piece
-  (512 x 512 blocks, 384 deep since 0.60) in the middle of the space, which re-centres him within 150 blocks, so no joins: PASSED in a lake (owner). Polish later: the piece flips between two heights at a shore. Then the
-  Skyrim multiplayer layer. The visiting
+  long walks (re-centring). **Water (5d-8) done for now (owner, November 19: "pretty good for now"):** one big invisible swim piece
+  (512 x 512 blocks, 384 deep) in the middle of the space, which re-centres him within 150 blocks, so he never crosses
+  a join (every join cost Skyrim a frame of water; record: `docs/research/minecraft-water-swim-gaps-summary.md`).
+  Branch `minecraft-terrain` (5d-7, 5d-8) is ready for the owner to merge. **Next:** the Skyrim multiplayer layer
+  (prototype 3, master design section 12). The visiting
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
@@ -83,14 +82,9 @@ Step 5 (avatar rendering):
   problem"; plugin 0.39):** at 150 blocks from the space's centre a shifted copy of every box is built, and he moves onto
   it in one frame once solid. Boxes Skyrim refuses are tried again; ground counts as ready only when every box exists.
   Owner's rule (November 19): your own Dragonborn must stay exactly in sync in multiplayer; other visitors may lag a little.
-- [ ] **5d-8: Minecraft's water as Skyrim water** (plan DECIDED: `docs/research/minecraft-water-in-skyrim.md`).
-  - [x] 5d-8a passed (owner, November 19: "all passed"; plugin 0.40): 125 water objects (`TerrainWater.cs`, 0xD00); P's
-    test pool (`McWater.cpp`). Log: in water and swimming inside, Skyrim's water height exactly the pool's surface, dry
-    when switched off, the reused object worked, removal at the end did not crash.
-  - [ ] 5d-8b. Minecraft's water sent with the terrain sections (`TerrainSender.sectionWater`, link 21; `McWater.cpp`,
-    plugin 0.42): objects reused, never removed mid-visit. Game test checks a water tank. 0.41 failed: 1,191 boxes
-    in a lake (one per floor height), Skyrim never in water. 0.42: boxes reach into solid ground under the water (far
-    fewer) and the log says each second whether Skyrim agrees and whether the pieces there have their swim box (test 1).
+- [ ] Water polish (later; owner, November 19): the swim piece flips between two heights at a shore; plugin 0.60 (deep
+  piece, height changes only near the surface) is not yet tried in the deep cave; a dry cave beside water, below its
+  surface, may count as water.
 - [ ] Later polishing (owner, November 19): does Steve swim in Skyrim's placed rivers and streams? His water map comes
   from the cell's water height lookup (`StevePuppet.cpp`), which may not see placed water (UNVERIFIED).
 - [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
@@ -124,12 +118,9 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-8c, underground water (plugin 0.60: height changes only near the surface; the piece is 384 blocks deep).** Dive into the lake's deep cave again. Lakes PASSED (owner, November 19: swam far, re-centred twice, no dips). Still to try: an underground lake or flooded cave, and a dry cave beside water below its surface. Old 5d-8b text: RP2 2 (Minecraft, on a lake's shore) and RP2 3: J, then from
-   Minecraft's window walk or jump into the lake, swim long straight lines, dive, a river, a long swim (over 150 blocks,
-   so the space re-centres while swimming), then walk out onto land and into the water again. Say if he ever dips.
-2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
 4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
 5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
