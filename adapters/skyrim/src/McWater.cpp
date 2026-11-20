@@ -35,7 +35,8 @@ namespace McWater
 		constexpr int              kNear = 3;                 // Minecraft water this close (blocks) switches the piece on
 		constexpr int              kHandOver = 6;             // frames both pieces are on when the height changes
 		constexpr double           kSameHeight = 0.05;        // blocks
-		constexpr double           kStepWhileSwimming = 0.5;  // a smaller change of surface is ignored while he is in the water
+		constexpr double           kNearSurface = 2.5;        // in the water, the height is only changed this close below the surface
+		constexpr int              kSteadyFrames = 20;        // and only once the new height has held this long
 
 		struct Section
 		{
@@ -51,7 +52,8 @@ namespace McWater
 			double              top = 0;  // its surface (Minecraft blocks relative to the anchor)
 		};
 		Piece       gPiece[2];
-		int         gActive = -1, gIncoming = -1, gHandOverFrames = 0;
+		int         gActive = -1, gIncoming = -1, gHandOverFrames = 0, gCandidateFrames = 0;
+		double      gCandidate = 0;  // the surface Minecraft has shown lately (blocks), and for how many frames
 		std::size_t gWetFrames = 0, gGapFrames = 0, gFrames = 0, gHandOvers = 0, gSwitchedOn = 0;
 
 		// Minecraft's water surface over the column (a_x, a_z) near height a_y (blocks relative to the anchor), or none.
@@ -173,8 +175,18 @@ namespace McWater
 			if (gActive < 0 || !gPiece[gActive].on) {
 				if (PlacePiece(a_player, 0, *surface)) gActive = 0;
 			} else {
+				// 0.59 (owner's test of 0.58: a lake with a deep cave; diving, the piece flipped between the lake's height and
+				// water 1 block higher, and each change dipped him): out of the water any change is followed at once. In the
+				// water the height only matters near the surface, so it changes only while he is within kNearSurface
+				// blocks of the higher of the two heights and the new height has held for kSteadyFrames frames.
 				const double change = std::fabs(gPiece[gActive].top - *surface);
-				if (change > (skyWater ? kStepWhileSwimming : kSameHeight)) {
+				if (std::fabs(*surface - gCandidate) > kSameHeight) {
+					gCandidate = *surface;
+					gCandidateFrames = 0;
+				} else ++gCandidateFrames;
+				const bool nearTop = std::max(gPiece[gActive].top, *surface) - mc.y < kNearSurface;
+				const bool follow = skyWater ? (change > kSameHeight && nearTop && gCandidateFrames >= kSteadyFrames) : change > kSameHeight;
+				if (follow) {
 					const int next = 1 - gActive;
 					if (PlacePiece(a_player, next, *surface)) {
 						gIncoming = next;
