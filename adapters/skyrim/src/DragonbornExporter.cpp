@@ -300,6 +300,7 @@ namespace DragonbornExporter
 
 			// Which partition each vertex belongs to, and the triangles (skinned shapes keep them per partition).
 			std::vector<std::int32_t> partOf(vertexCount, -1);
+			int                       globalParts = 0, localParts = 0;
 			if (skin) {
 				for (std::uint32_t p = 0; p < partition->numPartitions; ++p) {
 					const auto& part = partition->partitions[p];
@@ -321,6 +322,7 @@ namespace DragonbornExporter
 							global = index < vertexCount && partOf[index] == std::int32_t(p);
 						}
 					}
+					(global ? globalParts : localParts)++;
 					for (std::uint32_t t = 0; t < std::uint32_t(part.triangles) * 3; ++t) {
 						std::uint32_t index = part.triList[t];
 						if (!global) index = index < part.vertices && part.vertexMap ? part.vertexMap[index] : vertexCount;
@@ -400,6 +402,24 @@ namespace DragonbornExporter
 				local = spread(true) <= spread(false);
 			}
 			(local ? a_report.localBones : a_report.globalBones)++;
+			if (!dynamicPositions.empty()) {  // the face looked jagged in the 0.62 test: what Skyrim gives for it
+				double moved = 0.0;
+				int    compared = 0;
+				if (flags & RE::BSGraphics::Vertex::VF_VERTEX) {
+					const auto saved = std::move(dynamicPositions);
+					dynamicPositions.clear();
+					for (std::uint32_t i = 0; i < vertexCount; ++i, ++compared) {
+						const auto file = position(i);
+						moved += file.GetDistance(RE::NiPoint3(saved[i * 4], saved[i * 4 + 1], saved[i * 4 + 2]));
+					}
+					dynamicPositions = std::move(saved);
+				}
+				a_report.notes += fmt::format(" [face {}: {} vertices, data {} bytes, flags {:#x}, size {}, positions {}, {} partitions "
+											  "(triangles: {} shape-wide, {} per partition), {} triangles, morph moves {:.2f} units on average]",
+					shapeName, vertexCount, a_geom->AsDynamicTriShape()->GetDynamicTrishapeRuntimeData().dataSize, std::uint32_t(flags), stride,
+					fullPrecision ? "floats" : "half floats", partition ? partition->numPartitions : 0, globalParts, localParts,
+					indices.size() / 3, compared ? moved / compared : -1.0);
+			}
 
 			Glb::Primitive prim;
 			prim.name = shapeName;
