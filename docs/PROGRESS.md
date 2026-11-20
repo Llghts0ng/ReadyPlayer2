@@ -27,14 +27,14 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
   time"; option A DECIDED). **Now:** 5d-7a to 5d-7c passed, with smooth walking and jumping from Minecraft's window and
   long walks (re-centring). **Water (5d-8, plan DECIDED, owner, November 19):**
-  `docs/research/minecraft-water-in-skyrim.md`. 5d-8a (test pool) passed; 5d-8b (Minecraft's water, plugin 0.47,
+  `docs/research/minecraft-water-in-skyrim.md`. 5d-8a (test pool) passed; 5d-8b (Minecraft's water, plugin 0.48,
   link 21): one placed piece always works, hundreds made in one frame never did (0.41 to 0.44); telling Skyrim the
-  height without objects is ignored (0.45, 0.46). 0.47 makes the pieces 4 a frame; waiting for the owner. Then the
+  height without objects is ignored (0.45, 0.46). 0.47 mostly worked (falls where new pieces were just made); 0.48: two pieces follow him (owner's idea). Then the
   Skyrim multiplayer layer. The visiting
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 0.45 (branch `minecraft-terrain`), avatar link 21, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.48 (branch `minecraft-terrain`), avatar link 21, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -123,10 +123,9 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-8b, lake water (plugin 0.47).** RP2 2 (Minecraft, on a lake's shore) and RP2 3: J, P (a test pool: walk in),
-   wait 15 seconds, then
-   walk slowly into the lake from Minecraft's window (no jumping in from high up). Say: did he swim? If yes: dive deep,
-   a river, a one-block stream, a bucket-filled hole, a long coast walk. Claude reads the logs either way.
+1. [ ] **5d-8b, following water (plugin 0.48).** RP2 2 (Minecraft, on a lake's shore) and RP2 3: J, then from
+   Minecraft's window walk into the lake (jumping in is fine now), swim around, dive (not deeper than 16 blocks), a river,
+   a one-block stream, a bucket-filled hole, a long coast walk. Say if he ever drops through. Claude reads the logs.
 2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
 3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or

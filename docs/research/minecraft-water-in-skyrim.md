@@ -90,3 +90,10 @@ Still open (UNVERIFIED):
 - SkyCraft (checked November 19) has no Minecraft water in Skyrim's physics: it only sends Skyrim's water to Minecraft.
 - 0.47: back to placed water pieces, made at most 4 a frame, nearest to him first, no repairs (suspected cause: making
   hundreds in one frame; UNVERIFIED). P places a known-good test pool to check the swim-box reading in the log.
+- 0.47 (owner: "the best yet but not good enough"): Skyrim's water height matched Minecraft's almost everywhere; he fell
+  only where pieces had just been made (about a thousand every five seconds as new terrain arrived). The swim-box
+  position reading used by 0.44 proved wrong (it read "off" for pieces that worked).
+- **0.48 (owner's idea: "a single water box that follows me"):** two 16 x 16 x 16 pieces follow him. One is on whenever
+  Minecraft has water within 4 blocks of his feet, centred on him with its top at that surface; when he is 4 blocks from
+  its centre or the surface changes, the other is switched on at the new spot and the first switched off 6 frames later.
+  Only the way that always worked (one piece switched on by itself) is used. Limit: water deeper than 16 blocks.
