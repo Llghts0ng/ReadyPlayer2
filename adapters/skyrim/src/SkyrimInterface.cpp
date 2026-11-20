@@ -136,33 +136,59 @@ namespace SkyrimInterface
 		int                      gItemBindCount = 0;
 		bool                     gItemBindsLogged = false;
 
+		std::vector<std::string> gItemBindSizes;  // sizes (vertices or indices) of the draws while that target was bound
+		std::string              gLastItemBinds;  // the last item drawing's binds and draws, for the inventory check
+
 		std::string ItemBindsText()
 		{
 			std::string text;
 			for (std::size_t i = 0; i < gItemBindTexts.size(); ++i) {
-				text += std::format("{}[{}, {} draws]", text.empty() ? "" : " ", gItemBindTexts[i], i < gItemBindDraws.size() ? gItemBindDraws[i] : 0);
+				text += std::format("{}[{}, {} draws{}{}]", text.empty() ? "" : " ", gItemBindTexts[i], i < gItemBindDraws.size() ? gItemBindDraws[i] : 0,
+					i < gItemBindSizes.size() && !gItemBindSizes[i].empty() ? " of sizes " : "", i < gItemBindSizes.size() ? gItemBindSizes[i] : "");
 			}
 			return text;
 		}
 
-		void NoteItemDraw()
+		void NoteItemDraw(UINT a_size)
 		{
-			if (gInItem > 0 && !gItemBindsLogged && !gItemBindDraws.empty()) ++gItemBindDraws.back();
+			if (gInItem == 0 || gItemBindsLogged || gItemBindDraws.empty()) return;
+			if (++gItemBindDraws.back() <= 12) gItemBindSizes.back() += std::format("{}{}", gItemBindSizes.back().empty() ? "" : ",", a_size);
 		}
+
+		// The item picture is bound in place of these (this bind's own targets), while the item's geometry pass runs.
+		ID3D11RenderTargetView* gItemOrig[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
+		ID3D11RenderTargetView* gItemSwapped[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
+		UINT                    gItemTargets = 0;
+		ID3D11DepthStencilView* gItemDsv = nullptr;
+		bool                    gItemSwapNow = false;
+		constexpr UINT          kFullScreenDraw = 6;  // a full-screen quad: 3 to 6 corners (owner's test of 0.77: Skyrim's sky)
 
 		using DrawIndexedFn = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, UINT, UINT, INT);
 		using DrawFn = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, UINT, UINT);
 		DrawIndexedFn gDrawIndexed = nullptr;
 		DrawFn        gDraw = nullptr;
+
+		// Inside the item's geometry pass, a full-screen draw (Skyrim filling the scene's empty parts with its sky) goes to
+		// Skyrim's own target, not to the item picture; the item's real geometry (hundreds of corners) goes to the item picture.
+		template <class F>
+		void ItemDraw(ID3D11DeviceContext* a_this, UINT a_size, F&& a_draw)
+		{
+			NoteItemDraw(a_size);
+			if (gInItem > 0 && gItemSwapNow && a_size <= kFullScreenDraw) {
+				gSetTargets(a_this, gItemTargets, gItemOrig, gItemDsv);
+				a_draw();
+				gSetTargets(a_this, gItemTargets, gItemSwapped, gItemDsv);
+				return;
+			}
+			a_draw();
+		}
 		void STDMETHODCALLTYPE HookedDrawIndexed(ID3D11DeviceContext* a_this, UINT a_count, UINT a_start, INT a_base)
 		{
-			NoteItemDraw();
-			gDrawIndexed(a_this, a_count, a_start, a_base);
+			ItemDraw(a_this, a_count, [&] { gDrawIndexed(a_this, a_count, a_start, a_base); });
 		}
 		void STDMETHODCALLTYPE HookedDraw(ID3D11DeviceContext* a_this, UINT a_count, UINT a_start)
 		{
-			NoteItemDraw();
-			gDraw(a_this, a_count, a_start);
+			ItemDraw(a_this, a_count, [&] { gDraw(a_this, a_count, a_start); });
 		}
 
 		void NoteItemBind(ID3D11RenderTargetView* a_rtv, UINT a_count, bool a_swapped)
@@ -185,6 +211,7 @@ namespace SkyrimInterface
 			}
 			gItemBindTexts.push_back(std::format("{} targets: {}{}", a_count, what, a_swapped ? ", to the item picture" : ""));
 			gItemBindDraws.push_back(0);
+			gItemBindSizes.emplace_back();
 		}
 
 		void STDMETHODCALLTYPE HookedSetTargets(ID3D11DeviceContext* a_this, UINT a_count, ID3D11RenderTargetView* const* a_rtvs, ID3D11DepthStencilView* a_dsv)
@@ -197,13 +224,15 @@ namespace SkyrimInterface
 				// taking the one-target passes too put Skyrim's world backdrop and a two-channel helper image (green patches) in.
 				const bool swap = a_count >= 2 && IsScreenTarget(a_rtvs[0]) && !IsBackBuffer(a_rtvs[0]) && gItemRtv;
 				NoteItemBind(a_rtvs[0], a_count, swap);
+				gItemSwapNow = swap;
 				if (swap) {
-					ID3D11RenderTargetView* swapped[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
-					const UINT              n = std::min<UINT>(a_count, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT);
-					for (UINT i = 0; i < n; ++i) swapped[i] = a_rtvs[i];
-					swapped[0] = gItemRtv;
+					const UINT n = std::min<UINT>(a_count, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT);
+					for (UINT i = 0; i < D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT; ++i) gItemOrig[i] = gItemSwapped[i] = i < n ? a_rtvs[i] : nullptr;
+					gItemSwapped[0] = gItemRtv;
+					gItemTargets = n;
+					gItemDsv = a_dsv;
 					gItemDrawn = true;
-					return gSetTargets(a_this, n, swapped, a_dsv);
+					return gSetTargets(a_this, n, gItemSwapped, a_dsv);
 				}
 				return gSetTargets(a_this, a_count, a_rtvs, a_dsv);
 			}
@@ -262,17 +291,20 @@ namespace SkyrimInterface
 			ID3D11RenderTargetView* before[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
 			ID3D11DepthStencilView* dsv = nullptr;
 			gContext->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, before, &dsv);
+			// Each item drawing is recorded afresh (until the inventory check logs one, when an item has surely loaded).
+			gItemBindTexts.clear();
+			gItemBindDraws.clear();
+			gItemBindSizes.clear();
+			gItemBindCount = 0;
 			++gInItem;
 			HookedSetTargets(gContext, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, before, dsv);
 			gRenderItem(a_this);
 			--gInItem;
+			gItemSwapNow = false;
 			gSetTargets(gContext, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, before, dsv);  // what Skyrim had bound
 			for (auto*& rtv : before) SafeRelease(rtv);
 			SafeRelease(dsv);
-			if (!gItemBindsLogged && gItemBindCount > 0) {
-				gItemBindsLogged = true;
-				SKSE::log::info("Skyrim interface: the 3D item's drawing bound: {}", ItemBindsText());
-			}
+			if (!gItemBindsLogged) gLastItemBinds = ItemBindsText();
 		}
 
 		// Laying the item picture onto ours: a pixel the item drew (any colour) is solid; untouched pixels stay clear. The item's
@@ -610,7 +642,8 @@ float4 PSMain(float4 pos : SV_Position) : SV_Target {
 				if (gWantItemCheck && !gStagingOpaque[a_index]) {
 					gWantItemCheck = false;
 					gItemChecked = true;
-					SKSE::log::info("Skyrim interface: inventory 3D item: drawn {} times so far", gItemRenders.load());
+					SKSE::log::info("Skyrim interface: inventory 3D item: drawn {} times so far; the last drawing bound: {}", gItemRenders.load(), gLastItemBinds);
+					gItemBindsLogged = true;
 					Check(dst, gW, gH, "interface-check-inventory.png");
 				}
 			}
