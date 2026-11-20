@@ -196,6 +196,8 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     **Never use CommonLib's `VertexDesc::GetSize()`:** it counts 16 bytes for a position even when positions are 3 half
     floats (8 bytes), which most character meshes use; the vertex size is the description's low 4 bits x 4 (plugin 0.61
     read every vertex after the first from the wrong place and filled Minecraft's screen with spinning triangles).
+    Also, in memory Skyrim keeps positions as 4 floats even when the flag says half floats (0.62 test: size 28, flags
+    0x1b): tell the size by where the next attribute starts (16 or 8), as `DragonbornExporter.cpp` does.
 
 ## Ways to check work without the owner
 

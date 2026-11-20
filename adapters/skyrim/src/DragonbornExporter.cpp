@@ -261,7 +261,7 @@ namespace DragonbornExporter
 					std::uint32_t(flags), stride, a_geom->AsDynamicTriShape() ? "face shape" : "plain shape");
 				return;
 			}
-			const bool          fullPrecision = (flags & RE::BSGraphics::Vertex::VF_FULLPREC) != 0;
+			bool                fullPrecision = (flags & RE::BSGraphics::Vertex::VF_FULLPREC) != 0;
 			const auto          offPos = desc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_POSITION);
 			const auto          offUv = desc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_TEXCOORD0);
 			const auto          offNormal = desc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_NORMAL);
@@ -269,6 +269,18 @@ namespace DragonbornExporter
 			const auto          offSkin = desc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_SKINNING);
 			const bool          hasUv = flags & RE::BSGraphics::Vertex::VF_UV, hasNormal = flags & RE::BSGraphics::Vertex::VF_NORMAL;
 			const bool          hasColor = flags & RE::BSGraphics::Vertex::VF_COLORS, hasSkin = flags & RE::BSGraphics::Vertex::VF_SKINNED;
+			// Where the position ends tells its size: the next attribute starts at byte 16 after 4 floats, at byte 8 after 4
+			// half floats. Skyrim keeps 4 floats in memory although the flag says half (owner's test of 0.62: size 28 with
+			// flags 0x1b; read as half floats, about half of every shape's vertices were impossible).
+			{
+				std::uint32_t next = stride;
+				if (hasUv) next = (std::min)(next, offUv);
+				if (hasNormal) next = (std::min)(next, offNormal);
+				if (hasColor) next = (std::min)(next, offColor);
+				if (hasSkin) next = (std::min)(next, offSkin);
+				if (next >= 16) fullPrecision = true;
+				else if (next == 8) fullPrecision = false;
+			}
 
 			auto position = [&](std::uint32_t i) {
 				if (!dynamicPositions.empty()) return RE::NiPoint3(dynamicPositions[i * 4], dynamicPositions[i * 4 + 1], dynamicPositions[i * 4 + 2]);
