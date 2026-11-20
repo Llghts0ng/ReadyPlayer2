@@ -36,7 +36,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 0.72 (branch `dragonborn-real-character`, from `minecraft-terrain`), avatar link 25, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.73 (branch `dragonborn-real-character`, from `minecraft-terrain`), avatar link 25, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -101,7 +101,7 @@ Step 5 (avatar rendering):
     `docs/research/skyrim-interface-in-minecraft.md` (an overlay: Skyrim draws its menus into a see-through picture,
     Minecraft lays it over its frame; steps 6c-1 HUD, 6c-2 menus and keys, 6c-3 3D parts). Plan DECIDED (owner, November 20;
     his menus never pause the world). 6c-1 PASSED (owner, November 20: "the hud is all working"; transparency check clean,
-    HUD, Loading, Fader and spinner menus caught). 6c-2 BUILT, untested (plugin 0.72, link 25; test 1 below): every key,
+    HUD, Loading, Fader and spinner menus caught). 6c-2 tested once (0.72: good but mouse buttons swapped, skills menu missing its 3D; both fixed in 0.73, test 1 below): every key,
     the mouse buttons and wheel go to Skyrim, labelled from its control map in its current context; all of them while a Skyrim
     menu is open; T and / stay Minecraft's otherwise. The spell crash waits for combat (owner, November 20).
   - [ ] BUG (owner, November 20): Skyrim crashed pressing J with a spell in his hands (fire spell art adds 17 effect
@@ -141,7 +141,8 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6c-2, his Skyrim menus in Minecraft (plugin 0.72, link 25; both parts rebuilt).** RP2 1, 2 and 3, a Minecraft
+1. [ ] **6c-2 retest (plugin 0.73, link 25; both parts rebuilt).** Owner's test of 0.72: all good except the mouse buttons
+   (left click arrived as right: fixed) and the skills menu without its stars (now the whole frame is sent for skills and map). RP2 1, 2 and 3, a Minecraft
    world, J in Skyrim, click Minecraft's window. Try: Tab (then the mouse and clicks in that menu), I (equip a sword: his body
    in Minecraft changes), the wheel in a list, Esc (journal: save), P (magic), M (map: the 3D map itself is not expected yet).
    Left click is now Skyrim's attack (Minecraft mobs take no damage yet; breaking blocks with the mouse is off while he

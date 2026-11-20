@@ -132,7 +132,15 @@ public final class DragonbornControls {
 	}
 
 	/** Step 6c-2: a mouse button in our window (MouseTurnMixin). True: it is Skyrim's, Minecraft does not see it. */
-	public static boolean onMouseButton(int button, int action) {
+	public static boolean onMouseButton(int sdlButton, int action) {
+		// Minecraft 26.3 numbers buttons as SDL does (1 left, 2 middle, 3 right, 4 and 5 side buttons); Skyrim as DirectInput
+		// (0 left, 1 right, 2 middle, 3 and up side buttons). Owner's test of 0.72: untranslated, left click blocked.
+		int button = switch (sdlButton) {
+			case 1 -> 0;
+			case 2 -> 2;
+			case 3 -> 1;
+			default -> sdlButton - 1;
+		};
 		if (button < 0 || button > 7) return false;
 		int bit = 1 << button;
 		if (action == 0) {  // released: whoever got the press gets the release

@@ -213,6 +213,7 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     shake with the camera at his front side (owner's test of 0.68). The drawer takes Skyrim's heading directly while he
     visits (`DragonbornControls.visitBodyYaw`).
 
+39. **Mouse button numbers differ (6c-2, owner's test of 0.72):** Minecraft 26.3 numbers buttons as SDL does (1 left, 2    middle, 3 right; `InputConstants.MOUSE_BUTTON_*`), Skyrim as DirectInput (0 left, 1 right, 2 middle). Translate between    them (`DragonbornControls.onMouseButton`); passed through as is, left click blocked. Menus drawn partly in 3D (skills,    map) are not in the interface picture: `SkyrimInterface.cpp` sends the whole frame while one is open.
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;

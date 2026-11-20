@@ -16,8 +16,8 @@
 // The picture is copied to the CPU through three staging textures, reading the one filled two frames earlier, so Skyrim
 // never waits for the graphics card.
 //
-// Parts the 3D renderer draws (the inventory's turning item, the skills menu's stars, the map) are not in the picture yet
-// (step 6c-3). The compass and the activation prompt stay: the space cell holds nothing to point at or activate, and
+// The skills menu (its stars) and the map are drawn partly in 3D and cover the screen: while one is open, Skyrim's whole frame is
+// sent instead (6c-2 fix). The inventory's turning item is still missing (step 6c-3). The compass and the activation prompt stay: the space cell holds nothing to point at or activate, and
 // Skyrim's north is Minecraft's north (Skyrim y is Minecraft -z).
 
 #include "SkyrimInterface.h"
@@ -58,6 +58,8 @@ namespace SkyrimInterface
 		constexpr int           kStaging = 3;
 		ID3D11Texture2D*        gStaging[kStaging] = {};
 		std::uint64_t           gStagingFrame[kStaging] = {};  // frame id copied into it (0: empty)
+		bool                    gStagingOpaque[kStaging] = {};  // it holds Skyrim's whole frame (alpha made solid when shipped)
+		std::atomic_bool        gFullFrame{ false };  // step 6c-2: a menu drawn partly in 3D covers the screen: send the whole frame
 		std::uint64_t           gFrame = 0;
 		std::uint64_t           gSwaps = 0, gSwapsLogged = 0, gShipped = 0;
 		Clock::time_point       gCaptureStart{}, gLastReport{};
@@ -118,7 +120,7 @@ namespace SkyrimInterface
 
 		void HookedDisplay(RE::GFxMovieView* a_this)
 		{
-			if (!gCapturing || !gRtv || !gContext) return gDisplay(a_this);
+			if (!gCapturing || gFullFrame || !gRtv || !gContext) return gDisplay(a_this);  // whole frame: menus draw on the screen as usual
 			ID3D11RenderTargetView* before[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
 			ID3D11DepthStencilView* dsv = nullptr;
 			gContext->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, before, &dsv);
@@ -306,6 +308,9 @@ namespace SkyrimInterface
 					const auto* src = static_cast<const std::uint8_t*>(mapped.pData) + std::size_t(y) * mapped.RowPitch;
 					auto*       row = dst + y * rowBytes;
 					std::memcpy(row, src, rowBytes);
+					if (gStagingOpaque[a_index]) {
+						for (std::size_t x = 3; x < rowBytes; x += 4) row[x] = 255;  // the screen's alpha means nothing
+					}
 					if (gBgra) {
 						for (std::size_t x = 0; x < rowBytes; x += 4) std::swap(row[x], row[x + 2]);
 					}
@@ -362,18 +367,46 @@ namespace SkyrimInterface
 			for (int i = 0; i < kStaging; ++i) {
 				if (gStagingFrame[i] == 0) slot = i;
 			}
-			gContext->CopyResource(gStaging[slot], gTexture);
+			bool opaque = false;
+			if (gFullFrame) {
+				// The skills menu (its stars) and the map are drawn partly in 3D, outside the interface, and cover the screen:
+				// send Skyrim's whole frame, menus included, while one is open (owner's test of 0.72: no skills in the menu).
+				ID3D11Texture2D* back = nullptr;
+				if (SUCCEEDED(a_swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&back)))) {
+					D3D11_TEXTURE2D_DESC desc{};
+					back->GetDesc(&desc);
+					if (desc.Format == gFormat && desc.SampleDesc.Count == 1) {
+						gContext->CopyResource(gStaging[slot], back);
+						opaque = true;
+					}
+					back->Release();
+				}
+			}
+			if (!opaque) gContext->CopyResource(gStaging[slot], gTexture);
 			gStagingFrame[slot] = ++gFrame;
+			gStagingOpaque[slot] = opaque;
 		}
 		const float clear[4] = { 0, 0, 0, 0 };
 		gContext->ClearRenderTargetView(gRtv, clear);
 		gCapturing = true;
+		// For the next frame: whole frame while a menu drawn partly in 3D is open.
+		if (auto* ui = RE::UI::GetSingleton()) {
+			const bool full = ui->IsMenuOpen(RE::StatsMenu::MENU_NAME) || ui->IsMenuOpen(RE::MapMenu::MENU_NAME);
+			if (full != gFullFrame) {
+				gFullFrame = full;
+				if (full) {
+					SKSE::log::info("Skyrim interface: a full-screen 3D menu (skills or map) is open: sending Skyrim's whole frame");
+				} else {
+					SKSE::log::info("Skyrim interface: back to the interface alone");
+				}
+			}
+		}
 
 		const auto now = Clock::now();
 		if (now - gLastReport > std::chrono::seconds(10)) {
 			gLastReport = now;
 			ReportOtherMovies();
-			if (gSwaps == gSwapsLogged) SKSE::log::warn("Skyrim interface: no menu drew onto the screen in 10 s (nothing to send?)");
+			if (gSwaps == gSwapsLogged && !gFullFrame) SKSE::log::warn("Skyrim interface: no menu drew onto the screen in 10 s (nothing to send?)");
 			gSwapsLogged = gSwaps;
 		}
 	}
