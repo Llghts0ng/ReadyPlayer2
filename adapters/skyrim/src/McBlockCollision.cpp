@@ -401,6 +401,10 @@ namespace McBlockCollision
 				f.x + gStart.anchorX, f.y + gStart.anchorY, f.z + gStart.anchorZ, n ? touching : " none");
 		}
 
+		std::mutex              gVisitLock;
+		AvatarLink::DragonVisit gPendingVisit{};
+		bool                    gVisitPending = false;
+
 		// Step 5d-7b: where Skyrim's movement has put him, every frame, for Minecraft's player to follow (Minecraft coordinates).
 		void SendVisit(RE::PlayerCharacter* a_player, bool a_standing)
 		{
@@ -431,7 +435,12 @@ namespace McBlockCollision
 				if (camera->IsInFirstPerson()) v.flags |= AvatarLink::kDragonFirstPerson;
 			}
 			DragonbornControls::SkyrimKeys(v.skyrimKeys);
-			AvatarLink::WriteDragonVisit(v);
+			// Published at the end of the frame (PublishVisit, from Present, right after the pose), not now: written here, during
+			// the update, Minecraft could draw the new frame's place and facing with the previous frame's pose, which is sent at
+			// Present; while he moved or turned he twitched by one frame (owner's test of 0.67: only after J, only when moving).
+			std::scoped_lock lock(gVisitLock);
+			gPendingVisit = v;
+			gVisitPending = true;
 		}
 
 		// Hidden objects keep their collision: only drawing is switched off.
@@ -862,6 +871,10 @@ namespace McBlockCollision
 			McWater::Clear();
 			SetJump(false);
 			FitBody(a_player, false);
+			{
+				std::scoped_lock lock(gVisitLock);
+				gVisitPending = false;  // a frame still waiting must not switch the visit back on
+			}
 			AvatarLink::WriteDragonVisit({});  // flags 0: Minecraft's player moves by itself again
 			DragonbornControls::SetVisiting(false);
 			gSections.clear();
@@ -1080,6 +1093,18 @@ namespace McBlockCollision
 				return RE::BSEventNotifyControl::kContinue;
 			}
 		};
+	}
+
+	void PublishVisit()
+	{
+		AvatarLink::DragonVisit v;
+		{
+			std::scoped_lock lock(gVisitLock);
+			if (!gVisitPending) return;
+			v = gPendingVisit;
+			gVisitPending = false;
+		}
+		AvatarLink::WriteDragonVisit(v);
 	}
 
 	void Install()

@@ -74,6 +74,7 @@ namespace
 		static auto lastFrame = std::chrono::steady_clock::now();
 		AvatarLink::Frame();  // step 5b: read what Minecraft sent this frame
 		PoseSender::Frame();  // step 5d-3: the Dragonborn's pose for Minecraft, while it wants it
+		McBlockCollision::PublishVisit();  // his place and facing from the same frame as that pose (5d-6a)
 		GltfAvatar::Frame();  // step 5d-5: Steve's body by the shared method, while he is shown (Y)
 		SteveControls::Frame();  // step 5e-1: who gets the keys this frame; Skyrim's HUD gives way to Minecraft's
 		Overlay::Draw(swapChain);  // step 5e-1: Minecraft's HUD and menus on top of Skyrim's picture

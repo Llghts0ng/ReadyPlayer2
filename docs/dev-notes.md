@@ -203,6 +203,11 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     index copy (rawIndexData null). Skin bones the skeleton lacks are null in `NiSkinInstance::bones`: move them to the
     nearest existing bone. Offline check from a dump: `scripts/glb-writer-check/DumpRebuild.cpp`.
 
+37. **Messages that belong together (5d-6a, 0.68):** Skyrim wrote his place and facing (visit) during the game update but his
+    pose at Present; Minecraft draws about twice per Skyrim frame, so it sometimes drew the new facing with the old pose and
+    he twitched while moving or turning (owner: only after J). Write things Minecraft combines at the same moment
+    (`McBlockCollision::PublishVisit`, right after `PoseSender::Frame`).
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;
