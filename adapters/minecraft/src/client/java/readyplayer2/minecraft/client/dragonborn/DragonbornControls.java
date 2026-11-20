@@ -10,15 +10,17 @@ import org.slf4j.LoggerFactory;
 import readyplayer2.minecraft.client.avatar.AvatarLink;
 
 import static readyplayer2.minecraft.client.avatar.AvatarProto.DV_FIRST_PERSON;
+import static readyplayer2.minecraft.client.avatar.AvatarProto.DV_MENU;
 import static readyplayer2.minecraft.client.avatar.AvatarProto.DV_STANDING;
 
 /**
  * Step 5d-7b2: the Dragonborn visiting Minecraft is played from Minecraft's window. Controls follow the character (master
- * design principle 20, DECIDED): his keys are Skyrim's, from Skyrim's own key settings. Skyrim says which keys its movement
- * controls use ({@link AvatarLink.DragonVisit#skyrimTakes}); while our window is in front and no screen is open, those keys
- * and the mouse movement go to Skyrim instead of to Minecraft (KeyboardHandlerMixin, MouseTurnMixin), and Skyrim plays them
- * into its own input (adapters/skyrim/src/DragonbornControls.cpp). Every other key and the mouse buttons stay Minecraft's for
- * now (PROPOSED: chat and commands for tests, Esc for the pause menu).
+ * design principle 20, DECIDED): his keys are Skyrim's, from Skyrim's own key settings. Skyrim says which keys it takes
+ * ({@link AvatarLink.DragonVisit#skyrimTakes}; since step 6c-2 every key); while our window is in front and no Minecraft screen
+ * is open, those keys, the mouse buttons, the wheel and the mouse movement go to Skyrim instead of to Minecraft
+ * (KeyboardHandlerMixin, MouseTurnMixin), and Skyrim plays them into its own input (adapters/skyrim/src/DragonbornControls.cpp),
+ * so they also open and work his Skyrim menus, drawn over our window (SkyrimInterface). Only Minecraft's chat and command keys
+ * stay Minecraft's, for tests, while no Skyrim menu is open (DV_MENU).
  *
  * Our camera follows Skyrim's camera every frame (it can turn round him in third person while he stands), and his body
  * Skyrim's heading. Skyrim's Toggle POV key switches our camera between first and third person.
@@ -28,6 +30,9 @@ public final class DragonbornControls {
 	private static final boolean[] HELD = new boolean[512];  // keys (SDL scancodes) we are holding down for Skyrim
 	private static AvatarLink.DragonVisit visit;  // Skyrim's latest, while he visits
 	private static boolean driving;
+	private static int buttons;  // step 6c-2: mouse buttons we are holding down for Skyrim (bit per button)
+	private static int wheel, clicks;  // step 6c-2: wheel notches sent (running total), clicks for the log
+	private static double wheelRemainder;
 	private static int frame;
 	private static double mouseX, mouseY;  // running totals for Skyrim
 	private static int lastViewFlag = -1;
@@ -45,14 +50,17 @@ public final class DragonbornControls {
 		boolean want = visit != null && minecraft.isWindowActive() && minecraft.gui.screen() == null && minecraft.mouseHandler.isMouseGrabbed();
 		if (want != driving) {
 			driving = want;
-			if (!want) java.util.Arrays.fill(HELD, false);  // Skyrim lets go of everything
+			if (!want) {
+				java.util.Arrays.fill(HELD, false);  // Skyrim lets go of everything
+				buttons = 0;
+			}
 			LOG.info(want ? "Dragonborn controls: our window drives him (Skyrim's movement keys and the mouse go to Skyrim)"
 				: "Dragonborn controls: our window no longer drives him");
 		}
 		if (AvatarLink.active() && (visit != null || frame != 0)) {
 			int[] bits = new int[16];
 			for (int sc = 1; sc < HELD.length; sc++) if (HELD[sc]) bits[sc >>> 5] |= 1 << (sc & 31);
-			AvatarLink.writeDragonDrive(driving, ++frame, (long) Math.floor(mouseX), (long) Math.floor(mouseY), bits);
+			AvatarLink.writeDragonDrive(driving, ++frame, (long) Math.floor(mouseX), (long) Math.floor(mouseY), bits, buttons, wheel);
 		}
 		if (visit == null) {
 			lastViewFlag = -1;
@@ -103,12 +111,51 @@ public final class DragonbornControls {
 			return true;
 		}
 		if (HELD[scancode]) return true;  // repeats of a key Skyrim holds
-		if (action == 1 && driving && visit != null && visit.skyrimTakes(scancode)) {
+		if (action == 1 && driving && visit != null && visit.skyrimTakes(scancode) && !keptForTests(scancode)) {
 			HELD[scancode] = true;
 			presses++;
 			return true;
 		}
 		return false;
+	}
+
+	/** Step 6c-2: Minecraft's chat and command keys stay Minecraft's (tests) while no Skyrim menu is open. */
+	private static boolean keptForTests(int scancode) {
+		if (visit == null || (visit.flags() & DV_MENU) != 0) return false;
+		Minecraft minecraft = Minecraft.getInstance();
+		return scancode == keyboardCode(minecraft.options.keyChat) || scancode == keyboardCode(minecraft.options.keyCommand);
+	}
+
+	private static int keyboardCode(net.minecraft.client.KeyMapping mapping) {
+		com.mojang.blaze3d.platform.InputConstants.Key key = ((readyplayer2.minecraft.client.mixin.KeyMappingAccessor) mapping).readyplayer2$key();
+		return key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD ? key.getValue() : 0;
+	}
+
+	/** Step 6c-2: a mouse button in our window (MouseTurnMixin). True: it is Skyrim's, Minecraft does not see it. */
+	public static boolean onMouseButton(int button, int action) {
+		if (button < 0 || button > 7) return false;
+		int bit = 1 << button;
+		if (action == 0) {  // released: whoever got the press gets the release
+			if ((buttons & bit) == 0) return false;
+			buttons &= ~bit;
+			return true;
+		}
+		if (action == 1 && driving && visit != null) {
+			buttons |= bit;
+			clicks++;
+			return true;
+		}
+		return false;
+	}
+
+	/** Step 6c-2: the mouse wheel in our window (MouseTurnMixin). True: it is Skyrim's (whole notches; fine wheels add up). */
+	public static boolean onScroll(double yOffset) {
+		if (!driving || visit == null) return false;
+		wheelRemainder += yOffset;
+		int notches = (int) wheelRemainder;  // towards zero
+		wheelRemainder -= notches;
+		wheel += notches;
+		return true;
 	}
 
 	/** Skyrim's latest visit while he visits (this frame's), else null. */
@@ -165,8 +212,8 @@ public final class DragonbornControls {
 		lastReport = now;
 		int held = 0;
 		for (boolean h : HELD) if (h) held++;
-		LOG.info("Dragonborn controls, last 5 s: {} key presses and {} pixels of mouse movement sent to Skyrim; {} keys held now",
-			presses, String.format("%.0f", moved), held);
+		LOG.info("Dragonborn controls, last 5 s: {} key presses, {} clicks and {} pixels of mouse movement sent to Skyrim (wheel total {}); {} keys held now; Skyrim menu open: {}",
+			presses, clicks, String.format("%.0f", moved), wheel, held, visit != null && (visit.flags() & DV_MENU) != 0);
 		LOG.info("Dragonborn smoothness, last 5 s: on the ground {} frames drawn ({} showed the same Skyrim frame again, {} skipped Skyrim frames), in the air {} ({} again, {} skipped); "
 			+ "largest height change between two frames in the air {} blocks; moved by something besides our code {} times (largest {} blocks; expected 0)",
 			FRAMES[0], FRAMES[1], FRAMES[2], FRAMES[3], FRAMES[4], FRAMES[5], String.format("%.3f", airStepMax), foreign, String.format("%.3f", foreignMax));
@@ -174,6 +221,7 @@ public final class DragonbornControls {
 		foreign = 0;
 		foreignMax = airStepMax = 0;
 		presses = 0;
+		clicks = 0;
 		moved = 0;
 	}
 }

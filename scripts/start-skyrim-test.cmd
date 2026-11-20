@@ -18,6 +18,8 @@ if exist "%BUILT%" (
     pause
     exit /b 1
   )
+  rem Its symbols too, so Crash Logger's reports name our own functions (third_party/crashlogger.md).
+  if exist "%BUILT:.dll=.pdb%" copy /y "%BUILT:.dll=.pdb%" "C:\Games\Skyrim RP2\Data\SKSE\Plugins\ReadyPlayer2.pdb" >nul
 )
 
 call :SteamSignedIn

@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.21)
 project(
 	ReadyPlayer2
 	LANGUAGES CXX
-	VERSION 0.71.0
+	VERSION 0.72.0
 )
 
 set(CMAKE_CXX_STANDARD 23)
@@ -53,3 +53,8 @@ target_include_directories(${PROJECT_NAME} PRIVATE ${CGLTF_INCLUDE_DIRS} ${STB_I
 # DirectXTex (MIT), from vcpkg: decodes Skyrim's DDS textures for the live appearance file (src/GlbWriter.cpp, step 5d-6a).
 find_package(directxtex CONFIG REQUIRED)
 target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::DirectXTex)
+
+# A symbol file (ReadyPlayer2.pdb) beside the plugin, so Crash Logger's reports name our functions (third_party/crashlogger.md).
+# Optimisation is unchanged: /OPT:REF and /OPT:ICF keep the plugin as small as without /DEBUG.
+target_compile_options(${PROJECT_NAME} PRIVATE /Zi)
+target_link_options(${PROJECT_NAME} PRIVATE /DEBUG /OPT:REF /OPT:ICF)

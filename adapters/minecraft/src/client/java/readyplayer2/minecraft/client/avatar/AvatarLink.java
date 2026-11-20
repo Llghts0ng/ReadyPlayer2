@@ -426,7 +426,7 @@ public final class AvatarLink {
 	}
 
 	/** Step 5d-7b2: our window drives the Dragonborn: the keys we hand Skyrim (SDL bits) and our mouse's running totals. */
-	public static void writeDragonDrive(boolean driving, int frame, long mouseX, long mouseY, int[] keysHeld) {
+	public static void writeDragonDrive(boolean driving, int frame, long mouseX, long mouseY, int[] keysHeld, int mouseButtons, int wheel) {
 		MemorySegment s = shm;
 		if (s == null) return;
 		long b = OFF_DRAGON_DRIVE;
@@ -437,6 +437,8 @@ public final class AvatarLink {
 		s.set(JAVA_LONG, b + 16, mouseX);
 		s.set(JAVA_LONG, b + 24, mouseY);
 		for (int i = 0; i < 16; i++) s.set(JAVA_INT, b + 32 + 4L * i, keysHeld[i]);
+		s.set(JAVA_INT, b + 96, mouseButtons);  // version 25 (6c-2)
+		s.set(JAVA_INT, b + 100, wheel);
 		INT.setRelease(s, b, seq + 2);
 	}
 

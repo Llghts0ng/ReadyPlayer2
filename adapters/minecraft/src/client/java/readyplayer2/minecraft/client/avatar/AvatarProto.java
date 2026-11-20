@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 24;  // 24: the Dragonborn's Skyrim interface picture, Skyrim -> us (6c-1); 23: the visit carries Skyrim's camera position, slot 0x200, drive at +0x100 (camera parity); 22: Skyrim's pose carries its live appearance file (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up, REN_TERRAIN_DROP (5d-7c); 19: our keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for our player (5d-7b); 17: terrain (5d-7a)
+	public static final int VERSION = 25;  // 25: our mouse buttons and wheel in the drive, DV_MENU (6c-2); 24: the Dragonborn's Skyrim interface picture, Skyrim -> us (6c-1); 23: the visit carries Skyrim's camera position, slot 0x200, drive at +0x100 (camera parity); 22: Skyrim's pose carries its live appearance file (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up, REN_TERRAIN_DROP (5d-7c); 19: our keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for our player (5d-7b); 17: terrain (5d-7a)
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -122,11 +122,12 @@ public final class AvatarProto {
 	// since 5d-7b2 camYaw, camPitch (f32: where Skyrim's camera looks; our camera follows) and skyrimKeys (16 x u32: bit per
 	// SDL scancode, the keys Skyrim's own movement controls take from us). Our player follows.
 	public static final long OFF_DRAGON_VISIT = OFF_MC_POSE + POSE_BYTES, DRAGON_VISIT_BYTES = 0x200;  // 0x200 since version 23
-	public static final int DV_ACTIVE = 1, DV_STANDING = 2, DV_SNEAKING = 4, DV_SPRINTING = 8, DV_FIRST_PERSON = 16, DV_CAMERA = 32;
+	public static final int DV_ACTIVE = 1, DV_STANDING = 2, DV_SNEAKING = 4, DV_SPRINTING = 8, DV_FIRST_PERSON = 16, DV_CAMERA = 32, DV_MENU = 64;  // 64: a Skyrim menu is open (6c-2): every key and click is Skyrim's
 	// Version 23 (camera parity): with DV_CAMERA, camX, camY, camZ (f64, Minecraft coordinates) at +120: where Skyrim's camera is.
 
 	// Step 5d-7b2, ours for Skyrim at OFF_DRAGON_DRIVE (same sequence rule, fields from +8): driving (u32, 1 while our window
 	// drives him), frame (u32), mouseX, mouseY (i64 running totals of mouse movement), keysHeld (16 x u32, SDL bits).
+	// Version 25 (6c-2): then mouseButtons (u32, bit per button held: 0 left, 1 right, 2 middle) and wheel (i32 running total of notches, up positive).
 	public static final long OFF_DRAGON_DRIVE = OFF_DRAGON_VISIT + 0x100;  // +0x100 since version 23 (was +0x80)
 	// Step 6c-1 (version 24), Skyrim produces, we read: the Dragonborn's Skyrim interface (HUD and menus) while he visits, the same
 	// triple buffer as the HUD overlay (control word, frames at +8, slot headers from +0x40, then three RGBA8 slots, premultiplied,

@@ -1,15 +1,18 @@
 // Step 5d-7b2: the Dragonborn visiting Minecraft is played from Minecraft's window (docs/research/minecraft-terrain-in-skyrim.md).
+// Step 6c-2: all of his keys, the mouse buttons and the wheel, also inside his Skyrim menus
+// (docs/research/skyrim-interface-in-minecraft.md, DECIDED by the owner, November 20, 2026).
 //
 // Controls follow the character (DECIDED by the owner, November 15, 2026; master design principle 20): his keys are
-// Skyrim's, read from Skyrim's own control map, so rebinding a key in Skyrim carries over. Skyrim tells Minecraft which keys
-// its movement controls use (SkyrimKeys, in the visit record); while Minecraft's window is in front, Minecraft hands those
-// keys and its mouse movement back instead of using them, and they are played in here as if Skyrim's own keyboard and mouse
-// had produced them (after each device's Poll, through Skyrim's input queue). So Skyrim's own handlers move him, with
-// Skyrim's mouse sensitivity, run, sprint and sneak rules, and its camera; Minecraft's camera follows Skyrim's.
+// Skyrim's, with Skyrim's own key settings, so rebinding a key in Skyrim carries over. While Minecraft's window drives him,
+// Minecraft hands Skyrim every key (except its chat and command keys while no Skyrim menu is open, kept for tests), its mouse
+// buttons, wheel and mouse movement. They are played in here as if Skyrim's own keyboard and mouse had produced them (after
+// each device's Poll, through Skyrim's input queue), each labelled with the action Skyrim's control map gives it in the
+// current input context (gameplay, or the open menu's), so Skyrim's own handlers move him, open his menus (Tab, I, M, J, P,
+// Esc...) and work them. His menus are drawn into Minecraft's window by SkyrimInterface.cpp; Skyrim's own pointer is part of
+// that picture. While a Skyrim menu is open (kDragonMenu in the visit), Minecraft sends everything.
 //
-// PROPOSED for this step (Claude Code): only the movement controls (Forward, Back, Strafe, Jump, Sneak, Sprint, Run, Toggle
-// Always Run, Auto-Move, Toggle POV) and mouse look. Every other key and the mouse buttons stay Minecraft's for now (chat and
-// commands for tests, Esc for its pause menu), because Skyrim's menus are not shown in Minecraft yet.
+// Not yet: typed text (character events: naming, searching in SkyUI), and Minecraft's own pause menu while he visits
+// (Esc is Skyrim's now; Minecraft's chat and commands remain for tests).
 
 #include "DragonbornControls.h"
 
@@ -24,46 +27,21 @@ namespace DragonbornControls
 
 		std::atomic_bool gVisiting{ false };
 		std::atomic_bool gFront{ true };
+		std::atomic_bool gMenuOpen{ false };
 
-		// The Skyrim controls Minecraft's window may drive.
-		constexpr int kControls = 11;
-		const RE::BSFixedString* Control(int a_index)
+		// The action Skyrim's control map gives this button in the input context Skyrim is in now (the top of its context stack:
+		// gameplay, or the open menu's). Empty if it gives none, as with Skyrim's own devices.
+		RE::BSFixedString UserEvent(std::uint32_t a_id, RE::INPUT_DEVICE a_device)
 		{
-			auto* ue = RE::UserEvents::GetSingleton();
-			if (!ue) return nullptr;
-			switch (a_index) {
-			case 0: return &ue->forward;
-			case 1: return &ue->back;
-			case 2: return &ue->strafeLeft;
-			case 3: return &ue->strafeRight;
-			case 4: return &ue->jump;
-			case 5: return &ue->sneak;
-			case 6: return &ue->sprint;
-			case 7: return &ue->run;
-			case 8: return &ue->toggleRun;
-			case 9: return &ue->autoMove;
-			case 10: return &ue->togglePOV;
-			default: return nullptr;
-			}
-		}
-
-		// DirectInput key -> the control it stands for (-1: none), from Skyrim's control map (gameplay).
-		std::array<std::int8_t, 256> Mapping()
-		{
-			std::array<std::int8_t, 256> map;
-			map.fill(-1);
 			auto* controls = RE::ControlMap::GetSingleton();
-			if (!controls) return map;
-			for (int i = 0; i < kControls; ++i) {
-				const auto* name = Control(i);
-				if (!name || name->empty()) continue;
-				const auto key = controls->GetMappedKey(name->c_str(), RE::INPUT_DEVICE::kKeyboard);
-				if (key < 256 && key != RE::ControlMap::kInvalid && map[key] < 0) map[key] = static_cast<std::int8_t>(i);
-			}
-			return map;
+			if (!controls) return {};
+			const auto& stack = controls->GetRuntimeData().contextPriorityStack;
+			const auto  context = stack.empty() ? RE::UserEvents::INPUT_CONTEXT_ID::kGameplay : stack.back();
+			const auto  name = controls->GetUserEventName(a_id, a_device, context);
+			return name.empty() ? RE::BSFixedString{} : RE::BSFixedString(std::string(name).c_str());
 		}
 
-		bool BlockingMenuOpen()
+		bool CheckMenuOpen()
 		{
 			auto* ui = RE::UI::GetSingleton();
 			if (!ui) return false;
@@ -75,7 +53,7 @@ namespace DragonbornControls
 
 		// Counters for the log (every 5 s while driving).
 		std::atomic_uint32_t gKeyPolls{ 0 }, gMousePolls{ 0 };
-		std::uint32_t        gPresses = 0, gMouseEvents = 0;
+		std::uint32_t        gPresses = 0, gClicks = 0, gWheel = 0, gMouseEvents = 0;
 		std::int64_t         gMouseMoved = 0;
 
 		// Whether Minecraft's input is ours this frame (and what it is).
@@ -91,63 +69,78 @@ namespace DragonbornControls
 				lastChange = now;
 			}
 			if (want && now - lastChange > std::chrono::milliseconds(250)) want = false;  // Minecraft stopped writing (frozen or closed)
-			const bool menu = want && BlockingMenuOpen();
-			if (menu) want = false;
 			if (want != was) {
 				was = want;
-				SKSE::log::info("Dragonborn controls: {}", want ? "on, Minecraft's window drives Skyrim's movement and look"
-				                                               : (menu ? "off, a Skyrim menu is open" : "off, Skyrim's own keyboard and mouse again"));
+				SKSE::log::info("Dragonborn controls: {}", want ? "on, Minecraft's window drives Skyrim (keys, mouse, his menus)"
+				                                               : "off, Skyrim's own keyboard and mouse again");
 			}
 			return want;
 		}
 
 		bool Bit(const std::uint32_t (&a_bits)[16], std::uint32_t a_sdl) { return a_sdl < 512 && ((a_bits[a_sdl >> 5] >> (a_sdl & 31)) & 1); }
 
-		// After Skyrim's keyboard has been read: Minecraft's keys, as Skyrim's keyboard reports them (a press, then a held event
-		// every frame with the time held, then the release; Skyrim's sneak, sprint and run read those times).
+		// One button's state as Skyrim's devices report it: a press (value 1, held 0), a held event every frame with the time
+		// held (Skyrim's sneak, sprint and run read those times), then the release (value 0). The label is fixed at the press.
+		struct Button
+		{
+			bool              down = false;
+			float             held = 0.0f;
+			RE::BSFixedString label;
+		};
+
+		void Play(RE::BSInputEventQueue* a_queue, RE::INPUT_DEVICE a_device, std::uint32_t a_id, Button& a_button, bool a_want, int a_pass, float a_delta, std::uint32_t& a_count)
+		{
+			if (a_pass == 0 && !a_want && a_button.down) {
+				a_button.down = false;
+				a_queue->AddButtonEvent(a_device, static_cast<std::int32_t>(a_id), 0.0f, std::max(a_button.held + a_delta, 0.001f), a_button.label);
+			} else if (a_pass == 1 && a_want) {
+				if (!a_button.down) {
+					a_button.down = true;
+					a_button.held = 0.0f;
+					a_button.label = UserEvent(a_id, a_device);
+					++a_count;
+				} else {
+					a_button.held += a_delta;
+				}
+				a_queue->AddButtonEvent(a_device, static_cast<std::int32_t>(a_id), 1.0f, a_button.held, a_button.label);
+			}
+		}
+
+		// After Skyrim's keyboard has been read: Minecraft's keys, as Skyrim's keyboard reports them.
 		void InjectKeys(float a_delta)
 		{
-			static std::array<bool, 256>   down{};
-			static std::array<float, 256>  held{};
-			static std::array<std::int8_t, 256> control{};
+			static std::array<Button, 256> keys{};
 			AvatarLink::DragonDrive d{};
 			const bool driving = Driving(d);
 			auto*      queue = RE::BSInputEventQueue::GetSingleton();
 			if (!queue) return;
-			const auto map = driving ? Mapping() : std::array<std::int8_t, 256>{};
 			// Releases first, so a full queue (10 button events a frame) never keeps a key stuck down.
 			for (int pass = 0; pass < 2; ++pass) {
 				for (std::uint32_t dik = 1; dik < 256; ++dik) {
 					const auto sdl = KeyCodes::kDikToSdl[dik];
-					const bool want = driving && sdl && map[dik] >= 0 && Bit(d.keysHeld, sdl);
-					if (pass == 0 && !want && down[dik]) {
-						down[dik] = false;
-						const auto* name = Control(control[dik]);
-						queue->AddButtonEvent(RE::INPUT_DEVICE::kKeyboard, static_cast<std::int32_t>(dik), 0.0f, std::max(held[dik] + a_delta, 0.001f),
-							name ? *name : RE::BSFixedString{});
-					} else if (pass == 1 && want) {
-						const auto* name = Control(map[dik]);
-						if (!down[dik]) {
-							down[dik] = true;
-							held[dik] = 0.0f;
-							control[dik] = map[dik];
-							++gPresses;
-						} else {
-							held[dik] += a_delta;
-						}
-						queue->AddButtonEvent(RE::INPUT_DEVICE::kKeyboard, static_cast<std::int32_t>(dik), 1.0f, held[dik], name ? *name : RE::BSFixedString{});
-					}
+					const bool want = driving && sdl && Bit(d.keysHeld, sdl);
+					Play(queue, RE::INPUT_DEVICE::kKeyboard, dik, keys[dik], want, pass, a_delta, gPresses);
 				}
 			}
 		}
 
-		// After Skyrim's mouse has been read: Minecraft's mouse movement since the last frame.
-		void InjectMouse()
+		// After Skyrim's mouse has been read: Minecraft's mouse movement since the last frame, its buttons and its wheel.
+		void InjectMouse(float a_delta)
 		{
-			static bool         have = false;
-			static std::int64_t lastX = 0, lastY = 0;
+			static bool                  have = false;
+			static std::int64_t          lastX = 0, lastY = 0;
+			static std::int32_t          lastWheel = 0;
+			static std::array<Button, 8> buttons{};
 			AvatarLink::DragonDrive d{};
-			if (!Driving(d)) {
+			const bool driving = Driving(d);
+			auto*      queue = RE::BSInputEventQueue::GetSingleton();
+			if (!queue) return;
+			for (int pass = 0; pass < 2; ++pass) {
+				for (std::uint32_t b = 0; b < buttons.size(); ++b) {
+					Play(queue, RE::INPUT_DEVICE::kMouse, b, buttons[b], driving && ((d.mouseButtons >> b) & 1), pass, a_delta, gClicks);
+				}
+			}
+			if (!driving) {
 				have = false;
 				return;
 			}
@@ -155,22 +148,33 @@ namespace DragonbornControls
 				have = true;
 				lastX = d.mouseX;
 				lastY = d.mouseY;
+				lastWheel = d.wheel;
 				return;
+			}
+			// The wheel: one press per notch (Skyrim's wheel "buttons"), at most two a frame; the rest wait for the next frames.
+			for (int sent = 0; sent < 2 && d.wheel != lastWheel; ++sent) {
+				const bool up = d.wheel > lastWheel;
+				lastWheel += up ? 1 : -1;
+				const auto id = up ? RE::BSWin32MouseDevice::Keys::kWheelUp : RE::BSWin32MouseDevice::Keys::kWheelDown;
+				queue->AddButtonEvent(RE::INPUT_DEVICE::kMouse, static_cast<std::int32_t>(id), 1.0f, 0.0f, UserEvent(id, RE::INPUT_DEVICE::kMouse));
+				++gWheel;
 			}
 			const auto dx = static_cast<std::int32_t>(std::clamp<std::int64_t>(d.mouseX - lastX, -10000, 10000));
 			const auto dy = static_cast<std::int32_t>(std::clamp<std::int64_t>(d.mouseY - lastY, -10000, 10000));
 			lastX = d.mouseX;
 			lastY = d.mouseY;
 			if (!dx && !dy) return;
-			auto* queue = RE::BSInputEventQueue::GetSingleton();
-			auto* ue = RE::UserEvents::GetSingleton();
-			if (!queue || !ue) return;
 			if (queue->mouseEventCount >= RE::BSInputEventQueue::MAX_MOUSE_EVENTS) {
 				auto& m = queue->GetRuntimeData().mouseEvents[0];  // Skyrim's own mouse moved too this frame: add ours to it
 				m.mouseInputX += dx;
 				m.mouseInputY += dy;
 			} else {
-				queue->AddMouseMoveEvent(dx, dy, ue->look);
+				constexpr std::uint32_t kMouseMove = 0xA;  // the mouse's movement in Skyrim's control map ("Look" in gameplay)
+				auto label = UserEvent(kMouseMove, RE::INPUT_DEVICE::kMouse);
+				if (label.empty()) {
+					if (auto* ue = RE::UserEvents::GetSingleton()) label = ue->look;
+				}
+				queue->AddMouseMoveEvent(dx, dy, label);
 			}
 			++gMouseEvents;
 			gMouseMoved += std::abs(dx) + std::abs(dy);
@@ -185,9 +189,10 @@ namespace DragonbornControls
 			if (!Driving(d)) return;
 			auto*      controls = RE::PlayerControls::GetSingleton();
 			const auto move = controls ? controls->data.moveInputVec : RE::NiPoint2{};
-			SKSE::log::info("Dragonborn controls, last 5 s: {} keyboard and {} mouse reads, {} key presses and {} mouse moves ({} pixels) from Minecraft; "
-			                "Skyrim's move input now ({:.2f}, {:.2f})",
-				gKeyPolls.exchange(0), gMousePolls.exchange(0), std::exchange(gPresses, 0), std::exchange(gMouseEvents, 0), std::exchange(gMouseMoved, 0), move.x, move.y);
+			SKSE::log::info("Dragonborn controls, last 5 s: {} keyboard and {} mouse reads; from Minecraft {} key presses, {} clicks, {} wheel notches, "
+			                "{} mouse moves ({} pixels); Skyrim menu open: {}; Skyrim's move input now ({:.2f}, {:.2f})",
+				gKeyPolls.exchange(0), gMousePolls.exchange(0), std::exchange(gPresses, 0), std::exchange(gClicks, 0), std::exchange(gWheel, 0),
+				std::exchange(gMouseEvents, 0), std::exchange(gMouseMoved, 0), gMenuOpen.load() ? "yes" : "no", move.x, move.y);
 		}
 
 		struct KeyboardPoll
@@ -196,6 +201,7 @@ namespace DragonbornControls
 			{
 				func(a_this, a_delta);
 				++gKeyPolls;
+				gMenuOpen = CheckMenuOpen();
 				InjectKeys(a_delta);
 				Report();
 			}
@@ -208,7 +214,7 @@ namespace DragonbornControls
 			{
 				func(a_this, a_delta);
 				++gMousePolls;
-				InjectMouse();
+				InjectMouse(a_delta);
 			}
 			static inline REL::Relocation<decltype(thunk)> func;
 		};
@@ -220,26 +226,28 @@ namespace DragonbornControls
 		KeyboardPoll::func = keyboardVtbl.write_vfunc(0x2, KeyboardPoll::thunk);
 		REL::Relocation<std::uintptr_t> mouseVtbl{ RE::VTABLE_BSWin32MouseDevice[0] };
 		MousePoll::func = mouseVtbl.write_vfunc(0x2, MousePoll::thunk);
-		SKSE::log::info("Dragonborn controls ready: on Minecraft's terrain, Minecraft's window drives his movement and look with Skyrim's own key settings");
+		SKSE::log::info("Dragonborn controls ready: on Minecraft's terrain, Minecraft's window drives him and his menus with Skyrim's own key settings");
 	}
 
 	void SetVisiting(bool a_visiting) { gVisiting = a_visiting; }
 	bool Visiting() { return gVisiting; }
+	bool MenuOpen() { return gMenuOpen; }
 
 	void SetFront(bool a_front) { gFront = a_front; }
 
 	void SkyrimKeys(std::uint32_t (&a_out)[16])
 	{
+		// Every key on the keyboard: Skyrim's control map decides what each does (Minecraft keeps its chat and command keys
+		// while no Skyrim menu is open, DragonbornControls.java).
 		std::fill(std::begin(a_out), std::end(a_out), 0u);
-		const auto map = Mapping();
 		for (std::uint32_t dik = 1; dik < 256; ++dik) {
 			const auto sdl = KeyCodes::kDikToSdl[dik];
-			if (map[dik] >= 0 && sdl && sdl < 512) a_out[sdl >> 5] |= 1u << (sdl & 31);
+			if (sdl && sdl < 512) a_out[sdl >> 5] |= 1u << (sdl & 31);
 		}
 		// A warning if Skyrim stops reading its keyboard in the background (then nothing above would run).
-		static auto        since = Clock::now();
+		static auto          since = Clock::now();
 		static std::uint32_t lastPolls = 0;
-		static bool        warned = false;
+		static bool          warned = false;
 		AvatarLink::DragonDrive d{};
 		const bool wanted = gVisiting && !gFront && AvatarLink::ReadDragonDrive(d) && d.driving;
 		const auto polls = gKeyPolls.load();

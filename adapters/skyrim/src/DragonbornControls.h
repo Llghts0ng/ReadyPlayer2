@@ -8,4 +8,5 @@ namespace DragonbornControls
 	bool Visiting();                               // he is on Minecraft's terrain now
 	void SetFront(bool a_front);                   // Skyrim is (or is not) the front window
 	void SkyrimKeys(std::uint32_t (&a_out)[16]);   // the keys (SDL bits) Skyrim's controls take from Minecraft
+	bool MenuOpen();                               // a Skyrim menu that takes the cursor or pauses the game is open
 }

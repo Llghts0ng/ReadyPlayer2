@@ -36,7 +36,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 0.71 (branch `dragonborn-real-character`, from `minecraft-terrain`), avatar link 24, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.72 (branch `dragonborn-real-character`, from `minecraft-terrain`), avatar link 25, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -85,9 +85,6 @@ Step 5 (avatar rendering):
   problem"; plugin 0.39):** at 150 blocks from the space's centre a shifted copy of every box is built, and he moves onto
   it in one frame once solid. Boxes Skyrim refuses are tried again; ground counts as ready only when every box exists.
   Owner's rule (November 19): your own Dragonborn must stay exactly in sync in multiplayer; other visitors may lag a little.
-- [x] Camera parity PASSED (owner, November 20; owner's idea): while he visits, Minecraft's camera sits exactly where
-  Skyrim's camera is (plugin 0.70, link 23: the visit carries the camera position, read at the end of Skyrim's frame;
-  `CameraParityMixin`).
 - [ ] Water polish (later; owner, November 19): the swim piece flips between two heights at a shore; plugin 0.60 (deep
   piece, height changes only near the surface) is not yet tried in the deep cave; a dry cave beside water, below its
   surface, may count as water.
@@ -104,10 +101,13 @@ Step 5 (avatar rendering):
     `docs/research/skyrim-interface-in-minecraft.md` (an overlay: Skyrim draws its menus into a see-through picture,
     Minecraft lays it over its frame; steps 6c-1 HUD, 6c-2 menus and keys, 6c-3 3D parts). Plan DECIDED (owner, November 20;
     his menus never pause the world). 6c-1 PASSED (owner, November 20: "the hud is all working"; transparency check clean,
-    HUD, Loading, Fader and spinner menus caught). NEXT: 6c-2 (menus and keys), after the crash below.
+    HUD, Loading, Fader and spinner menus caught). 6c-2 BUILT, untested (plugin 0.72, link 25; test 1 below): every key,
+    the mouse buttons and wheel go to Skyrim, labelled from its control map in its current context; all of them while a Skyrim
+    menu is open; T and / stay Minecraft's otherwise. The spell crash waits for combat (owner, November 20).
   - [ ] BUG (owner, November 20): Skyrim crashed pressing J with a spell in his hands (fire spell art adds 17 effect
     nodes to the pose walk: MagicRight, emitters). Log stops at the move into the space cell, before the interface turns
-    on. No crash report: WAITING for the owner to allow Crash Logger (alandtse, MIT, v1.27.0) in the test copy.
+    on. Crash Logger installed in the test copy (owner allowed, November 20; `third_party/crashlogger.md`). Owner: look into it
+    with combat, after the menus.
   - [x] 5d-6b PASSED (owner, November 20): skin, face and hair coloured as Skyrim colours them, baked into the file (skin
     tint and face formulas from Skyrim's shader as reproduced by Community Shaders, `GlbWriter.h`; the face's tint picture
     copied from the graphics card with DirectXTex). Normal maps later. Then appearance descriptions and samplers for worn items
@@ -141,10 +141,15 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **6c-2, his Skyrim menus in Minecraft (plugin 0.72, link 25; both parts rebuilt).** RP2 1, 2 and 3, a Minecraft
+   world, J in Skyrim, click Minecraft's window. Try: Tab (then the mouse and clicks in that menu), I (equip a sword: his body
+   in Minecraft changes), the wheel in a list, Esc (journal: save), P (magic), M (map: the 3D map itself is not expected yet).
+   Left click is now Skyrim's attack (Minecraft mobs take no damage yet; breaking blocks with the mouse is off while he
+   visits). T and / still open Minecraft's chat. Say what works and what does not; a screenshot of a menu helps.
+2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.

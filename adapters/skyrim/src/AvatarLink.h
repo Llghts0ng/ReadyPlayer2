@@ -85,7 +85,7 @@ namespace AvatarLink
 
 	// --- Step 5d-7b: the Dragonborn visiting Minecraft. Skyrim's movement moves him over Minecraft's terrain; Minecraft's
 	// player follows (Minecraft coordinates, feet). Written every frame while he is there; flags 0 when he leaves.
-	enum DragonVisitFlag : std::uint32_t { kDragonActive = 1, kDragonStanding = 2, kDragonSneaking = 4, kDragonSprinting = 8, kDragonFirstPerson = 16, kDragonCamera = 32 };
+	enum DragonVisitFlag : std::uint32_t { kDragonActive = 1, kDragonStanding = 2, kDragonSneaking = 4, kDragonSprinting = 8, kDragonFirstPerson = 16, kDragonCamera = 32, kDragonMenu = 64 };  // 64: a Skyrim menu is open (6c-2)
 	struct DragonVisit
 	{
 		std::uint32_t flags;    // DragonVisitFlag
@@ -108,8 +108,10 @@ namespace AvatarLink
 		std::uint32_t frame;            // +1 each Minecraft frame
 		std::int64_t  mouseX, mouseY;   // running totals of the mouse's movement (pixels; Skyrim takes the difference)
 		std::uint32_t keysHeld[16];     // bit per SDL scancode: held down now
+		std::uint32_t mouseButtons;     // version 25 (6c-2): bit per mouse button held (0 left, 1 right, 2 middle, 3-7 side buttons)
+		std::int32_t  wheel;            // version 25: running total of wheel notches (up positive)
 	};
-	static_assert(sizeof(DragonDrive) == 88);
+	static_assert(sizeof(DragonDrive) == 96);
 	bool ReadDragonDrive(DragonDrive& a_out);  // false: nothing consistent to read
 
 	// Step 6c-1 (version 24), Skyrim -> Minecraft: the Dragonborn's Skyrim interface (HUD and menus) while he visits, as a

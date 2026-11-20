@@ -435,6 +435,7 @@ namespace McBlockCollision
 				if (camera->IsInFirstPerson()) v.flags |= AvatarLink::kDragonFirstPerson;
 			}
 			DragonbornControls::SkyrimKeys(v.skyrimKeys);
+			if (DragonbornControls::MenuOpen()) v.flags |= AvatarLink::kDragonMenu;  // step 6c-2: every key and click is Skyrim's
 			// Published at the end of the frame (PublishVisit, from Present, right after the pose), not now: written here, during
 			// the update, Minecraft could draw the new frame's place and facing with the previous frame's pose, which is sent at
 			// Present; while he moved or turned he twitched by one frame (owner's test of 0.67: only after J, only when moving).
