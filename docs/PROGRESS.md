@@ -18,7 +18,8 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   (fingers follow the hands; they do not bend yet). Steve sampled from the Minecraft install (5d-4) passed.
 - **Steve on the shared method (5d-5a):** confirmed on a trip (owner: "all looked good"; N back to the old Steve: "worked,
   I think").
-- **Checking:** run `scripts\check-all.ps1 -GameTest` after every change (10 checks incl. 6 Minecraft screenshots; all pass).
+- **Checking (owner, November 20: no longer after every change):** build only the part that changed; run
+  `scripts\check-all.ps1` (`-GameTest` for the Minecraft screenshots) only when there is a reason (dev-notes, "Ways to check").
 - **5d-5b passed (owner, November 16: "I think everything else is working good"):** Minecraft's live exporter writes
   Steve's appearance file from what Minecraft draws (own skin, armour with trims and dye, held items, shield, cape; hurt
   flash as a pose flag).

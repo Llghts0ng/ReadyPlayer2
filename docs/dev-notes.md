@@ -225,8 +225,11 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 - `scripts\pose-check.ps1`: Minecraft's pose sender maths against `steve.glb`, using Minecraft's own classes from the
   launcher install (no game started). Must print 0 differences; keep `scripts/pose-check/PoseCheck.java` in step with
   `StevePoseSender.java`.
-- `scripts\check-all.ps1` (add `-GameTest` for the automated Minecraft screenshots): run it after every change, before
-  asking the owner to test, and look at the screenshots. Add a check there for every new self-check or pitfall.
+- `scripts\check-all.ps1` (add `-GameTest` for the automated Minecraft screenshots): **not after every change** (owner,
+  November 20, 2026: only when there is a reason). After a change, build only the part that changed. Reasons to run it: a
+  change to something several parts share (the avatar link layout, avatar files, the importer, terrain or water boxes),
+  before the owner merges a branch into `main`, a new contributor's setup (`docs/setup.md`), or a failure nobody can
+  explain. Then look at the screenshots. Still add a check there for every new self-check or pitfall.
 - `scripts\glb-writer-check.cmd`: the Skyrim plugin's appearance-file writer (`GlbWriter.cpp`: DDS to PNG, skinned .glb)
   built with the plugin's own libraries and checked offline (part of `check-all.ps1`). The live export itself needs
   Skyrim: its log lines "Exporter: revision N: ... shapes ... skipped ..." and "Exporter: wrote ...", and Minecraft's
