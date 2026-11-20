@@ -30,7 +30,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   `docs/research/minecraft-water-in-skyrim.md`. 5d-8a (test pool) passed; 5d-8b (Minecraft's water, plugin 0.58,
   link 21): every join between water pieces costs Skyrim one frame of water (Skyrim's own pieces too), so 0.41 to 0.57
   never stopped the dips (record: `docs/research/minecraft-water-swim-gaps-summary.md`). 0.58: one big swim piece
-  (512 x 512 x 64 blocks) in the middle of the space, which re-centres him within 150 blocks, so no joins. Then the
+  (512 x 512 x 64 blocks) in the middle of the space, which re-centres him within 150 blocks, so no joins: PASSED in a lake (owner). Polish later: the piece flips between two heights at a shore. Then the
   Skyrim multiplayer layer. The visiting
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
@@ -124,7 +124,7 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-8b, one big swim piece (plugin 0.58).** RP2 2 (Minecraft, on a lake's shore) and RP2 3: J, then from
+1. [ ] **5d-8c, underground water (plugin 0.58).** Lakes PASSED (owner, November 19: swam far, re-centred twice, no dips). Still to try: an underground lake or flooded cave, and a dry cave beside water below its surface. Old 5d-8b text: RP2 2 (Minecraft, on a lake's shore) and RP2 3: J, then from
    Minecraft's window walk or jump into the lake, swim long straight lines, dive, a river, a long swim (over 150 blocks,
    so the space re-centres while swimming), then walk out onto land and into the water again. Say if he ever dips.
 2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
