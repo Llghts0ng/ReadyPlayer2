@@ -101,3 +101,6 @@ Still open (UNVERIFIED):
   off the piece he is in is the cause. Now a 5 x 5 grid of 8 x 8 x 16 pieces fixed to the block grid travels with him; only
   the far row moves (at least 8 blocks from him), and the piece he is in stays on. Limit: a tile with two surface heights
   takes the most common one.
+- **0.50:** 0.49 was much better; the remaining lost frames came at borders between pieces. Now 16 x 16 pieces, a second
+  layer shifted half a piece so he enters the next piece before leaving the last (owner's idea; UNVERIFIED that this keeps
+  his water), and a lost frame carries on his up or down movement. Two layers draw two water planes: watch for odd-looking water.

@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.21)
 project(
 	ReadyPlayer2
 	LANGUAGES CXX
-	VERSION 0.49.0
+	VERSION 0.50.0
 )
 
 set(CMAKE_CXX_STANDARD 23)

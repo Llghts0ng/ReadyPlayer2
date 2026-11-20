@@ -27,14 +27,14 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
   time"; option A DECIDED). **Now:** 5d-7a to 5d-7c passed, with smooth walking and jumping from Minecraft's window and
   long walks (re-centring). **Water (5d-8, plan DECIDED, owner, November 19):**
-  `docs/research/minecraft-water-in-skyrim.md`. 5d-8a (test pool) passed; 5d-8b (Minecraft's water, plugin 0.49,
+  `docs/research/minecraft-water-in-skyrim.md`. 5d-8a (test pool) passed; 5d-8b (Minecraft's water, plugin 0.50,
   link 21): one placed piece always works, hundreds made in one frame never did (0.41 to 0.44); telling Skyrim the
-  height without objects is ignored (0.45, 0.46). 0.47 mostly worked (falls where new pieces were just made); 0.48: two pieces follow him (owner's idea), but each hand-over lost the water for a frame; 0.49: a 5 x 5 grid of 8 x 8 pieces travels with him, never switching off the one he is in. Then the
+  height without objects is ignored (0.45, 0.46). 0.47 mostly worked (falls where new pieces were just made); 0.48: two pieces follow him (owner's idea), but each hand-over lost the water for a frame; 0.49: a 5 x 5 grid of 8 x 8 pieces travels with him, never switching off the one he is in (much better; crossing a border still costs a frame); 0.50: 16 x 16 pieces in two overlapping layers (owner's idea) and his swim carried over a lost frame. Then the
   Skyrim multiplayer layer. The visiting
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 0.49 (branch `minecraft-terrain`), avatar link 21, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.50 (branch `minecraft-terrain`), avatar link 21, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -123,7 +123,7 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-8b, water grid (plugin 0.49).** RP2 2 (Minecraft, on a lake's shore) and RP2 3: J, then from
+1. [ ] **5d-8b, overlapping water grid (plugin 0.50).** Swim long straight lines too. RP2 2 (Minecraft, on a lake's shore) and RP2 3: J, then from
    Minecraft's window walk into the lake (jumping in is fine now), swim around, dive (not deeper than 16 blocks), a river,
    a one-block stream, a bucket-filled hole, a long coast walk. Say if he ever drops through. Claude reads the logs.
 2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,

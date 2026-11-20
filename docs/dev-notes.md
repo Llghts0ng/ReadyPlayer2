@@ -181,7 +181,7 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     is told the water height each frame (0.45 `ProcessInWater`: ignored; 0.46 the space cell's own water height, moved
     each frame: ignored too). 0.47 back to pieces, made 4 a frame: mostly worked. 0.48: two pieces follow him
     (`McWater.cpp`); each hand-over lost his water for exactly one frame: **switching off the piece he is in takes his water
-    away even if another piece is already on around him**; swimming from one piece into the one beside it is fine. 0.49: a
+    away even if another piece is already on around him**; swimming from one piece into the one beside it is fine. 0.49 log: crossing from one piece into the one beside it also costs one frame (no piece moved). 0.50: 16 x 16 pieces in two layers shifted half a piece, and the lost frame carried over (his up or down movement goes on, no gravity). 0.49: a
     5 x 5 grid of 8 x 8 pieces, the piece he is in is never switched off or moved. The phantom reading below proved wrong (it said "off" for pieces that worked). Reading a phantom's place: node
     `collisionObject` -> `bhkNiCollisionObject::body` -> `referencedObject` as `hkpShapePhantom` -> `motionState`
     (Havok units, times 69.99).

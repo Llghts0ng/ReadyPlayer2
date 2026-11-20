@@ -1,12 +1,19 @@
 // Step 5d-8, Minecraft's water as Skyrim water, so the visiting Dragonborn swims the Skyrim way (owner's decision,
 // November 18, 2026; docs/research/minecraft-water-in-skyrim.md).
 //
-// Method since plugin 0.49: a small grid of our water pieces (TerrainWater.cs, 8 x 8 blocks, 16 deep; a water-shader
+// Method since plugin 0.49: a small grid of our water pieces (TerrainWater.cs, 16 x 16 blocks, 16 deep; a water-shader
 // plane and a swim box on Havok's water layer, the box's top is the surface) travels with him. The grid is 5 x 5 tiles
-// of 8 x 8 blocks, fixed to the block grid, centred on the tile he is in. A tile where Minecraft has water gets a piece,
-// its top at that water's surface. When he crosses into another tile, only the far row of pieces is moved to the new
-// far side (switched off, moved, switched on: at least 8 blocks from him). The piece he is in is never switched off or
-// moved while Minecraft still has the same water there.
+// of 16 x 16 blocks (0.50; 8 x 8 in 0.49), fixed to the block grid, centred on the tile he is in. A tile where Minecraft
+// has water gets a piece, its top at that water's surface. When he crosses into another tile, only the far row of pieces
+// is moved to the new far side (switched off, moved, switched on: at least 16 blocks from him).
+// 0.49's log: crossing from one piece into the next also costs one frame without water (no piece moved then); 0.50
+// uses pieces twice as wide (half the crossings) and, for that frame, carries on his up or down movement from the frame
+// before (no gravity), so he neither drops nor stops (owner: "freezing in the water is just as bad as falling").
+// 0.50 also has a second layer of the same grid, shifted half a tile in x and z (owner's idea, as with the ground: "made
+// the next block appear overlapping the previous"): every border of one layer lies in the middle of a piece of the
+// other, so he swims into the next piece before he leaves the last (UNVERIFIED that Skyrim then keeps his water; 0.48's
+// hand-over differed: its new piece appeared around him and the old was switched off). The piece he is in is never
+// switched off or moved while Minecraft still has the same water there.
 //
 // Why (owner's tests, November 19): 0.48 had two 16 x 16 pieces centred on him, handing over every 4 blocks. Each
 // hand-over cost exactly one frame without water (the log: one "GAP" per hand-over), and he fell a little "each time I
@@ -31,8 +38,9 @@ namespace McWater
 		using Clock = std::chrono::steady_clock;
 		constexpr std::string_view kPlugin = "ReadyPlayer2.esl";
 		constexpr RE::FormID       kFirstWaterLocalId = 0xD00;  // importer: TerrainWater.FirstWaterId, + (x * 5 + y) * 5 + z
-		constexpr int              kWideIndex = 3, kDeepIndex = 4;  // 8 blocks wide and long, 16 deep
-		constexpr int              kTile = 8;                       // blocks
+		constexpr int              kWideIndex = 4, kDeepIndex = 4;  // 16 blocks wide and long, 16 deep
+		constexpr int              kTile = 16;                      // blocks
+		constexpr int              kMaxHold = 3;                    // frames his swim is carried on when a border loses his water
 		constexpr int              kReach = 2;                      // tiles each way: a 5 x 5 grid
 		constexpr int              kPerFrame = 4;                   // pieces placed at most per frame, nearest first
 		constexpr double           kWindow = 24.0;                  // water this far above or below his feet counts (blocks)
@@ -48,7 +56,8 @@ namespace McWater
 		{
 			RE::ObjectRefHandle handle;
 			bool                on = false;
-			int                 tx = 0, tz = 0;  // its tile (Minecraft blocks / kTile, relative to the anchor)
+			int                 layer = 0;       // 0, or 1: shifted half a tile in x and z (overlap, owner's idea)
+			int                 tx = 0, tz = 0;  // its tile in that layer (Minecraft blocks / kTile, relative to the anchor)
 			double              top = 0;         // its surface (Minecraft blocks relative to the anchor)
 		};
 		std::vector<Piece> gPieces;
@@ -58,6 +67,10 @@ namespace McWater
 		std::size_t gWetFrames = 0, gGapFrames = 0, gFrames = 0, gPlaced = 0, gPlacedUnderHim = 0;
 		int         gPlacedThisFrame = 0, gPlacedLastFrame = 0;
 		bool        gUnderHimThisFrame = false, gUnderHimLastFrame = false;
+		std::size_t gHolds = 0;
+		int         gHolding = 0;
+		bool        gSkyWaterLastFrame = false;
+		float       gLastFeetZ = 0, gLastRise = 0;  // his height last frame, and how much it changed in the frame before (units)
 
 		int FloorDiv(double a_v, int a_d) { return int(std::floor(a_v / a_d)); }
 
@@ -76,10 +89,13 @@ namespace McWater
 			return best;
 		}
 
-		// For each tile of the grid around (a_cx, a_cz): the most common water surface of its columns (none: no water).
-		std::map<std::pair<int, int>, double> WantedTiles(int a_cx, int a_cz, double a_feetY)
+		using TileKey = std::tuple<int, int, int>;  // layer, tx, tz
+		constexpr int Offset(int a_layer) { return a_layer * kTile / 2; }
+
+		// For each tile of both layers around (a_cx, a_cz): the most common water surface of its columns (none: no water).
+		std::map<TileKey, double> WantedTiles(int a_cx, int a_cz, double a_feetY)
 		{
-			constexpr int kSide = (2 * kReach + 1) * kTile;
+			constexpr int kSide = (2 * kReach + 1) * kTile + kTile / 2;  // layer 1's tiles reach half a tile further
 			const int     x0 = (a_cx - kReach) * kTile, z0 = (a_cz - kReach) * kTile;  // blocks
 			std::vector<int> column(kSide * kSide, INT_MIN);                         // highest surface, sixteenths
 			for (const auto& [key, section] : gWater)
@@ -95,18 +111,26 @@ namespace McWater
 							c = std::max(c, top);
 						}
 				}
-			std::map<std::pair<int, int>, double> wanted;
-			for (int tz = 0; tz < 2 * kReach + 1; ++tz)
-				for (int tx = 0; tx < 2 * kReach + 1; ++tx) {
-					std::map<int, int> count;
-					for (int z = 0; z < kTile; ++z)
-						for (int x = 0; x < kTile; ++x)
-							if (const int c = column[(tz * kTile + z) * kSide + tx * kTile + x]; c != INT_MIN) ++count[c];
-					if (count.empty()) continue;
-					const auto most = std::max_element(count.begin(), count.end(), [](auto& a, auto& b) { return a.second < b.second; });
-					wanted[{ a_cx - kReach + tx, a_cz - kReach + tz }] = most->first / 16.0;
-				}
+			std::map<TileKey, double> wanted;
+			for (int layer = 0; layer < 2; ++layer)
+				for (int tz = 0; tz < 2 * kReach + 1; ++tz)
+					for (int tx = 0; tx < 2 * kReach + 1; ++tx) {
+						std::map<int, int> count;
+						const int          sx = tx * kTile + Offset(layer), sz = tz * kTile + Offset(layer);
+						for (int z = 0; z < kTile; ++z)
+							for (int x = 0; x < kTile; ++x)
+								if (const int c = column[(sz + z) * kSide + sx + x]; c != INT_MIN) ++count[c];
+						if (count.empty()) continue;
+						const auto most = std::max_element(count.begin(), count.end(), [](auto& a, auto& b) { return a.second < b.second; });
+						wanted[{ layer, a_cx - kReach + tx, a_cz - kReach + tz }] = most->first / 16.0;
+					}
 			return wanted;
+		}
+
+		// His tile in a layer.
+		std::pair<int, int> MyTile(const McSpace::Vec& a_mc, int a_layer)
+		{
+			return { FloorDiv(a_mc.x - Offset(a_layer), kTile), FloorDiv(a_mc.z - Offset(a_layer), kTile) };
 		}
 
 		RE::TESObjectACTI* PieceForm()
@@ -115,15 +139,15 @@ namespace McWater
 				kFirstWaterLocalId + RE::FormID((kWideIndex * 5 + kWideIndex) * 5 + kDeepIndex), kPlugin);
 		}
 
-		RE::NiPoint3 PlaceOf(int a_tx, int a_tz, double a_top)
+		RE::NiPoint3 PlaceOf(int a_layer, int a_tx, int a_tz, double a_top)
 		{
-			return McSpace::McToSky(a_tx * kTile + kTile / 2.0, a_top, a_tz * kTile + kTile / 2.0);
+			return McSpace::McToSky(a_tx * kTile + Offset(a_layer) + kTile / 2.0, a_top, a_tz * kTile + Offset(a_layer) + kTile / 2.0);
 		}
 
-		// Switches piece a_p on over tile (a_tx, a_tz) with its surface at a_top.
-		bool PlacePiece(RE::PlayerCharacter* a_player, Piece& a_p, int a_tx, int a_tz, double a_top)
+		// Switches piece a_p on over tile (a_layer, a_tx, a_tz) with its surface at a_top.
+		bool PlacePiece(RE::PlayerCharacter* a_player, Piece& a_p, int a_layer, int a_tx, int a_tz, double a_top)
 		{
-			const auto at = PlaceOf(a_tx, a_tz, a_top);
+			const auto at = PlaceOf(a_layer, a_tx, a_tz, a_top);
 			if (auto ref = a_p.handle.get()) {
 				// The way 5d-8a moved its pool (and it worked): off, moved, on again.
 				if (!ref->IsDisabled()) ref->Disable();
@@ -133,7 +157,7 @@ namespace McWater
 				auto* form = PieceForm();
 				if (!form) {
 					static bool warned = false;
-					if (!warned) SKSE::log::error("Minecraft water: the 8 x 8 x 16 water piece is missing; run the importer (--only blocks)");
+					if (!warned) SKSE::log::error("Minecraft water: the 16 x 16 x 16 water piece is missing; run the importer (--only blocks)");
 					warned = true;
 					return false;
 				}
@@ -145,6 +169,7 @@ namespace McWater
 				}
 			}
 			a_p.on = true;
+			a_p.layer = a_layer;
 			a_p.tx = a_tx;
 			a_p.tz = a_tz;
 			a_p.top = a_top;
@@ -159,35 +184,38 @@ namespace McWater
 
 		// Brings the pieces in line with the wanted tiles. Keeps every piece that is already right (above all the one he
 		// is in); returns false while placements are still waiting (kPerFrame).
-		bool Arrange(RE::PlayerCharacter* a_player, int a_myX, int a_myZ, double a_feetY)
+		bool Arrange(RE::PlayerCharacter* a_player, const McSpace::Vec& a_mc)
 		{
-			auto wanted = WantedTiles(gCentreX, gCentreZ, a_feetY);
+			auto wanted = WantedTiles(gCentreX, gCentreZ, a_mc.y);
 			// Pieces already right stay; pieces whose tile left the grid or lost its water are switched off.
 			for (auto& p : gPieces) {
 				if (!p.on) continue;
-				auto it = wanted.find({ p.tx, p.tz });
+				auto it = wanted.find({ p.layer, p.tx, p.tz });
 				if (it == wanted.end()) SwitchOff(p);
 				else if (std::fabs(it->second - p.top) < 0.05) wanted.erase(it);
 			}
 			// The rest, nearest to him first: a piece on the same tile with another height is reused there (the only case
 			// that moves the piece he is in: Minecraft's water there changed), else a free piece, else a new one.
-			std::vector<std::pair<std::pair<int, int>, double>> todo(wanted.begin(), wanted.end());
-			std::sort(todo.begin(), todo.end(), [&](auto& a, auto& b) {
-				auto d = [&](auto& t) { return std::abs(t.first.first - a_myX) + std::abs(t.first.second - a_myZ); };
-				return d(a) < d(b);
-			});
+			std::vector<std::pair<TileKey, double>> todo(wanted.begin(), wanted.end());
+			const std::pair<int, int> mine[2] = { MyTile(a_mc, 0), MyTile(a_mc, 1) };
+			auto                      distance = [&](const TileKey& t) {
+                const auto& [layer, tx, tz] = t;
+                return std::abs(tx - mine[layer].first) + std::abs(tz - mine[layer].second);
+			};
+			std::sort(todo.begin(), todo.end(), [&](auto& a, auto& b) { return distance(a.first) < distance(b.first); });
 			for (const auto& [tile, top] : todo) {
 				if (gPlacedThisFrame >= kPerFrame) return false;
+				const auto& [layer, tx, tz] = tile;
 				Piece* use = nullptr;
 				for (auto& p : gPieces)
-					if (p.on && p.tx == tile.first && p.tz == tile.second) use = &p;
+					if (p.on && p.layer == layer && p.tx == tx && p.tz == tz) use = &p;
 				for (auto& p : gPieces)
 					if (!use && !p.on) use = &p;
 				if (!use) use = &gPieces.emplace_back();
-				if (!PlacePiece(a_player, *use, tile.first, tile.second, top)) return false;
+				if (!PlacePiece(a_player, *use, layer, tx, tz, top)) return false;
 				++gPlacedThisFrame;
 				++gPlaced;
-				if (tile.first == a_myX && tile.second == a_myZ) {
+				if (distance(tile) == 0) {
 					++gPlacedUnderHim;
 					gUnderHimThisFrame = true;
 				}
@@ -220,7 +248,7 @@ namespace McWater
 
 	void Shift(const RE::NiPoint3& a_delta)
 	{
-		// The anchor moves by whole sections (16 blocks, two tiles): the sections' corners, the tiles and the pieces move
+		// The anchor moves by whole sections (16 blocks, one tile): the sections' corners, the tiles and the pieces move
 		// back by the same amount (Skyrim y is Minecraft -z). The pieces themselves move too, in this frame.
 		const double dx = a_delta.x / McSpace::kUnitsPerBlock, dz = -a_delta.y / McSpace::kUnitsPerBlock;
 		for (auto& [key, section] : gWater) {
@@ -233,7 +261,7 @@ namespace McWater
 			p.tz += dtz;
 			if (auto ref = p.handle.get(); ref && p.on) {
 				ref->Disable();
-				ref->SetPosition(PlaceOf(p.tx, p.tz, p.top));
+				ref->SetPosition(PlaceOf(p.layer, p.tx, p.tz, p.top));
 				ref->Enable(false);
 			}
 		}
@@ -262,7 +290,7 @@ namespace McWater
 		if (++gFramesSinceLook >= 30) gDirty = true;
 		if (gDirty) {
 			gFramesSinceLook = 0;
-			gDirty = !Arrange(a_player, myX, myZ, mc.y);
+			gDirty = !Arrange(a_player, mc);
 		}
 
 		// The swim log: whenever Skyrim's answer changes, and every second while Minecraft has water at his feet.
@@ -273,6 +301,20 @@ namespace McWater
 		const bool  gap = here && *here - mc.y > 0.3 && !skyWater;  // Minecraft has water over his feet, Skyrim none
 		if (here && *here > mc.y) ++gWetFrames;
 		if (gap) ++gGapFrames;
+		// Crossing from one piece into the next costs Skyrim one frame without water (0.49 log): he would start to fall.
+		// For up to kMaxHold frames his height keeps changing the way it did in the water (his swim up or down goes on,
+		// gravity is left out), so the crossing does not show; his forward movement is not touched.
+		if (gap && (gSkyWaterLastFrame || gHolding > 0) && gHolding < kMaxHold) {
+			gLastFeetZ += gLastRise;
+			a_player->SetPosition({ feet.x, feet.y, gLastFeetZ }, true);
+			++gHolding;
+			++gHolds;
+		} else {
+			if (gHolding == 0 && skyWater) gLastRise = std::clamp(feet.z - gLastFeetZ, -3.0f, 3.0f);
+			gHolding = 0;
+			gLastFeetZ = feet.z;
+		}
+		gSkyWaterLastFrame = skyWater;
 		static bool lastSwim = false, lastWet = false, lastGap = false;
 		static auto next = Clock::now();
 		const bool  wet = here.has_value();
@@ -297,9 +339,9 @@ namespace McWater
 		if (gWater.empty()) return;
 		std::size_t boxes = 0;
 		for (const auto& [key, section] : gWater) boxes += section.boxes.size();
-		SKSE::log::info("Minecraft water, last 5 s: {} sections with water, {} water boxes; in Minecraft's water {} of {} frames, Skyrim had none in {} of them; {} pieces placed ({} under him), {} pieces made",
+		SKSE::log::info("Minecraft water, last 5 s: {} sections with water, {} water boxes; in Minecraft's water {} of {} frames, Skyrim had none in {} of them; {} pieces placed ({} under him), {} pieces made; carried over a border {} frames",
 			gWater.size(), boxes, std::exchange(gWetFrames, 0), std::exchange(gFrames, 0), std::exchange(gGapFrames, 0), std::exchange(gPlaced, 0),
-			std::exchange(gPlacedUnderHim, 0), gPieces.size());
+			std::exchange(gPlacedUnderHim, 0), gPieces.size(), std::exchange(gHolds, 0));
 	}
 
 	void Clear()
@@ -313,5 +355,7 @@ namespace McWater
 		gPieces.clear();
 		gCentreX = gCentreZ = INT_MIN;
 		gDirty = true;
+		gHolding = 0;
+		gSkyWaterLastFrame = false;
 	}
 }
