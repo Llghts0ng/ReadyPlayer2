@@ -29,8 +29,9 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   long walks (re-centring). **Water (5d-8) done for now (owner, November 19: "pretty good for now"):** one big invisible swim piece
   (512 x 512 blocks, 384 deep) in the middle of the space, which re-centres him within 150 blocks, so he never crosses
   a join (every join cost Skyrim a frame of water; record: `docs/research/minecraft-water-swim-gaps-summary.md`).
-  Branch `minecraft-terrain` (5d-7, 5d-8) is ready for the owner to merge. **Next:** the Skyrim multiplayer layer
-  (prototype 3, master design section 12). The visiting
+  Branch `minecraft-terrain` (5d-7, 5d-8) is ready for the owner to merge. **Next (DECIDED, owner, November 19):**
+  finish the Dragonborn in Minecraft first: (1) his real character (race, face, armour, weapons; 5d-6), research first;
+  (2) combat; (3) Skyrim's interface over Minecraft (sub-order PROPOSED). Then the Skyrim multiplayer layer (prototype 3). The visiting
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
@@ -87,7 +88,7 @@ Step 5 (avatar rendering):
   surface, may count as water.
 - [ ] Later polishing (owner, November 19): does Steve swim in Skyrim's placed rivers and streams? His water map comes
   from the cell's water height lookup (`StevePuppet.cpp`), which may not see placed water (UNVERIFIED).
-- [ ] 5d-6. Appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
+- [ ] 5d-6 (NEXT, Claude Code researching). The Dragonborn's real character in Minecraft, exported from the running Skyrim (race, face, hair, worn armour, weapons). Then appearance descriptions and samplers for worn items (Skyrim armour first); shared surfaces and controls
   vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
   using the launcher's Java (today it needs the project's JDK).
