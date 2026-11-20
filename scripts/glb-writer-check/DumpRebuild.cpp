@@ -1,5 +1,5 @@
 // Offline rebuild of the Skyrim exporter's skinning from its raw dump (<file>.debug.json, 5d-6a): writes a .glb with the
-// positions baked on one joint, to draw with scriptsgltf-check.cmd. Usage: DumpRebuild <dump.json> <out.glb> <mode>
+// positions baked on one joint, to draw with scripts/gltf-check.cmd. Usage: DumpRebuild <dump.json> <out.glb> <mode>
 // (mode 0: missing bones left in place, as plugin 0.64; 1: moved to the nearest bone, as 0.65). Build like
 // glb-writer-check.cmd does (cl with the plugin's vcpkg include and lib folders, plus GlbWriter.cpp).
 #include <Windows.h>
