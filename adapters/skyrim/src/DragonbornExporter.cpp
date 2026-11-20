@@ -380,19 +380,14 @@ namespace DragonbornExporter
 				for (std::uint32_t p = 0; p < partition->numPartitions && !fromList; ++p) {
 					const auto& part = partition->partitions[p];
 					if (!part.triList || part.strips) continue;
-					// Shared vertex buffer: the indices are the shape's own (global) when each one is a vertex of this
-					// partition; otherwise they count within the partition and go through its vertex map.
-					bool global = true;
-					if (part.vertexMap) {
-						for (std::uint32_t t = 0; t < std::uint32_t(part.triangles) * 3 && global; ++t) {
-							const auto index = part.triList[t];
-							global = index < vertexCount && partOf[index] == std::int32_t(p);
-						}
-					}
-					(global ? globalParts : localParts)++;
+					// The indices are the shape's own (shared vertex buffer), in every partition: the 0.64 raw dump showed
+					// every index inside the shape and partitions sharing vertices. The earlier guess (per partition, through
+					// the vertex map when a vertex also belonged to another partition) joined far-apart vertices: the jagged
+					// face and the flat blade between the boots (0.65 test).
+					const bool global = true;
+					globalParts++;
 					for (std::uint32_t t = 0; t < std::uint32_t(part.triangles) * 3; ++t) {
 						std::uint32_t index = part.triList[t];
-						if (!global) index = index < part.vertices && part.vertexMap ? part.vertexMap[index] : vertexCount;
 						indices.push_back(index);
 						if (global && index < vertexCount && partOf[index] < 0) partOf[index] = std::int32_t(p);
 					}
@@ -769,6 +764,28 @@ namespace DragonbornExporter
 				job->model.joints.push_back(joint);
 			}
 
+			if (job->revision == 1) {  // TEMPORARY diagnostic (5d-6a): the skeleton file has 99 bones with fingers, the live one 50
+				int total = 0;
+				std::function<void(RE::NiAVObject*)> count = [&](RE::NiAVObject* a_obj) {
+					if (!a_obj) return;
+					total++;
+					if (auto* n = a_obj->AsNode()) for (auto& child : n->GetChildren()) count(child.get());
+				};
+				count(a_root);
+				std::string hand;
+				for (auto* b : a_bones) {
+					if (std::string_view(b->name.c_str()) != "NPC R Hand [RHnd]") continue;
+					if (auto* n = b->AsNode()) {
+						for (auto& child : n->GetChildren()) {
+							if (!child) continue;
+							const auto* rtti = child->GetRTTI();
+							hand += fmt::format(" [{} '{}' {} children]", rtti ? rtti->GetName() : "?", child->name.c_str(),
+								child->AsNode() ? child->AsNode()->GetChildren().size() : 0);
+						}
+					}
+				}
+				SKSE::log::info("Exporter: the player's 3D has {} objects in all; under the right hand:{}", total, hand);
+			}
 			std::map<std::string, int> imageOf;
 			ShapeReport                report;
 			nlohmann::json debug = { { "revision", job->revision }, { "shapes", nlohmann::json::array() } };
