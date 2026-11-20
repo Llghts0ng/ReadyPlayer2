@@ -30,7 +30,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   long walks (re-centring). **Water (5d-8) done for now (owner, November 19: "pretty good for now"):** one big invisible swim piece
   (512 x 512 blocks, 384 deep) in the middle of the space, which re-centres him within 150 blocks, so he never crosses
   a join (every join cost Skyrim a frame of water; record: `docs/research/minecraft-water-swim-gaps-summary.md`).
-  Branch `minecraft-terrain` (5d-7, 5d-8) is ready for the owner to merge. **Next (DECIDED, owner, November 19):**
+  Branch `minecraft-terrain` (5d-7, 5d-8) is ready for the owner to merge; `dragonborn-real-character` (5d-6a, built on it) too. **Next (DECIDED, owner, November 19):**
   finish the Dragonborn in Minecraft first: (1) his real character (race, face, armour, weapons; 5d-6), research first;
   (2) combat; (3) Skyrim's interface over Minecraft (sub-order PROPOSED). Then the Skyrim multiplayer layer (prototype 3). The visiting
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
@@ -94,10 +94,10 @@ Step 5 (avatar rendering):
 - [ ] Later polishing (owner, November 19): does Steve swim in Skyrim's placed rivers and streams? His water map comes
   from the cell's water height lookup (`StevePuppet.cpp`), which may not see placed water (UNVERIFIED).
 - [ ] 5d-6. The Dragonborn's real character in Minecraft (branch `dragonborn-real-character`).
-  - [ ] 5d-6a (0.68 built, owner test 1): Skyrim's live exporter (`DragonbornExporter.cpp`, `GlbWriter.cpp`; link 22)
-    writes every visible shape of his third-person 3D (body, sculpted face, hair, armour, weapons) as a .glb when his
-    look changes; Minecraft loads it instead of the sampled body. Bind pose = pose at export (PROPOSED). Checked offline
-    (writer check, builds); untested in the games. Unverified: whether worn weapons have a CPU vertex copy.
+  - [x] 5d-6a PASSED (owner, November 20: "much better", arm fixed, jitter "that fixed it"; plugin 0.68, link 22): Skyrim's
+    live exporter writes his real look (body, face, hair, armour, weapons) when it changes; Minecraft follows outfit changes.
+    Known gaps: skin grey (no tint yet, 5d-6b); fingers do not bend and missing bones follow the nearest bone (the live
+    skeleton has 50 of the file's 99 bones, open task above); TEMPORARY raw-data dump still written (remove when done).
   - [ ] 5d-6b: the face's painted tint, skin tint, normal maps. Then appearance descriptions and samplers for worn items
     (Skyrim armour first); shared surfaces and controls vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
@@ -129,15 +129,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-6a, your real Dragonborn in Minecraft.** RP2 1, 2 and 3 (they install and build the new versions; plugin 0.68).
-   In Minecraft type `/dragonborn`, press F5, and wait a few seconds. Expected: a chat line "His look from Skyrim
-   (revision 1) loaded ...", and the Dragonborn in Minecraft looks like your Skyrim character (face, hair, armour,
-   weapons). Then in Skyrim take off or change a piece of armour: a few seconds later Minecraft shows the change. Send a
-   screenshot of each, and say what is missing or wrong (colours, holes, parts in the wrong place).
-2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.
