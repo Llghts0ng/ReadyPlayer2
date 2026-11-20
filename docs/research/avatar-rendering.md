@@ -244,3 +244,29 @@ aside at the owner's request: it invents the picture rather than drawing the rea
 - Press: https://www.videogameschronicle.com/news/ai-game-mashup-videos-on-social-media-spark-debate-and-backlash-among-players-and-modders/,
   https://decrypt.co/380407/ai-video-game-mod-mashups-are-taking-off-here-are-the-wackiest-examples,
   https://merging.games/melty-game-mashups/
+
+### 3.2 The player's real character (5d-6), November 19, 2026 (PROPOSED, Claude Code)
+
+The owner's order (DECIDED, November 19): finish the Dragonborn in Minecraft first: his real character, then combat,
+then Skyrim's interface over Minecraft. Design rule 4.4 1b (DECIDED): your own avatar's appearance file is exported live
+by your home game; other players' avatars are sampled from a description on each viewer's own install.
+
+**Live export from the running Skyrim is possible (checked in CommonLibSSE-NG headers):**
+- Worn armour, body, hands, feet, hair, weapons: skinned `BSTriShape`s under the player's third-person 3D. Their vertex
+  data stays on the CPU in the skin partition (`NiSkinPartition::Partition` / `rawVertexData`, laid out by `vertexDesc`:
+  position, UV, normal, bone weights and indices), with the bone list in `NiSkinInstance` and bind transforms in its
+  bone data. Rigid parts (weapons, shield) are plain `BSTriShape`s on a bone node.
+- The sculpted face: a `BSDynamicTriShape` whose morphed positions are CPU data (`dynamicData`), so the exact face shape
+  can be read, with the rest (UV, normals, weights) from its skin partition.
+- Textures: each shape's `BSLightingShaderProperty` names its texture set; the files are read through Skyrim's own
+  resource loading (loose files and archives, so mods work) and decoded (DirectXTex, an established library, UNVERIFIED
+  fit; or hand the paths to the importer, which already decodes DDS with BCnEncoder.Net).
+- Hard part: the face's tint (skin tone, make-up, warpaint) is painted at run time into a GPU texture. First version:
+  the face texture tinted with the skin colour; the paint layers later (OPEN).
+
+**Plan (PROPOSED):**
+1. 5d-6a: the Skyrim plugin writes your character's appearance file (.glb) whenever your look changes (equip, unequip):
+   every shape of the player's 3D with its skin, the exact face, and its textures. Minecraft's drawer (5d-2) already
+   draws any .glb on the shared skeleton, so it then shows your real Dragonborn. Checked offline by our glTF check.
+2. 5d-6b: the face tint and other finishing (normal maps, hair colour).
+3. Later, for other players: the appearance description (what is worn, face slider values) and the importer's sampler.
