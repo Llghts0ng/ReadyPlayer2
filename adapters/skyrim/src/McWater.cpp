@@ -176,6 +176,31 @@ namespace McWater
 			return true;
 		}
 
+		// TEST (TEMPORARY, 0.51): the border test rows (McWater.h TestRow).
+		struct TestRowState
+		{
+			std::vector<RE::ObjectRefHandle> pieces[2];  // [1]: Skyrim's own; kept, switched off when not in use
+			bool                             on = false, skyrims = false;
+			float                            x0 = 0, x1 = 0, y0 = 0, y1 = 0, surface = 0;  // its area (Skyrim units)
+			RE::NiPoint3                     start, step;                                  // from his feet, one piece per step
+			std::size_t                      inFrames = 0, lostFrames = 0;
+		};
+		TestRowState gRow;
+
+		void TestRowFrame(const RE::NiPoint3& a_feet, bool a_skyWater)
+		{
+			if (!gRow.on) return;
+			const bool inside = a_feet.x >= gRow.x0 && a_feet.x <= gRow.x1 && a_feet.y >= gRow.y0 && a_feet.y <= gRow.y1 &&
+			                    a_feet.z < gRow.surface - 0.3f * float(McSpace::kUnitsPerBlock);
+			if (!inside) return;
+			++gRow.inFrames;
+			if (a_skyWater) return;
+			++gRow.lostFrames;
+			const float along = (a_feet - gRow.start).Dot(gRow.step) / gRow.step.SqrLength();
+			SKSE::log::info("Minecraft water test: in the row of {} pieces, Skyrim has no water for him at {:.2f} pieces along (a whole number is a border)",
+				gRow.skyrims ? "Skyrim's own" : "our", along);
+		}
+
 		void SwitchOff(Piece& a_p)
 		{
 			if (auto ref = a_p.handle.get(); ref && !ref->IsDisabled()) ref->Disable();
@@ -315,6 +340,7 @@ namespace McWater
 			gLastFeetZ = feet.z;
 		}
 		gSkyWaterLastFrame = skyWater;
+		TestRowFrame(feet, skyWater);
 		static bool lastSwim = false, lastWet = false, lastGap = false;
 		static auto next = Clock::now();
 		const bool  wet = here.has_value();
@@ -336,6 +362,9 @@ namespace McWater
 		static auto report = Clock::now() + std::chrono::seconds(5);
 		if (Clock::now() < report) return;
 		report = Clock::now() + std::chrono::seconds(5);
+		if (gRow.on && gRow.inFrames)
+			SKSE::log::info("Minecraft water test, last 5 s: in the row of {} pieces {} frames, Skyrim had no water for him in {} of them",
+				gRow.skyrims ? "Skyrim's own" : "our", std::exchange(gRow.inFrames, 0), std::exchange(gRow.lostFrames, 0));
 		if (gWater.empty()) return;
 		std::size_t boxes = 0;
 		for (const auto& [key, section] : gWater) boxes += section.boxes.size();
@@ -353,9 +382,82 @@ namespace McWater
 				ref->SetDelete(true);
 			}
 		gPieces.clear();
+		for (auto& kind : gRow.pieces)
+			for (auto& h : kind)
+				if (auto ref = h.get()) {
+					ref->Disable();
+					ref->SetDelete(true);
+				}
+		gRow = {};
 		gCentreX = gCentreZ = INT_MIN;
 		gDirty = true;
 		gHolding = 0;
 		gSkyWaterLastFrame = false;
+	}
+}
+
+namespace McWater
+{
+	void TestRow(RE::PlayerCharacter* a_player, bool a_skyrims)
+	{
+		constexpr int kCount = 5;
+		auto*         form = a_skyrims ? RE::TESForm::LookupByID<RE::TESObjectACTI>(0x0CC7B3) : PieceForm();  // Skyrim.esm Water1024DefaultIntWaistStill
+		if (!form) {
+			SKSE::log::error("Minecraft water test: {} water piece not found", a_skyrims ? "Skyrim's" : "our");
+			return;
+		}
+		// The other kind's row is switched off: only one row at a time.
+		for (auto& kind : gRow.pieces)
+			for (auto& h : kind)
+				if (auto ref = h.get(); ref && !ref->IsDisabled()) ref->Disable();
+
+		// Its size from its bounds (the game's own numbers, so Skyrim's piece lines up as well as ours).
+		const auto& b = form->boundData;
+		const float sx = float(b.boundMax.x - b.boundMin.x), sy = float(b.boundMax.y - b.boundMin.y);
+		const float cx = (b.boundMax.x + b.boundMin.x) / 2.0f, cy = (b.boundMax.y + b.boundMin.y) / 2.0f;
+
+		// Along his facing, snapped to north, east, south or west (the pieces are not turned).
+		const float heading = a_player->GetAngleZ();
+		const int   quarter = int(std::lround(heading / 1.5707963f)) & 3;  // 0 north (+y), 1 east (+x), 2 south, 3 west
+		const float dx = quarter == 1 ? 1.0f : quarter == 3 ? -1.0f : 0.0f, dy = quarter == 0 ? 1.0f : quarter == 2 ? -1.0f : 0.0f;
+		const auto  feet = a_player->GetPosition();
+		const float surface = feet.z + 2.0f * float(McSpace::kUnitsPerBlock);
+		const float length = dx != 0 ? sx : sy;
+		gRow.step = { dx * length, dy * length, 0.0f };
+		gRow.start = feet;  // he stands at the middle of the first piece's back half: centre half a piece ahead
+		auto& kind = gRow.pieces[a_skyrims ? 1 : 0];
+		for (int i = 0; i < kCount; ++i) {
+			const RE::NiPoint3 centre = feet + gRow.step * (i + 0.25f);
+			const RE::NiPoint3 at{ centre.x - cx, centre.y - cy, surface - float(b.boundMax.z) };
+			if (i < int(kind.size())) {
+				if (auto ref = kind[i].get()) {
+					if (!ref->IsDisabled()) ref->Disable();
+					ref->SetPosition(at);
+					ref->Enable(false);
+					continue;
+				}
+			}
+			auto handle = RE::TESDataHandler::GetSingleton()->CreateReferenceAtLocation(form, at, { 0.0f, 0.0f, 0.0f }, a_player->GetParentCell(), nullptr,
+				nullptr, nullptr, {}, false, true);
+			if (!handle) {
+				SKSE::log::error("Minecraft water test: Skyrim refused piece {} of the row", i + 1);
+				return;
+			}
+			if (i < int(kind.size())) kind[i] = handle;
+			else kind.push_back(handle);
+		}
+		const RE::NiPoint3 a = feet - gRow.step * 0.25f, z = feet + gRow.step * (kCount - 0.25f);
+		const float        halfAcross = (dx != 0 ? sy : sx) / 2.0f;
+		gRow.x0 = std::min(a.x, z.x) - (dx != 0 ? 0 : halfAcross);
+		gRow.x1 = std::max(a.x, z.x) + (dx != 0 ? 0 : halfAcross);
+		gRow.y0 = std::min(a.y, z.y) - (dy != 0 ? 0 : halfAcross);
+		gRow.y1 = std::max(a.y, z.y) + (dy != 0 ? 0 : halfAcross);
+		gRow.surface = surface;
+		gRow.on = true;
+		gRow.skyrims = a_skyrims;
+		gRow.inFrames = gRow.lostFrames = 0;
+		SKSE::log::info("Minecraft water test: a row of {} {} pieces ({:.0f} x {:.0f} units each, bounds z {} to {}) laid {} from his feet, surface 2 blocks above them; borders at 0.75, 1.75, 2.75 and 3.75 pieces along",
+			kCount, a_skyrims ? "Skyrim's own Water1024" : "our 16 x 16 x 16", sx, sy, b.boundMin.z, b.boundMax.z,
+			quarter == 0 ? "north" : quarter == 1 ? "east" : quarter == 2 ? "south" : "west");
 	}
 }
