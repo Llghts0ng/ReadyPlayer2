@@ -245,8 +245,7 @@ namespace Glb
 		return true;
 	}
 
-	bool DdsToPng(const std::vector<std::uint8_t>& a_dds, bool a_opaque, std::vector<std::uint8_t>& a_png,
-		std::uint32_t& a_width, std::uint32_t& a_height, std::string& a_error)
+	bool DecodeDds(const std::vector<std::uint8_t>& a_dds, Rgba& a_out, std::string& a_error)
 	{
 		DirectX::TexMetadata  meta{};
 		DirectX::ScratchImage loaded;
@@ -277,25 +276,86 @@ namespace Glb
 			}
 			image = converted.GetImage(0, 0, 0);
 		}
+		a_out.width = static_cast<std::uint32_t>(image->width);
+		a_out.height = static_cast<std::uint32_t>(image->height);
+		a_out.pixels.resize(std::size_t(a_out.width) * a_out.height * 4);
+		for (std::uint32_t y = 0; y < a_out.height; ++y) {
+			std::memcpy(a_out.pixels.data() + std::size_t(y) * a_out.width * 4, image->pixels + std::size_t(y) * image->rowPitch, std::size_t(a_out.width) * 4);
+		}
+		return true;
+	}
 
-		const auto w = static_cast<int>(image->width), h = static_cast<int>(image->height);
-		std::vector<std::uint8_t> rgba(std::size_t(w) * h * 4);
-		for (int y = 0; y < h; ++y) std::memcpy(rgba.data() + std::size_t(y) * w * 4, image->pixels + std::size_t(y) * image->rowPitch, std::size_t(w) * 4);
+	bool EncodePng(const Rgba& a_image, bool a_opaque, std::vector<std::uint8_t>& a_png, std::string& a_error)
+	{
+		std::vector<std::uint8_t> rgba = a_image.pixels;
 		if (a_opaque) {
 			for (std::size_t i = 3; i < rgba.size(); i += 4) rgba[i] = 255;
 		}
 		a_png.clear();
 		auto sink = [](void* a_context, void* a_data, int a_size) {
-			auto* out = static_cast<std::vector<std::uint8_t>*>(a_context);
+			auto*       out = static_cast<std::vector<std::uint8_t>*>(a_context);
 			const auto* p = static_cast<const std::uint8_t*>(a_data);
 			out->insert(out->end(), p, p + a_size);
 		};
-		if (!stbi_write_png_to_func(sink, &a_png, w, h, 4, rgba.data(), w * 4)) {
+		const int w = static_cast<int>(a_image.width), h = static_cast<int>(a_image.height);
+		if (w <= 0 || h <= 0 || !stbi_write_png_to_func(sink, &a_png, w, h, 4, rgba.data(), w * 4)) {
 			a_error = "PNG writing failed";
 			return false;
 		}
-		a_width = static_cast<std::uint32_t>(w);
-		a_height = static_cast<std::uint32_t>(h);
+		return true;
+	}
+
+	namespace
+	{
+		std::uint8_t ToByte(float a_v) { return static_cast<std::uint8_t>(std::lround(std::clamp(a_v, 0.0f, 1.0f) * 255.0f)); }
+
+		// The texel of a_image at the same place as pixel (x, y) of a picture a_w x a_h (nearest).
+		const std::uint8_t* SampleAt(const Rgba& a_image, std::uint32_t a_x, std::uint32_t a_y, std::uint32_t a_w, std::uint32_t a_h)
+		{
+			const std::uint32_t sx = (std::min)(a_image.width - 1, std::uint32_t((std::uint64_t(a_x) * a_image.width) / a_w));
+			const std::uint32_t sy = (std::min)(a_image.height - 1, std::uint32_t((std::uint64_t(a_y) * a_image.height) / a_h));
+			return a_image.pixels.data() + (std::size_t(sy) * a_image.width + sx) * 4;
+		}
+	}
+
+	void BakeSkinTint(Rgba& a_base, const float a_tint[3])
+	{
+		static constexpr float c[3] = { 1.01171875f, 0.99609375f, 1.01171875f };
+		for (std::size_t i = 0; i + 3 < a_base.pixels.size(); i += 4) {
+			for (int k = 0; k < 3; ++k) {
+				const float b = a_base.pixels[i + k] / 255.0f;
+				const float t = a_tint[k] * b * 2.0f;
+				a_base.pixels[i + k] = ToByte(c[k] * (b * b + (t - t * b)));
+			}
+		}
+	}
+
+	void BakeFace(Rgba& a_base, const Rgba& a_tint, const Rgba* a_detail)
+	{
+		if (a_tint.pixels.empty() || a_base.width == 0) return;
+		static constexpr float offset[3] = { 0.00392156886f, 0.0f, 0.00392156886f };
+		for (std::uint32_t y = 0; y < a_base.height; ++y) {
+			for (std::uint32_t x = 0; x < a_base.width; ++x) {
+				std::uint8_t*       p = a_base.pixels.data() + (std::size_t(y) * a_base.width + x) * 4;
+				const std::uint8_t* tint = SampleAt(a_tint, x, y, a_base.width, a_base.height);
+				const std::uint8_t* detail = a_detail && !a_detail->pixels.empty() ? SampleAt(*a_detail, x, y, a_base.width, a_base.height) : nullptr;
+				for (int k = 0; k < 3; ++k) {
+					const float b = p[k] / 255.0f;
+					const float t = tint[k] / 255.0f * b * 2.0f;
+					const float d = detail ? 3.984375f * (offset[k] + detail[k] / 255.0f) : 1.0f;
+					p[k] = ToByte((b * b + (t - t * b)) * d);
+				}
+			}
+		}
+	}
+
+	bool DdsToPng(const std::vector<std::uint8_t>& a_dds, bool a_opaque, std::vector<std::uint8_t>& a_png,
+		std::uint32_t& a_width, std::uint32_t& a_height, std::string& a_error)
+	{
+		Rgba image;
+		if (!DecodeDds(a_dds, image, a_error) || !EncodePng(image, a_opaque, a_png, a_error)) return false;
+		a_width = image.width;
+		a_height = image.height;
 		return true;
 	}
 }

@@ -22,7 +22,9 @@
 #include "DragonbornExporter.h"
 #include "GlbWriter.h"
 
+#include <d3d11.h>
 #include <DirectXPackedVector.h>
+#include <DirectXTex.h>
 #include <nlohmann/json.hpp>
 #include <ShlObj.h>
 
@@ -178,11 +180,44 @@ namespace DragonbornExporter
 			return done > 0;
 		}
 
+		// A texture to make: the diffuse file, and how Skyrim colours it (step 5d-6b).
+		struct Bake
+		{
+			enum Kind { kNone, kSkin, kFace } kind = kNone;
+			float                     tint[3] = { 1.0f, 1.0f, 1.0f };  // kSkin: the skin colour
+			std::vector<std::uint8_t> diffuseDds, tintDds, detailDds;  // kFace: the face's tint and detail pictures (DDS)
+			std::string               key;                              // added to the texture's cache key
+			bool                      opaque = true;
+		};
+
+		// Copies a texture from the graphics card (render thread only) as DDS bytes, with DirectXTex.
+		bool CaptureGpuTexture(RE::NiSourceTexture* a_texture, std::vector<std::uint8_t>& a_dds, std::string& a_error)
+		{
+			auto* gpu = a_texture ? a_texture->rendererTexture : nullptr;
+			auto* data = RE::BSGraphics::Renderer::GetRendererDataSingleton();
+			if (!gpu || !gpu->texture || !data || !data->forwarder || !data->context) {
+				a_error = "no texture on the graphics card";
+				return false;
+			}
+			DirectX::ScratchImage image;
+			HRESULT hr = DirectX::CaptureTexture(reinterpret_cast<ID3D11Device*>(data->forwarder), reinterpret_cast<ID3D11DeviceContext*>(data->context),
+				reinterpret_cast<ID3D11Resource*>(gpu->texture), image);
+			DirectX::Blob blob;
+			if (SUCCEEDED(hr)) hr = DirectX::SaveToDDSMemory(image.GetImages(), image.GetImageCount(), image.GetMetadata(), DirectX::DDS_FLAGS_NONE, blob);
+			if (FAILED(hr)) {
+				a_error = fmt::format("copy failed (error {:#x})", std::uint32_t(hr));
+				return false;
+			}
+			const auto* p = static_cast<const std::uint8_t*>(blob.GetBufferPointer());
+			a_dds.assign(p, p + blob.GetBufferSize());
+			return true;
+		}
+
 		struct Job
 		{
 			Glb::Model                                          model;
 			std::vector<std::string>                            textureKeys;  // per model image: cache key
-			std::vector<std::pair<std::string, std::vector<std::uint8_t>>> ddsToDecode;  // key -> DDS bytes (not cached yet)
+			std::vector<std::pair<std::string, Bake>>            ddsToDecode;  // key -> texture to make (not cached yet)
 			std::filesystem::path                               file;
 			std::uint32_t                                       revision = 0;
 			std::string                                         debugJson;  // raw data for offline checks (first file of a session)
@@ -631,35 +666,64 @@ namespace DragonbornExporter
 			}
 			auto* prop = netimmerse_cast<RE::BSLightingShaderProperty*>(rd.shaderProperty.get());
 			material.doubleSided = prop && prop->flags.any(RE::BSShaderProperty::EShaderPropertyFlag::kTwoSided);
-			float tint[3] = { 1.0f, 1.0f, 1.0f };
+			// Skyrim colours skin and hair in its shader (formulas: GlbWriter.h); other games cannot, so the colour is
+			// baked in: skin and face into the texture (by the worker), hair as a vertex colour.
+			float       hairTint[3] = { 1.0f, 1.0f, 1.0f };
+			bool        hair = false;
+			Bake        bake;
 			if (auto* base = prop ? prop->material : nullptr) {
 				const auto feature = base->GetFeature();
 				if (feature == RE::BSShaderMaterial::Feature::kHairTint) {
 					const auto& c = static_cast<RE::BSLightingShaderMaterialHairTint*>(base)->tintColor;
-					tint[0] = c.red, tint[1] = c.green, tint[2] = c.blue;
+					hairTint[0] = c.red, hairTint[1] = c.green, hairTint[2] = c.blue;
+					hair = true;
 					material.tint = "hair";
-				} else if (feature == RE::BSShaderMaterial::Feature::kFaceGenRGBTint || feature == RE::BSShaderMaterial::Feature::kFaceGen) {
-					material.tint = "skin";  // the colour itself: 5d-6b
+				} else if (feature == RE::BSShaderMaterial::Feature::kFaceGenRGBTint) {
+					const auto& c = static_cast<RE::BSLightingShaderMaterialFacegenTint*>(base)->tintColor;
+					bake.kind = Bake::kSkin;
+					bake.tint[0] = c.red, bake.tint[1] = c.green, bake.tint[2] = c.blue;
+					bake.key = fmt::format("|skin {:.4f} {:.4f} {:.4f}", c.red, c.green, c.blue);
+					material.tint = "skin";
+				} else if (feature == RE::BSShaderMaterial::Feature::kFaceGen) {
+					// The face's tint picture (skin tone, make-up, warpaint) is painted by Skyrim on the graphics card;
+					// copied back here (render thread) with the detail picture.
+					auto* face = static_cast<RE::BSLightingShaderMaterialFacegen*>(base);
+					bake.kind = Bake::kFace;
+					bake.key = fmt::format("|face {}", a_job.revision);
+					std::string error;
+					if (!CaptureGpuTexture(face->tintTexture.get(), bake.tintDds, error)) {
+						a_report.notes += fmt::format(" [{}: face tint picture not read: {}]", shapeName, error);
+						bake.kind = Bake::kNone;
+						bake.key.clear();
+					}
+					if (bake.kind == Bake::kFace && !CaptureGpuTexture(face->detailTexture.get(), bake.detailDds, error)) {
+						a_report.notes += fmt::format(" [{}: face detail picture not read: {}]", shapeName, error);
+					}
+					material.tint = "skin";
 				}
 			}
+			// Vertex colours: hair takes its colour by how green they are (Skyrim's hair shader: lerp(1, hair colour, green));
+			// other meshes with vertex colours switched on use them as they are.
 			const bool useVertexColors = hasColor && prop && prop->flags.any(RE::BSShaderProperty::EShaderPropertyFlag::kVertexColors);
-			if (useVertexColors || material.tint == "hair") {
+			if (useVertexColors || hair) {
 				prim.colors.resize(std::size_t(vertexCount) * 4);
 				for (std::uint32_t i = 0; i < vertexCount; ++i) {
 					float c[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-					if (useVertexColors) {
+					if (hasColor) {
 						const auto* v = raw + std::size_t(i) * stride + offColor;
 						for (int k = 0; k < 4; ++k) c[k] = v[k] / 255.0f;
 					}
-					for (int k = 0; k < 3; ++k) prim.colors[i * 4 + k] = (std::min)(1.0f, c[k] * tint[k]);
-					prim.colors[i * 4 + 3] = c[3];
+					for (int k = 0; k < 3; ++k) {
+						prim.colors[i * 4 + k] = hair ? 1.0f + (hairTint[k] - 1.0f) * (hasColor ? c[1] : 1.0f) : c[k];
+					}
+					prim.colors[i * 4 + 3] = hair ? 1.0f : c[3];
 				}
 			}
 
 			const std::string path = DiffusePath(a_geom);
 			if (!path.empty()) {
 				const bool        opaque = !material.cutout && !material.blend;
-				const std::string key = path + (opaque ? "|opaque" : "|alpha");
+				const std::string key = path + (opaque ? "|opaque" : "|alpha") + bake.key;
 				auto              found = a_imageOf.find(key);
 				if (found == a_imageOf.end()) {
 					bool cached;
@@ -669,7 +733,11 @@ namespace DragonbornExporter
 					}
 					std::vector<std::uint8_t> dds;
 					if (cached || ReadGameFile(path, dds)) {
-						if (!cached) a_job.ddsToDecode.emplace_back(key, std::move(dds));
+						if (!cached) {
+							bake.diffuseDds = std::move(dds);
+							bake.opaque = opaque;
+							a_job.ddsToDecode.emplace_back(key, std::move(bake));
+						}
 						a_job.textureKeys.push_back(key);
 						a_job.model.images.emplace_back();  // filled by the worker
 						found = a_imageOf.emplace(key, int(a_job.model.images.size() - 1)).first;
@@ -700,11 +768,23 @@ namespace DragonbornExporter
 		{
 			const auto start = Clock::now();
 			std::string problems;
-			for (auto& [key, dds] : a_job->ddsToDecode) {
+			for (auto& [key, bake] : a_job->ddsToDecode) {
+				Glb::Rgba                 image, tint, detail;
 				std::vector<std::uint8_t> png;
-				std::uint32_t             w = 0, h = 0;
 				std::string               error;
-				if (Glb::DdsToPng(dds, key.ends_with("|opaque"), png, w, h, error)) {
+				bool                      ok = Glb::DecodeDds(bake.diffuseDds, image, error);
+				if (ok && bake.kind == Bake::kSkin) Glb::BakeSkinTint(image, bake.tint);
+				if (ok && bake.kind == Bake::kFace) {
+					std::string faceError;
+					if (Glb::DecodeDds(bake.tintDds, tint, faceError)) {
+						const bool hasDetail = !bake.detailDds.empty() && Glb::DecodeDds(bake.detailDds, detail, faceError);
+						Glb::BakeFace(image, tint, hasDetail ? &detail : nullptr);
+					} else {
+						problems += fmt::format(" [{}: face tint picture: {}]", key, faceError);
+					}
+				}
+				if (ok) ok = Glb::EncodePng(image, bake.opaque, png, error);
+				if (ok) {
 					std::scoped_lock lock(gLock);
 					gPngCache[key] = std::make_shared<const std::vector<std::uint8_t>>(std::move(png));
 				} else {

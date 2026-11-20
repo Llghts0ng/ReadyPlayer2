@@ -50,6 +50,23 @@ int main(int argc, char** argv)
 	}
 	std::printf("DDS (%zu bytes, BC1) to PNG: %u x %u, %zu bytes\n", dds.size(), w, h, png.size());
 	model.images.push_back(png);
+
+	// Step 5d-6b: Skyrim's skin tint. Mid-grey skin with a mid-grey tint stays mid-grey (the neutral case); a warm tint
+	// makes it warmer (more red than blue).
+	{
+		Glb::Rgba grey{ 1, 1, { 128, 128, 128, 255 } };
+		const float neutral[3] = { 0.5f, 0.5f, 0.5f };
+		Glb::BakeSkinTint(grey, neutral);
+		Glb::Rgba warm{ 1, 1, { 128, 128, 128, 255 } };
+		const float tan[3] = { 0.8f, 0.6f, 0.45f };
+		Glb::BakeSkinTint(warm, tan);
+		std::printf("Skin tint: grey with neutral tint -> %d %d %d (expected about 129 128 129); with a warm tint -> %d %d %d (red above blue)\n",
+			grey.pixels[0], grey.pixels[1], grey.pixels[2], warm.pixels[0], warm.pixels[1], warm.pixels[2]);
+		if (std::abs(grey.pixels[1] - 128) > 2 || warm.pixels[0] <= warm.pixels[2]) {
+			std::puts("FAIL: skin tint");
+			return 1;
+		}
+	}
 	model.materials.push_back({ "box", 0, false, 0.5f, false, false, "" });
 
 	// Joints: "Root" at the feet, "Top" 1 m up (its child). Bind pose = rest pose.

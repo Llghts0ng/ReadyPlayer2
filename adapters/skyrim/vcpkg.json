@@ -56,7 +56,8 @@
     },
     {
       "name": "directxtex",
-      "default-features": false
+      "default-features": false,
+      "features": [ "dx11" ]
     },
     {
       "name": "ixwebsocket",
