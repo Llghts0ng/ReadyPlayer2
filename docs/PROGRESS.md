@@ -27,14 +27,15 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
   time"; option A DECIDED). **Now:** 5d-7a to 5d-7c passed, with smooth walking and jumping from Minecraft's window and
   long walks (re-centring). **Water (5d-8, plan DECIDED, owner, November 19):**
-  `docs/research/minecraft-water-in-skyrim.md`. 5d-8a (test pool) passed; 5d-8b (Minecraft's water, plugin 0.50,
-  link 21): one placed piece always works, hundreds made in one frame never did (0.41 to 0.44); telling Skyrim the
-  height without objects is ignored (0.45, 0.46). 0.47 mostly worked (falls where new pieces were just made); 0.48: two pieces follow him (owner's idea), but each hand-over lost the water for a frame; 0.49: a 5 x 5 grid of 8 x 8 pieces travels with him, never switching off the one he is in (much better; crossing a border still costs a frame); 0.50: 16 x 16 pieces in two overlapping layers (owner's idea) and his swim carried over a lost frame. Then the
+  `docs/research/minecraft-water-in-skyrim.md`. 5d-8a (test pool) passed; 5d-8b (Minecraft's water, plugin 0.58,
+  link 21): every join between water pieces costs Skyrim one frame of water (Skyrim's own pieces too), so 0.41 to 0.57
+  never stopped the dips (record: `docs/research/minecraft-water-swim-gaps-summary.md`). 0.58: one big swim piece
+  (512 x 512 x 64 blocks) in the middle of the space, which re-centres him within 150 blocks, so no joins. Then the
   Skyrim multiplayer layer. The visiting
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 0.57 (branch `minecraft-terrain`), avatar link 21, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.58 (branch `minecraft-terrain`), avatar link 21, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -123,9 +124,9 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5d-8b, plugin 0.57: diagnostics (what Skyrim reports leaving the water; the glide phantom's types), guarded.** (a) A lake from Minecraft's shore: swim long straight lines; dips? (b) Flat dry ground, P, swim around a minute; still swimming far from the start? Old 0.53 text: Flat dry ground after J, P, swim into the piece, swim around a minute (it should follow). Say if you dip or it stops following. Claude reads the log. (0.51 border test done: Skyrim's own water loses a frame at joins too.) Old text: On flat dry ground after J: P (Skyrim's own pieces), swim to the end of the row and back twice; then Shift+P (ours), the same. Claude compares the lost frames at the joins. Then the owner's idea: one big swim box that stays with him (see the history entry 44). Earlier, 0.50: RP2 2 (Minecraft, on a lake's shore) and RP2 3: J, then from
-   Minecraft's window walk into the lake (jumping in is fine now), swim around, dive (not deeper than 16 blocks), a river,
-   a one-block stream, a bucket-filled hole, a long coast walk. Say if he ever drops through. Claude reads the logs.
+1. [ ] **5d-8b, one big swim piece (plugin 0.58).** RP2 2 (Minecraft, on a lake's shore) and RP2 3: J, then from
+   Minecraft's window walk or jump into the lake, swim long straight lines, dive, a river, a long swim (over 150 blocks,
+   so the space re-centres while swimming), then walk out onto land and into the water again. Say if he ever dips.
 2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
 3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or

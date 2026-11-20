@@ -23,6 +23,8 @@ static class TerrainWater
     // Fixed local form IDs, so the Skyrim plugin can find them (adapters/skyrim/src/McWater.cpp).
     public const uint FirstWaterId = 0xD00;  // + (x * 5 + y) * 5 + z: size indices (2^i blocks) along Skyrim's x, y, and depth
     public const int Sizes = 5;              // 1, 2, 4, 8, 16 blocks
+    public const uint BigWaterId = 0xD80;    // the one big swim piece (plugin 0.58, McWater.cpp kBigWaterLocalId)
+    public const int BigWidthBlocks = 512, BigDepthBlocks = 64;
     const float BlockUnits = 70f;
     const float HavokScale = 1f / 69.99125f;
 
@@ -55,6 +57,29 @@ static class TerrainWater
             mod.Activators.Add(acti);
         }
         Console.WriteLine($"Minecraft water: {Sizes * Sizes * Sizes} water objects from {FirstWaterId:X} (water type {WaterType})");
+
+        // Plugin 0.58 (owner's choice, November 19): one big swim piece, 512 x 512 blocks and 64 deep, the same make-up.
+        // The space re-centres him within 150 blocks of its middle, so a piece there covers every place he can be and he
+        // never crosses into or out of another piece while swimming (each crossing cost Skyrim one frame of water).
+        {
+            var size = new Vector3(BigWidthBlocks, BigWidthBlocks, BigDepthBlocks) * BlockUnits;
+            const string meshRel = @"readyplayer2\terrain\water_big.nif";
+            WriteWater(Path.Combine(dataFolder, "meshes", meshRel), size);
+            written.Add(@"Data\meshes\" + meshRel);
+            var acti = new Mutagen.Bethesda.Skyrim.Activator(new FormKey(mod.ModKey, BigWaterId), SkyrimRelease.SkyrimSE)
+            {
+                EditorID = "RP2_TerrainWaterBig",
+                Model = new Model { File = meshRel },
+                ObjectBounds = new ObjectBounds
+                {
+                    First = new P3Int16((short)-(size.X / 2), (short)-(size.Y / 2), (short)-size.Z),
+                    Second = new P3Int16((short)(size.X / 2), (short)(size.Y / 2), 0),
+                },
+            };
+            acti.WaterType.SetTo(WaterType);
+            mod.Activators.Add(acti);
+            Console.WriteLine($"Minecraft water: the big swim piece {BigWidthBlocks} x {BigWidthBlocks} x {BigDepthBlocks} blocks at {BigWaterId:X}");
+        }
         return written;
     }
 

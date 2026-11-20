@@ -188,6 +188,8 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 19. **Long heredocs in the Bash tool** can fail with "unexpected EOF while looking for matching quote" (apostrophes in
     Java comments): write whole files with the editor tool instead.
 
+35. **Water joins (5d-8b, 0.41 to 0.58):** swimming from one placed-water piece into another costs Skyrim one frame of water, Skyrim's own Water1024 too; nothing we tried removed it (grids, overlap, following pieces, TranslateTo, moving the water system's area, hooking bhkPlaceableWater::NotifyCollidableExited: the player's exits never pass through it, only other references'; RefreshOverlaps inside that hook crashed). The glide piece's collision chain is BSFadeNode -> bhkCollisionObject -> bhkRigidBody -> hkpRigidBody (not a phantom). So 0.58 uses one big piece (512 x 512 x 64, TerrainWater.BigWaterId) in the middle of the space: the space re-centres him within 150 blocks, so he never crosses a join. Record: `docs/research/minecraft-water-swim-gaps-summary.md`.
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;
