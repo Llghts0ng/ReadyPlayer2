@@ -1,7 +1,7 @@
 // Step 5d-8, Minecraft's water as Skyrim water, so the visiting Dragonborn swims the Skyrim way (owner's decision,
 // November 18, 2026; docs/research/minecraft-water-in-skyrim.md).
 //
-// Method since plugin 0.58 (owner's choice, November 19): ONE big swim piece (TerrainWater.cs: 512 x 512 blocks, 64 deep;
+// Method since plugin 0.58 (owner's choice, November 19): ONE big swim piece (TerrainWater.cs: 512 x 512 blocks, 384 deep since 0.60: all of Minecraft's height;
 // a placed-water activator, the same make-up as Skyrim's own Water1024), centred on the middle of the space. The space
 // re-centres him whenever he is 150 blocks out (McBlockCollision kShiftAt), so the piece covers every place he can be:
 // he never crosses into or out of another piece while swimming, and the piece does not move when the space re-centres
@@ -18,7 +18,7 @@
 // Pieces are switched off, not removed, during a visit (modders report crashes when water is removed mid-game); both are
 // removed when the visit ends. Full record: docs/research/minecraft-water-swim-gaps-summary.md.
 //
-// Known limits: water more than 64 blocks below the surface is not water; next to Minecraft water, a dry spot below its
+// Known limits: next to Minecraft water, a dry spot below its
 // surface (a cave or hole within kNear blocks) counts as water while the piece is on.
 
 #include "McWater.h"

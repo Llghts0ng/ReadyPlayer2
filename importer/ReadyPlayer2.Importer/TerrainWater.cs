@@ -24,7 +24,7 @@ static class TerrainWater
     public const uint FirstWaterId = 0xD00;  // + (x * 5 + y) * 5 + z: size indices (2^i blocks) along Skyrim's x, y, and depth
     public const int Sizes = 5;              // 1, 2, 4, 8, 16 blocks
     public const uint BigWaterId = 0xD80;    // the one big swim piece (plugin 0.58, McWater.cpp kBigWaterLocalId)
-    public const int BigWidthBlocks = 512, BigDepthBlocks = 64;
+    public const int BigWidthBlocks = 512, BigDepthBlocks = 384;  // 384: Minecraft's whole world height (owner, November 19: "make it deep")
     const float BlockUnits = 70f;
     const float HavokScale = 1f / 69.99125f;
 
@@ -58,7 +58,7 @@ static class TerrainWater
         }
         Console.WriteLine($"Minecraft water: {Sizes * Sizes * Sizes} water objects from {FirstWaterId:X} (water type {WaterType})");
 
-        // Plugin 0.58 (owner's choice, November 19): one big swim piece, 512 x 512 blocks and 64 deep, the same make-up.
+        // Plugin 0.58 (owner's choice, November 19): one big swim piece, 512 x 512 blocks and 384 deep (64 until 0.60), the same make-up.
         // The space re-centres him within 150 blocks of its middle, so a piece there covers every place he can be and he
         // never crosses into or out of another piece while swimming (each crossing cost Skyrim one frame of water).
         {
