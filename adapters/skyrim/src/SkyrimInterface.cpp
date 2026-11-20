@@ -24,6 +24,7 @@
 
 #include <d3d11.h>
 #include <detours/detours.h>
+#include <d3dcompiler.h>
 #include <dxgi.h>
 #include <ShlObj.h>
 
@@ -77,8 +78,19 @@ namespace SkyrimInterface
 			}
 		}
 
+		// Step 6c-3: the item menus' 3D item, drawn into a picture of its own, then laid onto ours (CompositeItem).
+		ID3D11Texture2D*          gItemTex = nullptr;
+		ID3D11RenderTargetView*   gItemRtv = nullptr;
+		ID3D11ShaderResourceView* gItemSrv = nullptr;
+		ID3D11Resource*           gBackBuffer = nullptr;  // the swap chain's picture this frame (compared only, not owned)
+		int                       gInItem = 0;
+		bool                      gItemDrawn = false;  // something went into the item picture this frame
+
 		void ReleaseTargets()
 		{
+			SafeRelease(gItemSrv);
+			SafeRelease(gItemRtv);
+			SafeRelease(gItemTex);
 			SafeRelease(gRtv);
 			SafeRelease(gTexture);
 			for (int i = 0; i < kStaging; ++i) {
@@ -108,8 +120,60 @@ namespace SkyrimInterface
 			return screen;
 		}
 
+		bool IsBackBuffer(ID3D11RenderTargetView* a_rtv)
+		{
+			if (!a_rtv || !gBackBuffer) return false;
+			ID3D11Resource* resource = nullptr;
+			a_rtv->GetResource(&resource);
+			const bool back = resource == gBackBuffer;
+			if (resource) resource->Release();
+			return back;
+		}
+
+		// Step 6c-3 diagnostics: every target the item's drawing binds, logged once per visit.
+		std::string gItemBinds;
+		int         gItemBindCount = 0;
+		bool        gItemBindsLogged = false;
+
+		void NoteItemBind(ID3D11RenderTargetView* a_rtv, UINT a_count, bool a_swapped)
+		{
+			if (gItemBindsLogged || gItemBindCount >= 24) return;
+			++gItemBindCount;
+			std::string what = "none";
+			if (a_rtv) {
+				ID3D11Resource* resource = nullptr;
+				a_rtv->GetResource(&resource);
+				ID3D11Texture2D* texture = nullptr;
+				if (resource && SUCCEEDED(resource->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&texture)))) {
+					D3D11_TEXTURE2D_DESC desc{};
+					texture->GetDesc(&desc);
+					what = std::format("{:X} {}x{} format {}{}", reinterpret_cast<std::uintptr_t>(resource) & 0xFFFFFF, desc.Width, desc.Height,
+						static_cast<int>(desc.Format), resource == gBackBuffer ? " (the screen)" : "");
+					texture->Release();
+				}
+				if (resource) resource->Release();
+			}
+			gItemBinds += std::format("{}[{} targets: {}{}]", gItemBinds.empty() ? "" : " ", a_count, what, a_swapped ? ", to the item picture" : "");
+		}
+
 		void STDMETHODCALLTYPE HookedSetTargets(ID3D11DeviceContext* a_this, UINT a_count, ID3D11RenderTargetView* const* a_rtvs, ID3D11DepthStencilView* a_dsv)
 		{
+			// Inside the item's drawing: screen-sized targets that are not the screen itself (the 3D scene it draws the item into)
+			// go to the item picture; the screen itself is left alone (Skyrim's final copy of that scene, world included, owner's
+			// test of 0.75: swapping everything put Skyrim's whole world view, solid, over the menus).
+			if (gInItem > 0 && gCapturing && a_this == gContext && a_count >= 1 && a_rtvs) {
+				const bool swap = IsScreenTarget(a_rtvs[0]) && !IsBackBuffer(a_rtvs[0]) && gItemRtv;
+				NoteItemBind(a_rtvs[0], a_count, swap);
+				if (swap) {
+					ID3D11RenderTargetView* swapped[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
+					const UINT              n = std::min<UINT>(a_count, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT);
+					for (UINT i = 0; i < n; ++i) swapped[i] = a_rtvs[i];
+					swapped[0] = gItemRtv;
+					gItemDrawn = true;
+					return gSetTargets(a_this, n, swapped, a_dsv);
+				}
+				return gSetTargets(a_this, a_count, a_rtvs, a_dsv);
+			}
 			if (gInDisplay > 0 && gCapturing && a_this == gContext && a_count >= 1 && a_rtvs && IsScreenTarget(a_rtvs[0])) {
 				ID3D11RenderTargetView* swapped[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
 				const UINT              n = std::min<UINT>(a_count, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT);
@@ -155,14 +219,161 @@ namespace SkyrimInterface
 		// 3D renderer, not by a menu's movie; it goes into our picture too.
 		using RenderItemFn = void (*)(RE::Inventory3DManager*);
 		RenderItemFn         gRenderItem = nullptr;
-		std::atomic_uint32_t gItemRenders{ 0 }, gItemSwaps{ 0 };
+		std::atomic_uint32_t gItemRenders{ 0 };
 
 		void HookedRenderItem(RE::Inventory3DManager* a_this)
 		{
 			++gItemRenders;
-			const auto swapsBefore = gSwaps;
-			IntoOurPicture([&] { gRenderItem(a_this); });
-			gItemSwaps += static_cast<std::uint32_t>(gSwaps - swapsBefore);
+			if (!gCapturing || gFullFrame || !gItemRtv || !gContext) return gRenderItem(a_this);
+			// The target bound now counts as a bind too (it may be the scene the item is drawn into).
+			ID3D11RenderTargetView* before[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
+			ID3D11DepthStencilView* dsv = nullptr;
+			gContext->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, before, &dsv);
+			++gInItem;
+			HookedSetTargets(gContext, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, before, dsv);
+			gRenderItem(a_this);
+			--gInItem;
+			gSetTargets(gContext, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, before, dsv);  // what Skyrim had bound
+			for (auto*& rtv : before) SafeRelease(rtv);
+			SafeRelease(dsv);
+			if (!gItemBindsLogged && gItemBindCount > 0) {
+				gItemBindsLogged = true;
+				SKSE::log::info("Skyrim interface: the 3D item's drawing bound: {}", gItemBinds);
+			}
+		}
+
+		// Laying the item picture onto ours: a pixel the item drew (any colour) is solid; untouched pixels stay clear. The item's
+		// own alpha is not trusted (3D shaders write what they like there). Values above 1 (the 3D scene is HDR) are clamped.
+		constexpr char kItemShader[] = R"(
+Texture2D item : register(t0);
+float4 VSMain(uint id : SV_VertexID) : SV_Position {
+	float2 uv = float2((id << 1) & 2, id & 2);
+	return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
+}
+float4 PSMain(float4 pos : SV_Position) : SV_Target {
+	float3 c = saturate(item.Load(int3(pos.xy, 0)).rgb);
+	float a = any(c > 1.0 / 255.0) ? 1.0 : 0.0;
+	return float4(c * a, a);
+}
+)";
+		ID3D11VertexShader* gItemVs = nullptr;
+		ID3D11PixelShader*  gItemPs = nullptr;
+		ID3D11BlendState*   gItemBlend = nullptr;
+		ID3D11RasterizerState*   gItemRaster = nullptr;
+		ID3D11DepthStencilState* gItemDepth = nullptr;
+		bool                gItemShaderFailed = false;
+
+		bool ItemShader()
+		{
+			if (gItemVs && gItemPs) return true;
+			if (gItemShaderFailed) return false;
+			gItemShaderFailed = true;
+			ID3DBlob *vs = nullptr, *ps = nullptr, *errors = nullptr;
+			auto compile = [&](const char* a_entry, const char* a_target, ID3DBlob** a_out) {
+				const bool ok = SUCCEEDED(D3DCompile(kItemShader, sizeof(kItemShader) - 1, "rp2_item", nullptr, nullptr, a_entry, a_target, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, a_out, &errors));
+				if (!ok) SKSE::log::error("Skyrim interface: item shader {} failed: {}", a_entry, errors ? static_cast<const char*>(errors->GetBufferPointer()) : "?");
+				SafeRelease(errors);
+				return ok;
+			};
+			if (!compile("VSMain", "vs_5_0", &vs) || !compile("PSMain", "ps_5_0", &ps)) {
+				SafeRelease(vs);
+				SafeRelease(ps);
+				return false;
+			}
+			gDevice->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, &gItemVs);
+			gDevice->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &gItemPs);
+			SafeRelease(vs);
+			SafeRelease(ps);
+			D3D11_BLEND_DESC bd{};
+			bd.RenderTarget[0].BlendEnable = TRUE;  // premultiplied "over", as the menus are
+			bd.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
+			bd.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+			bd.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+			bd.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+			bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+			bd.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+			bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+			gDevice->CreateBlendState(&bd, &gItemBlend);
+			D3D11_RASTERIZER_DESC rd{};
+			rd.FillMode = D3D11_FILL_SOLID;
+			rd.CullMode = D3D11_CULL_NONE;
+			rd.DepthClipEnable = TRUE;
+			gDevice->CreateRasterizerState(&rd, &gItemRaster);
+			D3D11_DEPTH_STENCIL_DESC dd{};
+			gDevice->CreateDepthStencilState(&dd, &gItemDepth);  // no depth test
+			gItemShaderFailed = !(gItemVs && gItemPs && gItemBlend && gItemRaster && gItemDepth);
+			return !gItemShaderFailed;
+		}
+
+		// At the end of the frame: the item picture onto ours, then cleared for the next frame. Skyrim's pipeline state is
+		// saved and put back (as Overlay.cpp does).
+		void CompositeItem()
+		{
+			if (!gItemDrawn || !gItemSrv || !ItemShader()) return;
+			gItemDrawn = false;
+			ID3D11RenderTargetView*   oldRtv[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT]{};
+			ID3D11DepthStencilView*   oldDsv = nullptr;
+			ID3D11BlendState*         oldBlend = nullptr;
+			float                     oldFactor[4]{};
+			UINT                      oldMask = 0;
+			ID3D11RasterizerState*    oldRaster = nullptr;
+			ID3D11DepthStencilState*  oldDepth = nullptr;
+			UINT                      oldStencil = 0;
+			D3D11_VIEWPORT            oldVps[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE]{};
+			UINT                      oldVpCount = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
+			D3D11_PRIMITIVE_TOPOLOGY  oldTopo{};
+			ID3D11InputLayout*        oldLayout = nullptr;
+			ID3D11VertexShader*       oldVs = nullptr;
+			ID3D11PixelShader*        oldPs = nullptr;
+			ID3D11ShaderResourceView* oldSrv = nullptr;
+			gContext->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, oldRtv, &oldDsv);
+			gContext->OMGetBlendState(&oldBlend, oldFactor, &oldMask);
+			gContext->RSGetState(&oldRaster);
+			gContext->OMGetDepthStencilState(&oldDepth, &oldStencil);
+			gContext->RSGetViewports(&oldVpCount, oldVps);
+			gContext->IAGetPrimitiveTopology(&oldTopo);
+			gContext->IAGetInputLayout(&oldLayout);
+			gContext->VSGetShader(&oldVs, nullptr, nullptr);
+			gContext->PSGetShader(&oldPs, nullptr, nullptr);
+			gContext->PSGetShaderResources(0, 1, &oldSrv);
+
+			D3D11_VIEWPORT vp{ 0, 0, float(gW), float(gH), 0, 1 };
+			const float    factor[4]{};
+			gSetTargets(gContext, 1, &gRtv, nullptr);
+			gContext->OMSetBlendState(gItemBlend, factor, 0xFFFFFFFF);
+			gContext->OMSetDepthStencilState(gItemDepth, 0);
+			gContext->RSSetState(gItemRaster);
+			gContext->RSSetViewports(1, &vp);
+			gContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+			gContext->IASetInputLayout(nullptr);
+			gContext->VSSetShader(gItemVs, nullptr, 0);
+			gContext->PSSetShader(gItemPs, nullptr, 0);
+			gContext->PSSetShaderResources(0, 1, &gItemSrv);
+			gContext->Draw(3, 0);
+			ID3D11ShaderResourceView* none = nullptr;
+			gContext->PSSetShaderResources(0, 1, &none);  // the item picture is a target again next frame
+
+			gSetTargets(gContext, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, oldRtv, oldDsv);
+			gContext->OMSetBlendState(oldBlend, oldFactor, oldMask);
+			gContext->OMSetDepthStencilState(oldDepth, oldStencil);
+			gContext->RSSetState(oldRaster);
+			gContext->RSSetViewports(oldVpCount, oldVps);
+			gContext->IASetPrimitiveTopology(oldTopo);
+			gContext->IASetInputLayout(oldLayout);
+			gContext->VSSetShader(oldVs, nullptr, 0);
+			gContext->PSSetShader(oldPs, nullptr, 0);
+			gContext->PSSetShaderResources(0, 1, &oldSrv);
+			for (auto*& r : oldRtv) SafeRelease(r);
+			SafeRelease(oldDsv);
+			SafeRelease(oldBlend);
+			SafeRelease(oldRaster);
+			SafeRelease(oldDepth);
+			SafeRelease(oldLayout);
+			SafeRelease(oldVs);
+			SafeRelease(oldPs);
+			SafeRelease(oldSrv);
+			const float clear[4] = { 0, 0, 0, 0 };
+			gContext->ClearRenderTargetView(gItemRtv, clear);
 		}
 
 		void Hook(IDXGISwapChain* a_swapChain)
@@ -245,11 +456,22 @@ namespace SkyrimInterface
 					return false;
 				}
 			}
+			// Step 6c-3: the item picture, HDR like the 3D scene the item is drawn into.
+			desc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+			desc.Usage = D3D11_USAGE_DEFAULT;
+			desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+			desc.CPUAccessFlags = 0;
+			if (FAILED(gDevice->CreateTexture2D(&desc, nullptr, &gItemTex)) || FAILED(gDevice->CreateRenderTargetView(gItemTex, nullptr, &gItemRtv)) ||
+				FAILED(gDevice->CreateShaderResourceView(gItemTex, nullptr, &gItemSrv))) {
+				ReleaseTargets();
+				return false;
+			}
 			gW = desc.Width;
 			gH = desc.Height;
 			gFormat = format;
 			const float clear[4] = { 0, 0, 0, 0 };
 			gContext->ClearRenderTargetView(gRtv, clear);
+			gContext->ClearRenderTargetView(gItemRtv, clear);
 			SKSE::log::info("Skyrim interface: picture {}x{}, format {} (the screen's {})", gW, gH, static_cast<int>(format), static_cast<int>(backDesc.Format));
 			return true;
 		}
@@ -351,8 +573,7 @@ namespace SkyrimInterface
 				if (gWantItemCheck && !gStagingOpaque[a_index]) {
 					gWantItemCheck = false;
 					gItemChecked = true;
-					SKSE::log::info("Skyrim interface: inventory 3D item: drawn {} times so far, {} screen targets swapped while drawing it",
-						gItemRenders.load(), gItemSwaps.load());
+					SKSE::log::info("Skyrim interface: inventory 3D item: drawn {} times so far", gItemRenders.load());
 					Check(dst, gW, gH, "interface-check-inventory.png");
 				}
 			}
@@ -369,7 +590,9 @@ namespace SkyrimInterface
 		if (want != gCapturing) {
 			if (want) {
 				gCaptureStart = gLastReport = Clock::now();
-				gChecked = gItemChecked = gWantItemCheck = false;
+				gChecked = gItemChecked = gWantItemCheck = gItemBindsLogged = false;
+				gItemBinds.clear();
+				gItemBindCount = 0;
 				gInventorySince = {};
 				gSwaps = gSwapsLogged = gShipped = 0;
 			}
@@ -387,8 +610,18 @@ namespace SkyrimInterface
 			gCapturing = false;
 			return;
 		}
-		// This frame's menus are in our texture. Ship the newest earlier copy the graphics card has finished (older ones are
-		// dropped), then queue this frame's copy into a free staging texture (or the oldest), and clear for the next frame.
+		// The swap chain's picture, to tell the screen itself from Skyrim's other screen-sized targets (compared only).
+		{
+			ID3D11Texture2D* back = nullptr;
+			if (SUCCEEDED(a_swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&back)))) {
+				gBackBuffer = back;
+				back->Release();  // the swap chain keeps it alive
+			}
+		}
+		// This frame's menus are in our texture (and the 3D item in its own picture: laid on now). Ship the newest earlier copy
+		// the graphics card has finished (older ones are dropped), then queue this frame's copy into a free staging texture (or
+		// the oldest), and clear for the next frame.
+		if (gCapturing) CompositeItem();
 		if (gCapturing) {
 			int order[kStaging] = { 0, 1, 2 };
 			std::sort(std::begin(order), std::end(order), [](int a, int b) { return gStagingFrame[a] > gStagingFrame[b]; });
