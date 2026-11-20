@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 21;  // 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up as he walks, kTerrainDrop (5d-7c); 19: Minecraft's keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for Minecraft's player (5d-7b); 17: terrain
+		constexpr std::uint32_t kVersion = 22;  // 22: the Dragonborn's live appearance file with his pose (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up as he walks, kTerrainDrop (5d-7c); 19: Minecraft's keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for Minecraft's player (5d-7b); 17: terrain
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -78,7 +78,8 @@ namespace AvatarLink
 		constexpr std::uint64_t kEventRingBytes = 0x3000;
 		static_assert(0x40 + sizeof(ActorRecord) * kMaxActors <= kActorTableBytes);
 		static_assert(kEventData + sizeof(McEvent) * kEventEntries <= kEventRingBytes);
-		// Step 5d-3, pose stream (protocol/avatar-link.md section 6; newest only, sequence rule as the visit state).
+		// Step 5d-3, pose stream (protocol/avatar-link.md section 6; newest only, sequence rule as the visit state). Since
+		// version 22 (5d-6a) it also carries the live appearance file at kPoseAppearance and kPosePath, as Steve's does.
 		constexpr std::uint64_t kOffPose = kOffEvents + kEventRingBytes;
 		constexpr std::uint64_t kPoseNames = 0x40, kPoseBones = 0x4040, kPoseBytes = 0x8000;
 		static_assert(kPoseBones + std::uint64_t(kMaxPoseBones) * 32 <= kPoseBytes);
@@ -587,7 +588,7 @@ namespace AvatarLink
 	}
 
 	void WritePose(std::uint32_t a_skeletonVersion, const std::vector<std::string>* a_names, const PoseBone* a_bones,
-		std::uint32_t a_count, std::uint32_t a_frame, double a_time)
+		std::uint32_t a_count, std::uint32_t a_frame, double a_time, std::uint32_t a_appearanceRevision, const std::string& a_appearancePath)
 	{
 		if (!gView) return;
 		a_count = (std::min)(a_count, kMaxPoseBones);
@@ -608,6 +609,11 @@ namespace AvatarLink
 			}
 		}
 		std::memcpy(base + kPoseBones, a_bones, std::size_t(a_count) * sizeof(PoseBone));
+		std::memcpy(base + kPoseAppearance, &a_appearanceRevision, 4);
+		char* path = reinterpret_cast<char*>(base + kPosePath);
+		const auto pathBytes = (std::min<std::size_t>)(a_appearancePath.size(), kPosePathBytes - 1);
+		std::memcpy(path, a_appearancePath.data(), pathBytes);
+		path[pathBytes] = 0;
 		seq.store(s + 2, std::memory_order_release);
 	}
 

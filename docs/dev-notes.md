@@ -33,7 +33,7 @@ design says what was decided. Add to this file whenever something non-obvious is
 | Avatar files (.glb) | made by the importer into `cache\` | `scripts\gltf-check.cmd <file.glb> <out.png> [bone degrees]...`: validates, lists bones and size, draws front and side views; bend bones to check pivots and weights. Then look at the picture |
 | Minecraft mod | `cd adapters\minecraft`, `JAVA_HOME` set, `.\gradlew build` | Startup check: `.\gradlew runClient` in the background, wait for "Sound engine started" in `run\logs\latest.log`, search it for mixin errors, then stop only the `KnotClient` process. Mixins are `defaultRequire 1`, so a wrong target crashes at load |
 | Skyrim plugin | from PowerShell: `cmd /c C:\ReadyPlayer2\adapters\skyrim\build.cmd` (from Bash `cmd //c build.cmd` does not find it) | Builds only; running it needs the owner. Raise `VERSION` in `CMakeLists.txt` with each change so logs show which build ran. The RP2 3 shortcut installs the newest build |
-| Avatar link (shared memory) | `AvatarProto.java` and `AvatarLink.cpp` mirror each other | Change both together and raise `VERSION` in both (21 since 5d-8b: water boxes after each terrain section's boxes; 20 since 5d-7c: message kind 23 drops a terrain section, and sections are resent while he is there; 19 since 5d-7b2: Minecraft's keys and mouse for the Dragonborn at +0x80 in that slot; 18 since step 5d-7b: the Dragonborn visit slot at the end, Skyrim to Minecraft; 17 added the terrain request and message kinds 20 to 22; 16 retired message kind 5); Minecraft refuses a different version and logs it |
+| Avatar link (shared memory) | `AvatarProto.java` and `AvatarLink.cpp` mirror each other | Change both together and raise `VERSION` in both (22 since 5d-6a: Skyrim's pose carries its live appearance file at the same place as Steve's; 21 since 5d-8b: water boxes after each terrain section's boxes; 20 since 5d-7c: message kind 23 drops a terrain section, and sections are resent while he is there; 19 since 5d-7b2: Minecraft's keys and mouse for the Dragonborn at +0x80 in that slot; 18 since step 5d-7b: the Dragonborn visit slot at the end, Skyrim to Minecraft; 17 added the terrain request and message kinds 20 to 22; 16 retired message kind 5); Minecraft refuses a different version and logs it |
 
 **Reading Minecraft's code:** unzip Loom's sources jar
 (`adapters\minecraft\.gradle\loom-cache\minecraftMaven\net\minecraft\minecraft-clientOnly-*\26.3\*-sources.jar`) into the
@@ -189,6 +189,10 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     Java comments): write whole files with the editor tool instead.
 
 35. **Water joins (5d-8b, 0.41 to 0.58):** swimming from one placed-water piece into another costs Skyrim one frame of water, Skyrim's own Water1024 too; nothing we tried removed it (grids, overlap, following pieces, TranslateTo, moving the water system's area, hooking bhkPlaceableWater::NotifyCollidableExited: the player's exits never pass through it, only other references'; RefreshOverlaps inside that hook crashed). The glide piece's collision chain is BSFadeNode -> bhkCollisionObject -> bhkRigidBody -> hkpRigidBody (not a phantom). So 0.58 uses one big piece (512 x 512 x 64, TerrainWater.BigWaterId) in the middle of the space: the space re-centres him within 150 blocks, so he never crosses a join. Record: `docs/research/minecraft-water-swim-gaps-summary.md`. Each height change is still a hand-over (a dip), so in the water the height may only change near the surface (0.59: a deep cave beside water 1 block higher made it flip).
+36. **Skyrim plugin, Windows headers (5d-6a):** `far` and `near` are empty macros from `Windows.h` (in the PCH): a
+    variable named `far` gives baffling syntax errors. `NiBinaryStream::binary_read` is protected; read a game file
+    through `BSResourceNiBinaryStream::stream` (its `totalSize` and `DoRead`), as `DragonbornExporter.cpp` does. A global
+    `std::thread` still running when Skyrim quits ends the game with an error: detach worker threads.
 
 ## Ways to check work without the owner
 
@@ -204,4 +208,9 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
   `StevePoseSender.java`.
 - `scripts\check-all.ps1` (add `-GameTest` for the automated Minecraft screenshots): run it after every change, before
   asking the owner to test, and look at the screenshots. Add a check there for every new self-check or pitfall.
+- `scripts\glb-writer-check.cmd`: the Skyrim plugin's appearance-file writer (`GlbWriter.cpp`: DDS to PNG, skinned .glb)
+  built with the plugin's own libraries and checked offline (part of `check-all.ps1`). The live export itself needs
+  Skyrim: its log lines "Exporter: revision N: ... shapes ... skipped ..." and "Exporter: wrote ...", and Minecraft's
+  "His look from Skyrim (revision N) loaded"; then run `scripts\gltf-check.cmd` on the newest file in
+  `%LOCALAPPDATA%\ReadyPlayer2\cache\skyrim\avatar\live`.
 - `scripts\collect-logs.ps1`: after the owner tests, read the logs with it (short, repeats folded).

@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 21;  // 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up, REN_TERRAIN_DROP (5d-7c); 19: our keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for our player (5d-7b); 17: terrain (5d-7a)
+	public static final int VERSION = 22;  // 22: Skyrim's pose carries its live appearance file (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up, REN_TERRAIN_DROP (5d-7c); 19: our keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for our player (5d-7b); 17: terrain (5d-7a)
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -104,6 +104,8 @@ public final class AvatarProto {
 	// u32 skeletonVersion (changes when the bone list changes), u32 boneCount, u32 frame, f64 time (seconds); bone names
 	// from +0x40 (POSE_NAME_BYTES each, UTF-8, NUL-ended); bones from +0x4040: translation x, y, z, rotation quaternion
 	// x, y, z, w, uniform scale (floats), in the character's model space with glTF axes and metres.
+	// Since version 22 (step 5d-6a) Skyrim's pose also carries its live appearance file at POSE_APPEARANCE and POSE_PATH
+	// (revision 0 and an empty path while it has none), as Steve's pose does (OFF_MC_POSE).
 	public static final long OFF_POSE = OFF_EVENT_RING + EVENT_RING_BYTES;
 	public static final long POSE_SKELETON_VERSION = 4, POSE_BONE_COUNT = 8, POSE_FRAME = 12, POSE_TIME = 16, POSE_NAMES = 0x40, POSE_BONES = 0x4040;
 	public static final int MAX_POSE_BONES = 256, POSE_NAME_BYTES = 64, POSE_BONE_BYTES = 32;

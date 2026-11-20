@@ -69,6 +69,9 @@ Pop-Location
 if (-not $NoSkyrim) {
     $sk = cmd /c (Join-Path $repo 'adapters\skyrim\build.cmd') 2>&1 | Out-String
     Result 'Skyrim plugin builds' ($sk -match 'Built build') (($sk -split "`n" | Select-String 'error C|error LNK|FAILED' | Select-Object -First 3) -join ' | ')
+    # Step 5d-6a: the plugin's appearance-file writer (DDS to PNG, skinned .glb) checked without the game.
+    $gw = cmd /c (Join-Path $PSScriptRoot 'glb-writer-check.cmd') (Join-Path $pictures 'glb-writer-check') 2>&1 | Out-String
+    Result "Skyrim exporter's file writer (offline)" ($gw -match 'OK: wrote' -and $gw -match 'valid glTF: meshes 1, skins 1, joints 2, images 1') (($gw -split "`n" | Select-String 'DDS \(|FAIL' | Select-Object -First 2).Line -join ' | ')
 }
 
 Write-Host ''

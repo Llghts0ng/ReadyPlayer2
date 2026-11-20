@@ -300,6 +300,9 @@ public final class AvatarLink {
 		public int boneCount;
 		public int frame;
 		public String[] names = new String[0];
+		/** Since version 22: the live appearance file Skyrim exported (revision 0 and "" while there is none). */
+		public int appearanceRevision;
+		public String appearancePath = "";
 		/** boneCount x 8 floats: translation x, y, z, rotation quaternion x, y, z, w, scale. */
 		public final float[] bones = new float[MAX_POSE_BONES * 8];
 	}
@@ -328,6 +331,8 @@ public final class AvatarLink {
 			int version = s.get(JAVA_INT, b + POSE_SKELETON_VERSION);
 			int count = Math.min(s.get(JAVA_INT, b + POSE_BONE_COUNT), MAX_POSE_BONES);
 			int frame = s.get(JAVA_INT, b + POSE_FRAME);
+			int revision = s.get(JAVA_INT, b + POSE_APPEARANCE);
+			String path = s.getString(b + POSE_PATH, StandardCharsets.UTF_8);  // each frame: a restarted Skyrim counts from 1 again
 			String[] names = into.names;
 			if (version != into.skeletonVersion) {
 				names = new String[count];
@@ -340,6 +345,8 @@ public final class AvatarLink {
 			into.boneCount = count;
 			into.frame = frame;
 			into.names = names;
+			into.appearanceRevision = revision;
+			into.appearancePath = path;
 			System.arraycopy(bones, 0, into.bones, 0, count * 8);
 			return true;
 		}

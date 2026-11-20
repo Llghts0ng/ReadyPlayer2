@@ -55,6 +55,10 @@
       "name": "stb"
     },
     {
+      "name": "directxtex",
+      "default-features": false
+    },
+    {
       "name": "ixwebsocket",
       "default-features": false
     }

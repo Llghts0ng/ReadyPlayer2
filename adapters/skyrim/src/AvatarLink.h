@@ -237,8 +237,9 @@ namespace AvatarLink
 	static_assert(sizeof(PoseBone) == 32);
 	bool PoseWanted();  // Minecraft draws the Dragonborn from our pose and its heartbeat is fresh
 	// a_names: the bone names, given only when a_skeletonVersion changed (nullptr keeps the ones already written).
+	// Since version 22 (step 5d-6a): with the live appearance file Skyrim exported (revision 0 and "" while there is none).
 	void WritePose(std::uint32_t a_skeletonVersion, const std::vector<std::string>* a_names, const PoseBone* a_bones,
-		std::uint32_t a_count, std::uint32_t a_frame, double a_time);
+		std::uint32_t a_count, std::uint32_t a_frame, double a_time, std::uint32_t a_appearanceRevision, const std::string& a_appearancePath);
 
 	// --- Step 5d-5: Steve's pose from Minecraft (same format, the other direction) ---
 	struct McPose

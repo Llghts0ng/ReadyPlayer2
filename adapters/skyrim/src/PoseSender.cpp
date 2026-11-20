@@ -10,6 +10,7 @@
 
 #include "PoseSender.h"
 #include "AvatarLink.h"
+#include "DragonbornExporter.h"
 
 namespace PoseSender
 {
@@ -135,7 +136,12 @@ namespace PoseSender
 		gBones.resize(nodes.size());
 		for (std::size_t i = 0; i < nodes.size(); ++i) gBones[i] = ToShared(root->world, nodes[i]->world);
 		const double time = std::chrono::duration<double>(start.time_since_epoch()).count();
-		AvatarLink::WritePose(gVersion, newSkeleton ? &gNames : nullptr, gBones.data(), static_cast<std::uint32_t>(gBones.size()), ++gFrame, time);
+		DragonbornExporter::Frame(root, nodes);  // step 5d-6a: his real look, when it changes
+		std::uint32_t revision = 0;
+		std::string   path;
+		DragonbornExporter::Newest(revision, path);
+		AvatarLink::WritePose(gVersion, newSkeleton ? &gNames : nullptr, gBones.data(), static_cast<std::uint32_t>(gBones.size()), ++gFrame, time,
+			revision, path);
 
 		gMicros += std::chrono::duration<double, std::micro>(Clock::now() - start).count();
 		++gSent;

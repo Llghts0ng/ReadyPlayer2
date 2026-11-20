@@ -42,7 +42,7 @@ Three character pieces per game, each written once and working with every other 
 
 | Piece | Role | Job | First one built |
 | --- | --- | --- | --- |
-| **Exporter** | home | Writes the live character's appearance file and description when the look changes | Minecraft (Steve), built in 5d-5b (`SteveExporter.java`; description still to come) |
+| **Exporter** | home | Writes the live character's appearance file and description when the look changes | Minecraft (Steve), built in 5d-5b (`SteveExporter.java`; description still to come); Skyrim (the Dragonborn), built in 5d-6a (`DragonbornExporter.cpp`) |
 | **Pose sender** | home | Reads the live skeleton every frame and sends it in this format | Skyrim (5a read; 5d-3 sends) |
 | **Sampler** | viewer | Builds appearance files from a description, from the viewer's own install (importer) | Skyrim (5d-1) |
 | **Drawer** | visited | Draws any appearance file with any pose stream | Minecraft (5d-2) |
@@ -70,7 +70,9 @@ A glTF 2.0 binary file (`.glb`), checked with a glTF validator in tests.
    to joints by these names (section 6), so a sender may send more bones than the file uses.
 2. **Bind pose = the skeleton's rest pose.** Each joint has one inverse bind matrix, the inverse of its rest matrix in
    model space; meshes bound in another pose are moved into the rest pose when the file is built (Skyrim's hair and
-   eyes are, see `importer/ReadyPlayer2.Importer/BodySampler.cs`).
+   eyes are, see `importer/ReadyPlayer2.Importer/BodySampler.cs`). A live exporter may instead bind in the pose of the
+   moment it exports (PROPOSED, 5d-6a: Skyrim does, since it has no rest pose at hand while running): joint node
+   transforms and inverse bind matrices then both describe that pose, which a drawer handles the same way.
 3. **Up to 4 bone weights per vertex** (`JOINTS_0`, `WEIGHTS_0`), summing to 1. Rigid parts (Steve's boxes, a held sword)
    are weight 1 on one bone.
 4. **Items are parts.** Each worn or held item is its own `.glb` part file, skinned to the same skeleton, and cached by
@@ -184,7 +186,15 @@ Skyrim's live third-person skeleton has about 50 nodes (about 1.6 KB a frame); n
    Minecraft's texture dump does it) are cut to the area the look uses. A new file is written when the look changes and
    stays the same for two frames, at most twice a second: `cache/minecraft/avatar/live/steve-live-<session>-<n>.glb`.
    Checked by the client game test (picture 6 against picture 5) and `scripts\check-all.ps1`.
-4. Then the description and sampler for worn items (Skyrim armour first), and the surfaces and controls vocabularies.
+4. **Skyrim's live exporter (5d-6a, PROPOSED details):** while Minecraft draws the Dragonborn, Skyrim lists the visible
+   shapes of the player's third-person 3D twice a second; when the list or a texture changes and holds for one more check,
+   it copies each shape from Skyrim's own CPU copy (skin partition vertex buffer; the sculpted face's morphed positions),
+   skins it into model space in the current pose, reads the diffuse textures through Skyrim's file loading (mods work),
+   and a worker thread decodes them (DirectXTex) and writes
+   `%LOCALAPPDATA%/ReadyPlayer2/cache/skyrim/avatar/live/dragonborn-live-<session>-<n>.glb`. The path and revision go
+   with every pose (version 22, at the same place as Steve's); Minecraft loads the new file in place of the sampled body.
+   Hair colour is a vertex colour; the face's painted tint, skin tint and normal maps come in 5d-6b.
+5. Then the description and sampler for worn items (Skyrim armour first), and the surfaces and controls vocabularies.
 
 ## 11. Open questions
 

@@ -111,7 +111,9 @@ public final class DragonbornMode {
 		long start = System.nanoTime();
 		int overlay = LivingEntityRenderer.getOverlayCoords(state, 0);
 		AvatarLink.setWantPose(true);  // repeated each frame: the link may have connected (or Skyrim restarted) since
-		renderer.submit(poseStack, collector, state.bodyRot, currentPose(client), state.lightCoords, overlay);
+		Matrix4f[] bones = currentPose(client);
+		if (switchToLive(client)) bones = currentPose(client);
+		renderer.submit(poseStack, collector, state.bodyRot, bones, state.lightCoords, overlay);
 		drawNanos += System.nanoTime() - start;
 		draws++;
 		long now = System.currentTimeMillis();
@@ -136,6 +138,42 @@ public final class DragonbornMode {
 	private static int lastFrame = -1;
 	private static int poseFrames;
 	private static boolean announced;
+
+	// --- Step 5d-6a: his real look, exported live by Skyrim (protocol/avatar-link.md section 2) ---
+
+	private static String livePath = "";
+	private static boolean liveAnnounced;
+
+	/**
+	 * When Skyrim's pose names a new appearance file (written when his look changes: race, face, hair, armour, weapons),
+	 * loads it in place of the importer's sampled body. Returns true when the body changed, so the pose is matched again.
+	 * A file that cannot be loaded is not retried until Skyrim writes the next one.
+	 */
+	private static boolean switchToLive(Minecraft client) {
+		if (!"dragonborn".equals(shown) || testPose != null) return false;
+		String path = pose.appearancePath;
+		if (path == null || path.isEmpty() || path.equals(livePath)) return false;
+		livePath = path;
+		try {
+			long start = System.nanoTime();
+			DragonbornModel model = DragonbornModel.load(Path.of(path), "dragonborn-live");
+			renderer = new DragonbornRenderer(model);
+			loaded.put("dragonborn", renderer);
+			mappedVersion = -1;  // match the pose's bones to the new file's joints
+			lastFrame = -1;
+			String text = String.format("His look from Skyrim (revision %d) loaded in %d ms: %d parts, %d vertices, %d triangles, %d bones.",
+					pose.appearanceRevision, (System.nanoTime() - start) / 1_000_000, model.parts.size(), model.vertexCount,
+					model.triangleCount, model.jointNames.length);
+			LOG.info("{} File: {}", text, path);
+			if (!liveAnnounced) say(client, text);
+			liveAnnounced = true;
+			return true;
+		} catch (Exception e) {
+			LOG.error("His look from Skyrim could not be loaded: {}", path, e);
+			say(client, "His look from Skyrim could not be loaded: " + e.getMessage());
+			return false;
+		}
+	}
 
 	/**
 	 * Self-check of the axis and rotation maths on the first pose: the typical turn of each bone away from the rest pose
@@ -196,6 +234,8 @@ public final class DragonbornMode {
 		pose.boneCount = source.boneCount;
 		pose.frame = source.frame;
 		pose.names = source.names;
+		pose.appearanceRevision = source.appearanceRevision;
+		pose.appearancePath = source.appearancePath;
 		System.arraycopy(source.bones, 0, pose.bones, 0, source.boneCount * 8);
 		return true;
 	}
