@@ -188,6 +188,23 @@ namespace DragonbornExporter
 			std::string                                         debugJson;  // raw data for offline checks (first file of a session)
 		};
 
+		// One bone of one skin as bound (bone null when this skeleton lacks it), for bones a skeleton lacks (see AddShape).
+		struct BindEntry
+		{
+			const RE::NiAVObject* bone;
+			RE::NiTransform       skinToBone;
+			const void*           skin;
+		};
+
+		bool SameBind(const RE::NiTransform& a_a, const RE::NiTransform& a_b)
+		{
+			if (a_a.translate.GetDistance(a_b.translate) > 0.01f) return false;
+			for (int r = 0; r < 3; ++r)
+				for (int c = 0; c < 3; ++c)
+					if (std::abs(a_a.rotate.entry[r][c] - a_b.rotate.entry[r][c]) > 1e-3f) return false;
+			return true;
+		}
+
 		struct ShapeReport
 		{
 			int shapes = 0, skipped = 0, vertices = 0, triangles = 0, localBones = 0, globalBones = 0, unmatchedBones = 0, missingBones = 0;
@@ -196,7 +213,8 @@ namespace DragonbornExporter
 
 		// Adds one shape to a_job's model. a_jointOf: node -> joint index (the pose stream's bones).
 		void AddShape(RE::BSGeometry* a_geom, const RE::NiTransform& a_rootInv, const std::unordered_map<const RE::NiAVObject*, int>& a_jointOf,
-			Job& a_job, std::map<std::string, int>& a_imageOf, ShapeReport& a_report, nlohmann::json* a_debug)
+			Job& a_job, std::map<std::string, int>& a_imageOf, ShapeReport& a_report, nlohmann::json* a_debug,
+			const std::vector<BindEntry>& a_bindPool)
 		{
 			auto&       rd = a_geom->GetGeometryRuntimeData();
 			const char* name = a_geom->name.c_str();
@@ -413,25 +431,35 @@ namespace DragonbornExporter
 					if (!a_jointOf.contains(bone)) a_report.unmatchedBones++;
 					boneJoint.push_back(jointFor(bone));
 				}
-				// Bones the mesh asks for that this skeleton lacks (the test copy's 50-bone skeleton has no finger or forearm
-				// twist bones, so they are null): their weight goes to the existing bone of this skin that sat nearest in the
-				// mesh's bind pose (fingers to the hand, twists to the forearm), so those vertices move with it. Without this
-				// they stayed put while the arm moved (0.64 test: sheets from the shoulders to below the feet; checked
-				// offline from the raw dump: feet at 0, head at 1.90 m, arms and hands in place).
+				// Bones the mesh asks for that this skeleton lacks (the test copy's live skeleton has no finger, toe or forearm
+				// twist bones, so they are null): their weight goes to the existing bone that sat nearest in the bind pose, so
+				// those vertices move with it (0.64: without this, sheets to the feet). Candidates come from every mesh bound in
+				// the same skin space (one bone with identical bind data in both; checked in the 0.66 dump: the hands and the
+				// body share one, the cuirass and boots another), so meshes agree: the hands' own list holds only the hands,
+				// and choosing within it tied their forearm twists to the hand, the body's to the forearm (0.66 test: the arm
+				// did not connect at the wrist).
+				std::set<const void*> sameSpace{ skin };
+				for (const auto& mine : a_bindPool) {
+					if (mine.skin != skin) continue;
+					for (const auto& other : a_bindPool) {
+						if (other.skin != skin && !sameSpace.contains(other.skin) && SameBind(mine.skinToBone, other.skinToBone)) sameSpace.insert(other.skin);
+					}
+				}
 				int moved = 0;
 				for (std::uint32_t b = 0; b < boneCount; ++b) {
 					if (!missing[b]) continue;
-					const auto here = skinData->GetBoneDataSkinToBone(b).Invert().translate;
-					float      best = (std::numeric_limits<float>::max)();
-					int        nearest = -1;
-					for (std::uint32_t o = 0; o < boneCount; ++o) {
-						if (missing[o]) continue;
-						const float d = here.GetDistance(skinData->GetBoneDataSkinToBone(o).Invert().translate);
-						if (d < best) best = d, nearest = int(o);
+					const auto            here = skinData->GetBoneDataSkinToBone(b).Invert().translate;
+					float                 best = (std::numeric_limits<float>::max)();
+					const RE::NiAVObject* nearest = nullptr;
+					RE::NiTransform       nearestSkinToBone;
+					for (const auto& e : a_bindPool) {
+						if (!e.bone || !sameSpace.contains(e.skin)) continue;
+						const float d = here.GetDistance(e.skinToBone.Invert().translate);
+						if (d < best) best = d, nearest = e.bone, nearestSkinToBone = e.skinToBone;
 					}
-					if (nearest >= 0) {
-						boneToModel[b] = boneToModel[nearest];
-						boneJoint[b] = boneJoint[nearest];
+					if (nearest) {  // rigid with that bone as in the bind pose: rootInv x its world x its skin-to-bone
+						boneToModel[b] = a_rootInv * nearest->world * nearestSkinToBone;
+						boneJoint[b] = jointFor(nearest);
 						moved++;
 					}
 				}
@@ -790,7 +818,18 @@ namespace DragonbornExporter
 			ShapeReport                report;
 			nlohmann::json debug = { { "revision", job->revision }, { "shapes", nlohmann::json::array() } };
 			const bool     dumping = job->revision == 1;  // TEMPORARY diagnostic (5d-6a): Skyrim's raw data, read offline
-			for (auto* g : a_shapes) AddShape(g, rootInv, jointOf, *job, imageOf, report, dumping ? &debug : nullptr);
+			// Every skin bone as bound, in every mesh (AddShape uses only the meshes bound in the same skin space), so bones a
+			// skeleton lacks follow the same bone in every mesh.
+			std::vector<BindEntry> bindPool;
+			for (auto* g : a_shapes) {
+				auto* skin = g->GetGeometryRuntimeData().skinInstance.get();
+				auto* data = skin ? skin->skinData.get() : nullptr;
+				if (!data || !skin->bones) continue;
+				for (std::uint32_t b = 0; b < data->GetBoneCount(); ++b) {
+					bindPool.push_back({ skin->bones[b], data->GetBoneDataSkinToBone(b), skin });
+				}
+			}
+			for (auto* g : a_shapes) AddShape(g, rootInv, jointOf, *job, imageOf, report, dumping ? &debug : nullptr, bindPool);
 			if (dumping) job->debugJson = debug.dump();
 			SKSE::log::info("Exporter: revision {}: {} shapes ({} vertices, {} triangles), {} skipped, {} joints, {} textures ({} to decode); "
 							"bone indices per partition in {} shapes, whole skin in {}; {} skin bones not in the pose (they follow a parent); {} bones this skeleton lacks (moved to the nearest bone); "
