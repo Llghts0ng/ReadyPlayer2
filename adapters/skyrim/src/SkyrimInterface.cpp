@@ -25,6 +25,7 @@
 #include <d3d11.h>
 #include <detours/detours.h>
 #include <d3dcompiler.h>
+#include <DirectXPackedVector.h>
 #include <dxgi.h>
 #include <ShlObj.h>
 
@@ -170,10 +171,118 @@ namespace SkyrimInterface
 
 		// Inside the item's geometry pass, a full-screen draw (Skyrim filling the scene's empty parts with its sky) goes to
 		// Skyrim's own target, not to the item picture; the item's real geometry (hundreds of corners) goes to the item picture.
+		// Step 6c-3 diagnostics (owner's test of 0.78): the item is not drawn inside Render; its one full-screen draw pastes an
+		// image made earlier. Once, at the inventory check, every image that draw reads is listed and saved as a PNG.
+		std::filesystem::path CheckFile(const char* a_name);
+		bool                  gDumpItemInputs = false;
+
+		void DumpTexture(ID3D11DeviceContext* a_ctx, ID3D11Texture2D* a_tex, const D3D11_TEXTURE2D_DESC& a_desc, const std::string& a_name)
+		{
+			const auto f = a_desc.Format;
+			const bool rgba8 = f == DXGI_FORMAT_R8G8B8A8_UNORM || f == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB || f == DXGI_FORMAT_R8G8B8A8_TYPELESS;
+			const bool bgra8 = f == DXGI_FORMAT_B8G8R8A8_UNORM || f == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB || f == DXGI_FORMAT_B8G8R8A8_TYPELESS;
+			const bool half4 = f == DXGI_FORMAT_R16G16B16A16_FLOAT || f == DXGI_FORMAT_R16G16B16A16_TYPELESS;
+			const bool rg8 = f == DXGI_FORMAT_R8G8_UNORM || f == DXGI_FORMAT_R8G8_TYPELESS;
+			if ((!rgba8 && !bgra8 && !half4 && !rg8) || a_desc.SampleDesc.Count != 1) return;
+			D3D11_TEXTURE2D_DESC sd{};
+			sd.Width = a_desc.Width;
+			sd.Height = a_desc.Height;
+			sd.MipLevels = 1;
+			sd.ArraySize = 1;
+			sd.Format = f;
+			sd.SampleDesc.Count = 1;
+			sd.Usage = D3D11_USAGE_STAGING;
+			sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+			ID3D11Texture2D* staging = nullptr;
+			if (FAILED(gDevice->CreateTexture2D(&sd, nullptr, &staging))) return;
+			a_ctx->CopySubresourceRegion(staging, 0, 0, 0, 0, a_tex, 0, nullptr);
+			D3D11_MAPPED_SUBRESOURCE m{};
+			if (FAILED(a_ctx->Map(staging, 0, D3D11_MAP_READ, 0, &m))) {
+				staging->Release();
+				return;
+			}
+			Glb::Rgba image;
+			image.width = sd.Width;
+			image.height = sd.Height;
+			image.pixels.resize(std::size_t(sd.Width) * sd.Height * 4);
+			std::uint64_t seen = 0, alphaZero = 0, alphaFull = 0;
+			for (UINT y = 0; y < sd.Height; ++y) {
+				const auto* row = static_cast<const std::uint8_t*>(m.pData) + std::size_t(y) * m.RowPitch;
+				for (UINT x = 0; x < sd.Width; ++x) {
+					auto* o = &image.pixels[(std::size_t(y) * sd.Width + x) * 4];
+					if (half4) {
+						const auto* h = reinterpret_cast<const std::uint16_t*>(row) + x * 4;
+						for (int c = 0; c < 4; ++c) o[c] = static_cast<std::uint8_t>(std::clamp(DirectX::PackedVector::XMConvertHalfToFloat(h[c]), 0.0f, 1.0f) * 255.0f + 0.5f);
+					} else if (rg8) {
+						o[0] = row[x * 2];
+						o[1] = row[x * 2 + 1];
+						o[2] = 0;
+						o[3] = 255;
+					} else {
+						std::memcpy(o, row + x * 4, 4);
+						if (bgra8) std::swap(o[0], o[2]);
+					}
+					if (o[0] | o[1] | o[2]) ++seen;
+					if (o[3] == 0) ++alphaZero;
+					if (o[3] == 255) ++alphaFull;
+				}
+			}
+			a_ctx->Unmap(staging, 0);
+			staging->Release();
+			std::vector<std::uint8_t> png;
+			std::string               error;
+			const auto                path = CheckFile(a_name.c_str());
+			if (Glb::EncodePng(image, false, png, error)) {
+				std::ofstream out(path, std::ios::binary);
+				out.write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+			}
+			SKSE::log::info("Skyrim interface:   saved {} ({} pixels with colour, alpha 0 in {}, alpha full in {})", path.filename().string(), seen, alphaZero, alphaFull);
+		}
+
+		void DumpItemInputs(ID3D11DeviceContext* a_ctx)
+		{
+			gDumpItemInputs = false;
+			ID3D11ShaderResourceView* srvs[8] = {};
+			a_ctx->PSGetShaderResources(0, 8, srvs);
+			for (int i = 0; i < 8; ++i) {
+				if (!srvs[i]) continue;
+				ID3D11Resource* resource = nullptr;
+				srvs[i]->GetResource(&resource);
+				ID3D11Texture2D* texture = nullptr;
+				if (resource && SUCCEEDED(resource->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&texture)))) {
+					D3D11_TEXTURE2D_DESC desc{};
+					texture->GetDesc(&desc);
+					SKSE::log::info("Skyrim interface: the item paste reads slot {}: {:X} {}x{} format {}, {} mips, bind flags {:X}{}", i,
+						reinterpret_cast<std::uintptr_t>(resource) & 0xFFFFFF, desc.Width, desc.Height, static_cast<int>(desc.Format), desc.MipLevels, desc.BindFlags,
+						resource == gBackBuffer ? " (the screen)" : "");
+					DumpTexture(a_ctx, texture, desc, std::format("item-input-{}.png", i));
+					texture->Release();
+				}
+				if (resource) resource->Release();
+				srvs[i]->Release();
+			}
+			if (gItemDsv) {
+				ID3D11Resource* resource = nullptr;
+				gItemDsv->GetResource(&resource);
+				ID3D11Texture2D* texture = nullptr;
+				if (resource && SUCCEEDED(resource->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&texture)))) {
+					D3D11_TEXTURE2D_DESC desc{};
+					texture->GetDesc(&desc);
+					SKSE::log::info("Skyrim interface: the item paste's depth target: {}x{} format {}, bind flags {:X}", desc.Width, desc.Height,
+						static_cast<int>(desc.Format), desc.BindFlags);
+					texture->Release();
+				}
+				if (resource) resource->Release();
+			} else {
+				SKSE::log::info("Skyrim interface: the item paste has no depth target");
+			}
+		}
+
 		template <class F>
 		void ItemDraw(ID3D11DeviceContext* a_this, UINT a_size, F&& a_draw)
 		{
 			NoteItemDraw(a_size);
+			if (gInItem > 0 && gItemSwapNow && gDumpItemInputs) DumpItemInputs(a_this);
 			if (gInItem > 0 && gItemSwapNow && a_size <= kFullScreenDraw) {
 				gSetTargets(a_this, gItemTargets, gItemOrig, gItemDsv);
 				a_draw();
@@ -644,6 +753,7 @@ float4 PSMain(float4 pos : SV_Position) : SV_Target {
 					gItemChecked = true;
 					SKSE::log::info("Skyrim interface: inventory 3D item: drawn {} times so far; the last drawing bound: {}", gItemRenders.load(), gLastItemBinds);
 					gItemBindsLogged = true;
+					gDumpItemInputs = true;  // the next item drawing lists and saves what its paste reads
 					Check(dst, gW, gH, "interface-check-inventory.png");
 				}
 			}
