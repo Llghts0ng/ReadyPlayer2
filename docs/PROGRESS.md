@@ -104,7 +104,7 @@ Step 5 (avatar rendering):
     HUD, Loading, Fader and spinner menus caught). 6c-2 PASSED (owner, November 20: "All passed"; plugin 0.74): every key,
     the mouse buttons and wheel go to Skyrim, labelled from the first context down its stack that maps them; all of them
     while a Skyrim menu is open; T and / stay Minecraft's otherwise; skills and map menus sent as Skyrim's whole frame.
-    6c-3 in progress (owner chose it, November 20; branch `inventory-3d-item`; 0.75 failed, 0.76 backdrop, 0.77 sky over the menus, 0.78 no item, 0.79 and 0.80 diagnostics, test 1 below): the item menus'
+    6c-3 in progress (owner chose it, November 20; branch `inventory-3d-item`; 0.75 failed, 0.76 backdrop, 0.77 sky over the menus, 0.78 no item, 0.79 to 0.81 diagnostics, test 1 below): the item menus'
     3D item (Inventory3DManager::Render, Address Library 50882 / 51755) drawn into the picture like the menus. Open: typed text in menus; Skyrim's menu sounds
     wait in its stopped audio engine and all play when Skyrim comes to the front (to settle when its sounds play in
     Minecraft). The spell crash waits for combat (owner, November 20).
@@ -145,7 +145,8 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6c-3 second look-inside run (plugin 0.80; behaves like 0.78, no item).** Same test (I, select the fur boots, wait 2 s);
+1. [ ] **6c-3 third look-inside run (plugin 0.81; behaves like 0.78).** Same test (I, select the fur boots, wait 2 s); now
+   triggered by a loaded item model (0.79 and 0.80 logged before an item was chosen). 0.80:
    it checks all 128 input slots and every draw kind. 0.79: the first 8 slots held no item. 0.79 saved the images
    the item paste reads (item-input-N.png). 0.78: no sky, but no item (the item is not drawn in Render: one full-screen paste).
    0.77: boots right, but Skyrim's sky covered the menus above its

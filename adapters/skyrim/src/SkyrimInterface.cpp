@@ -241,7 +241,9 @@ namespace SkyrimInterface
 
 		void DumpItemInputs(ID3D11DeviceContext* a_ctx)
 		{
-			gDumpItemInputs = false;
+			static int draw = 0;  // every draw of the drawing being examined: files item-input-d<draw>-<slot>.png
+			++draw;
+			SKSE::log::info("Skyrim interface: draw {} of the item drawing (writing to the {}):", draw, gItemSwapNow ? "item picture" : "target Skyrim bound");
 			constexpr int kSlots = D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT;  // all 128 (0.79 looked at 8: no item there)
 			ID3D11ShaderResourceView* srvs[kSlots] = {};
 			a_ctx->PSGetShaderResources(0, kSlots, srvs);
@@ -256,7 +258,7 @@ namespace SkyrimInterface
 					SKSE::log::info("Skyrim interface: the item paste reads slot {}: {:X} {}x{} format {}, {} mips, bind flags {:X}{}", i,
 						reinterpret_cast<std::uintptr_t>(resource) & 0xFFFFFF, desc.Width, desc.Height, static_cast<int>(desc.Format), desc.MipLevels, desc.BindFlags,
 						resource == gBackBuffer ? " (the screen)" : "");
-					DumpTexture(a_ctx, texture, desc, std::format("item-input-{}.png", i));
+					DumpTexture(a_ctx, texture, desc, std::format("item-input-d{}-{}.png", draw, i));
 					texture->Release();
 				}
 				if (resource) resource->Release();
@@ -283,7 +285,7 @@ namespace SkyrimInterface
 		void ItemDraw(ID3D11DeviceContext* a_this, UINT a_size, F&& a_draw, const char* a_kind = "")
 		{
 			NoteItemDraw(a_size, a_kind);
-			if (gInItem > 0 && gItemSwapNow && gDumpItemInputs) DumpItemInputs(a_this);
+			if (gInItem > 0 && gDumpItemInputs) DumpItemInputs(a_this);  // every draw of the examined drawing
 			if (gInItem > 0 && gItemSwapNow && a_size <= kFullScreenDraw) {
 				gSetTargets(a_this, gItemTargets, gItemOrig, gItemDsv);
 				a_draw();
@@ -429,15 +431,26 @@ namespace SkyrimInterface
 			gItemBindDraws.clear();
 			gItemBindSizes.clear();
 			gItemBindCount = 0;
+			const auto& models = a_this->GetRuntimeData().loadedModels;
+			const bool  hasItem = !models.empty() && models[0].spModel;
+			if (hasItem && !gItemBindsLogged) gDumpItemInputs = true;  // list and save what this drawing reads
 			++gInItem;
 			HookedSetTargets(gContext, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, before, dsv);
 			gRenderItem(a_this);
 			--gInItem;
 			gItemSwapNow = false;
+			gDumpItemInputs = false;
 			gSetTargets(gContext, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, before, dsv);  // what Skyrim had bound
 			for (auto*& rtv : before) SafeRelease(rtv);
 			SafeRelease(dsv);
-			if (!gItemBindsLogged) gLastItemBinds = ItemBindsText();
+			// Step 6c-3 diagnostics: once per visit, from the first drawing with an item model loaded (0.79 and 0.80 logged at a
+			// fixed second after the inventory opened, before an item was chosen).
+			if (hasItem && !gItemBindsLogged) {
+				gLastItemBinds = ItemBindsText();
+				gItemBindsLogged = true;
+				if (!gItemChecked) gWantItemCheck = true;  // and the check picture from this moment
+				SKSE::log::info("Skyrim interface: first drawing with an item model loaded bound: {}", gLastItemBinds);
+			}
 		}
 
 		// Laying the item picture onto ours: a pixel the item drew (any colour) is solid; untouched pixels stay clear. The item's
@@ -785,7 +798,6 @@ float4 PSMain(float4 pos : SV_Position) : SV_Target {
 					gItemChecked = true;
 					SKSE::log::info("Skyrim interface: inventory 3D item: drawn {} times so far; the last drawing bound: {}", gItemRenders.load(), gLastItemBinds);
 					gItemBindsLogged = true;
-					gDumpItemInputs = true;  // the next item drawing lists and saves what its paste reads
 					Check(dst, gW, gH, "interface-check-inventory.png");
 				}
 			}
@@ -875,7 +887,6 @@ float4 PSMain(float4 pos : SV_Position) : SV_Target {
 			// Step 6c-3 check: once per visit, a second after the inventory opens (its item has loaded by then).
 			if (ui->IsMenuOpen(RE::InventoryMenu::MENU_NAME)) {
 				if (gInventorySince == Clock::time_point{}) gInventorySince = Clock::now();
-				if (!gItemChecked && Clock::now() - gInventorySince > std::chrono::seconds(1)) gWantItemCheck = true;
 			} else {
 				gInventorySince = {};
 			}
