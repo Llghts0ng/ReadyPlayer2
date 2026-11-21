@@ -351,13 +351,15 @@ namespace SkyrimInterface
 
 		void STDMETHODCALLTYPE HookedSetTargets(ID3D11DeviceContext* a_this, UINT a_count, ID3D11RenderTargetView* const* a_rtvs, ID3D11DepthStencilView* a_dsv)
 		{
-			// Inside the item's drawing: screen-sized targets that are not the screen itself (the 3D scene it draws the item into)
-			// go to the item picture; the screen itself is left alone (Skyrim's final copy of that scene, world included, owner's
-			// test of 0.75: swapping everything put Skyrim's whole world view, solid, over the menus).
+			// Inside the item's drawing (Inventory3DManager::Render), measured with an item loaded (0.81): Skyrim draws the item's
+			// geometry straight onto the screen, binding the screen plus a second target (one draw of 3,057 indices for the fur
+			// boots, reading the boots' own textures); then screen-wide passes read the screen (now with the item) and the depth
+			// buffer, write to other screen-sized targets (one of them fills Skyrim's sky), and paste the result back onto the
+			// screen. So only multi-target binds of the screen go to the item picture, and in them only real geometry (ItemDraw
+			// sends full-screen draws of 6 corners or fewer to the screen). Owner's tests 0.75 to 0.78: taking the other passes
+			// brought in Skyrim's whole world view, its world backdrop, a helper image, or its sky.
 			if (gInItem > 0 && gCapturing && a_this == gContext && a_count >= 1 && a_rtvs) {
-				// Only the pass that binds several targets (colour plus a second one: the item's own geometry). Owner's test of 0.76:
-				// taking the one-target passes too put Skyrim's world backdrop and a two-channel helper image (green patches) in.
-				const bool swap = a_count >= 2 && IsScreenTarget(a_rtvs[0]) && !IsBackBuffer(a_rtvs[0]) && gItemRtv;
+				const bool swap = a_count >= 2 && IsBackBuffer(a_rtvs[0]) && gItemRtv;
 				NoteItemBind(a_rtvs[0], a_count, swap);
 				gItemSwapNow = swap;
 				if (swap) {
