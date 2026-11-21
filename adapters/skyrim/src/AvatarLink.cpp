@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 25;  // 25: mouse buttons and wheel in the drive, kDragonMenu (6c-2); 24: the Dragonborn's Skyrim interface picture, Skyrim -> Minecraft (6c-1); 23: the visit carries Skyrim's camera position; its slot 0x200, drive at +0x100 (camera parity); 22: the Dragonborn's live appearance file with his pose (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up as he walks, kTerrainDrop (5d-7c); 19: Minecraft's keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for Minecraft's player (5d-7b); 17: terrain
+		constexpr std::uint32_t kVersion = 26;  // 26: the mob table, Minecraft -> Skyrim (6d-1); 25: mouse buttons and wheel in the drive, kDragonMenu (6c-2); 24: the Dragonborn's Skyrim interface picture, Skyrim -> Minecraft (6c-1); 23: the visit carries Skyrim's camera position; its slot 0x200, drive at +0x100 (camera parity); 22: the Dragonborn's live appearance file with his pose (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up as he walks, kTerrainDrop (5d-7c); 19: Minecraft's keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for Minecraft's player (5d-7b); 17: terrain
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header
@@ -98,7 +98,11 @@ namespace AvatarLink
 		// (control word, frames at +8, slot headers from +0x40), in the other direction. Skyrim's back slot starts at 1, Minecraft's front at 2.
 		constexpr std::uint64_t kOffSkyUiCtl = (kOffDragonVisit + kDragonVisitBytes + 0xFFF) & ~0xFFFull;
 		constexpr std::uint64_t kOffSkyUiPixels = kOffSkyUiCtl + 0x1000;
-		constexpr std::uint64_t kMappingBytes = kOffSkyUiPixels + 3 * kOverlaySlotBytes;
+		// Step 6d-1 (version 26): the mob table (Minecraft -> Skyrim): u32 sequence (odd while being written), u32 count, u32 frame, then
+		// McMob records from +0x40.
+		constexpr std::uint64_t kOffMobs = kOffSkyUiPixels + 3 * kOverlaySlotBytes, kMobBytes = 0x4000;
+		static_assert(0x40 + sizeof(McMob) * kMaxMobs <= kMobBytes);
+		constexpr std::uint64_t kMappingBytes = kOffMobs + kMobBytes;
 		struct InputEntry
 		{
 			std::uint16_t type, code;
@@ -251,6 +255,7 @@ namespace AvatarLink
 		std::memset(gView + kOffCollision, 0, kColData);
 		std::memset(gView + kOffDragonVisit, 0, kDragonVisitBytes);
 		std::memset(gView + kOffSkyUiCtl, 0, 0x1000);
+		std::memset(gView + kOffMobs, 0, 0x40);
 		auto* h = Head();
 		h->skyrimPid = ::GetCurrentProcessId();
 		h->skyrimHeartbeatMs = ::GetTickCount64();
@@ -395,6 +400,29 @@ namespace AvatarLink
 		auto state = std::atomic_ref<std::uint32_t>(*reinterpret_cast<std::uint32_t*>(gView + kOffSkyUiCtl));
 		gSkyUiBack = state.exchange(gSkyUiBack | static_cast<std::uint32_t>(kOverlayDirty), std::memory_order_acq_rel) & 3;
 		std::atomic_ref<std::uint64_t>(*reinterpret_cast<std::uint64_t*>(gView + kOffSkyUiCtl + 8)).fetch_add(1, std::memory_order_relaxed);
+	}
+
+	bool ReadMobs(std::vector<McMob>& a_out)
+	{
+		if (!gView) return false;
+		auto* base = gView + kOffMobs;
+		auto  seq = std::atomic_ref<std::uint32_t>(*reinterpret_cast<std::uint32_t*>(base));
+		for (int attempt = 0; attempt < 3; ++attempt) {
+			const auto s1 = seq.load(std::memory_order_acquire);
+			if (s1 == 0) return false;
+			if (s1 & 1) continue;
+			std::uint32_t count = 0;
+			std::memcpy(&count, base + 4, 4);
+			count = (std::min)(count, kMaxMobs);
+			a_out.resize(count);
+			if (count) std::memcpy(a_out.data(), base + 0x40, sizeof(McMob) * count);
+			std::atomic_thread_fence(std::memory_order_acquire);
+			if (seq.load(std::memory_order_relaxed) == s1) {
+				for (auto& m : a_out) m.name[sizeof(m.name) - 1] = '\0';
+				return true;
+			}
+		}
+		return false;
 	}
 
 	void RequestTerrain(std::uint32_t a_request)

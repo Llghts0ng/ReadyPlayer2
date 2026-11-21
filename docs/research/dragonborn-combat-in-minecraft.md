@@ -1,6 +1,6 @@
 # The Dragonborn's combat in Minecraft (research, November 20, 2026)
 
-Status: PROPOSED plan (Claude Code), waiting for the owner's confirmation. Builds on master design 4.11 (translation, home
+Status: DECIDED (owner confirmed the plan, November 20, 2026: "go ahead"). Builds on master design 4.11 (translation, home
 authority), 4.12 (damage and death across worlds) and principle 5 (the avatar keeps its home game's attack pace and
 abilities; the world sets terrain and damage units).
 

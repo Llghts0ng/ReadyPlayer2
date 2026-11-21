@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 25;  // 25: our mouse buttons and wheel in the drive, DV_MENU (6c-2); 24: the Dragonborn's Skyrim interface picture, Skyrim -> us (6c-1); 23: the visit carries Skyrim's camera position, slot 0x200, drive at +0x100 (camera parity); 22: Skyrim's pose carries its live appearance file (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up, REN_TERRAIN_DROP (5d-7c); 19: our keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for our player (5d-7b); 17: terrain (5d-7a)
+	public static final int VERSION = 26;  // 26: the mob table, us -> Skyrim (6d-1); 25: our mouse buttons and wheel in the drive, DV_MENU (6c-2); 24: the Dragonborn's Skyrim interface picture, Skyrim -> us (6c-1); 23: the visit carries Skyrim's camera position, slot 0x200, drive at +0x100 (camera parity); 22: Skyrim's pose carries its live appearance file (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up, REN_TERRAIN_DROP (5d-7c); 19: our keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for our player (5d-7b); 17: terrain (5d-7a)
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -134,7 +134,12 @@ public final class AvatarProto {
 	// rows top-down) in the other direction. Skyrim's back slot starts at 1, our front at 2.
 	public static final long OFF_SKY_UI_CTL = (OFF_DRAGON_VISIT + DRAGON_VISIT_BYTES + 0xFFF) & ~0xFFFL;
 	public static final long OFF_SKY_UI_PIXELS = OFF_SKY_UI_CTL + 0x1000;
-	public static final long MAPPING_BYTES = OFF_SKY_UI_PIXELS + 3 * OVERLAY_SLOT_BYTES;
+	// Step 6d-1 (version 26), ours for Skyrim: the mobs near the visiting Dragonborn, every tick (sequence rule as the visit state):
+	// u32 sequence, u32 count, u32 frame, then records of MOB_BYTES from +0x40: i32 id, u32 flags (MOB_HOSTILE), f64 x, y, z (feet),
+	// f32 yaw, width, height, health, maxHealth, u32 pad, 40 bytes of name (UTF-8, NUL-ended).
+	public static final long OFF_MOBS = OFF_SKY_UI_PIXELS + 3 * OVERLAY_SLOT_BYTES, MOB_TABLE_BYTES = 0x4000;
+	public static final int MOB_BYTES = 96, MAX_MOBS = 64, MOB_HOSTILE = 1;
+	public static final long MAPPING_BYTES = OFF_MOBS + MOB_TABLE_BYTES;
 
 	public static final int REN_PAD = 0;
 	public static final int REN_ATLAS = 1;    // u32 width, height + RGBA8 pixels (the block and item atlas, texture 0)

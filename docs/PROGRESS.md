@@ -36,7 +36,8 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 0.74 (branch `dragonborn-real-character`, from `minecraft-terrain`), avatar link 25, Minecraft mod 0.3.0 (Minecraft 26.3), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 0.87 (branch `dragonborn-combat`, from `minecraft-shaders`, from `inventory-3d-item`, from
+  `main`), avatar link 26, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -82,7 +83,7 @@ Step 5 (avatar rendering):
     taken from its own geometry pass onto the screen (inside Inventory3DManager::Render) into a picture of its own and laid
     on with Skyrim's coverage; TAA jitter off while it is drawn. Accepted for now (owner): edge pixels shimmer a little.
     6c-3b PASSED (owner, November 20: "looks great first pass"; plugin 0.85): spells and shouts in the magic menu. Interface
-    plan done. NEXT (owner, November 20): combat before perfecting lighting; plan written, waiting for the owner:
+    plan done. NEXT (owner, November 20): combat before perfecting lighting; plan DECIDED ("go ahead"); 6d-1 built:
     `docs/research/dragonborn-combat-in-minecraft.md` (branch `dragonborn-combat`).
     (combat recommended). Open: typed text in menus; Skyrim's menu sounds
     wait in its stopped audio engine and all play when Skyrim comes to the front (to settle when its sounds play in
@@ -126,7 +127,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **Combat plan:** owner reads `docs/research/dragonborn-combat-in-minecraft.md` and confirms or changes it.
+1. [ ] **6d-1, stand-ins for mobs (plugin 0.87, link 26; both parts rebuilt; the importer re-made our plugin).** J, click
+   Minecraft's window, stand close to a mob (a cow, a zombie at night or from a spawn egg) and look at it: Skyrim's crosshair
+   should name it ("Talk Cow" or similar; the word before it may be odd). Shift+J: invisible people appear where the mobs
+   are, sized like them, following them. I read the log ("Minecraft mobs").
 2. [ ] **Shaders, Steve with shaders on.** Y, then `/bridge portal skyrim`: Minecraft's HUD over Skyrim, Steve drawn in Skyrim.
    Owner (November 20): Steve's first-person hand does not show in Skyrim (bug, noted; maybe the shaders).
    Done (owner, November 20): Dragonborn smooth, skin shaded, shadow right ("looks good"). Earlier: 0.86 skin PASSED; his

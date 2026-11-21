@@ -279,6 +279,43 @@ public final class AvatarLink {
 		return shm;
 	}
 
+	// --- Step 6d-1: the mobs near the visiting Dragonborn (us -> Skyrim) -------------------------------------------------
+
+	/** One mob for Skyrim's stand-ins. */
+	public record Mob(int id, boolean hostile, double x, double y, double z, float yaw, float width, float height, float health, float maxHealth, String name) {}
+
+	/** Writes the mob table (Skyrim keeps an invisible stand-in for each; adapters/skyrim/src/McMobs.cpp). */
+	public static void writeMobs(java.util.List<Mob> mobs, int frame) {
+		MemorySegment s = shm;
+		if (s == null) return;
+		long b = OFF_MOBS;
+		int count = Math.min(mobs.size(), MAX_MOBS);
+		int seq = s.get(JAVA_INT, b);
+		INT.setRelease(s, b, seq + 1);
+		s.set(JAVA_INT, b + 4, count);
+		s.set(JAVA_INT, b + 8, frame);
+		for (int i = 0; i < count; i++) {
+			Mob m = mobs.get(i);
+			long r = b + 0x40 + (long) i * MOB_BYTES;
+			s.set(JAVA_INT, r, m.id());
+			s.set(JAVA_INT, r + 4, m.hostile() ? MOB_HOSTILE : 0);
+			s.set(JAVA_DOUBLE, r + 8, m.x());
+			s.set(JAVA_DOUBLE, r + 16, m.y());
+			s.set(JAVA_DOUBLE, r + 24, m.z());
+			s.set(JAVA_FLOAT, r + 32, m.yaw());
+			s.set(JAVA_FLOAT, r + 36, m.width());
+			s.set(JAVA_FLOAT, r + 40, m.height());
+			s.set(JAVA_FLOAT, r + 44, m.health());
+			s.set(JAVA_FLOAT, r + 48, m.maxHealth());
+			s.set(JAVA_INT, r + 52, 0);
+			byte[] name = m.name().getBytes(StandardCharsets.UTF_8);
+			int n = Math.min(name.length, 39);
+			MemorySegment.copy(MemorySegment.ofArray(name), 0, s, r + 56, n);
+			s.set(JAVA_BYTE, r + 56 + n, (byte) 0);
+		}
+		INT.setRelease(s, b, seq + 2);
+	}
+
 	// --- Step 6c-1: the Dragonborn's Skyrim interface (Skyrim -> us; the same triple buffer, the other way) ------------
 
 	/** A picture of Skyrim's interface: its pixels are at {@code offset} in {@link #segment()} (RGBA8, premultiplied, top-down). */

@@ -30,6 +30,7 @@
 #include "DragonbornControls.h"
 #include "McSpace.h"
 #include "McWater.h"
+#include "McMobs.h"
 
 #include "RE/H/hkpCapsuleShape.h"
 #include "RE/H/hkpConvexVerticesShape.h"
@@ -870,6 +871,7 @@ namespace McBlockCollision
 		{
 			RemoveAll();
 			McWater::Clear();
+			McMobs::Clear();
 			SetJump(false);
 			FitBody(a_player, false);
 			{
@@ -967,6 +969,7 @@ namespace McBlockCollision
 					if (!gShifting) ReadMessages(a_player, true);
 					Maintain(a_player);
 					McWater::Update(a_player);
+					McMobs::Update(a_player);  // step 6d-1: stand-ins for the mobs near him
 					// Re-centring: finish a copy that is ready, or start one when he is far from the space's centre.
 					if (gShifting) {
 						if (FinishShift(a_player)) Maintain(a_player);  // the step assist's box list at the new anchor this frame already
@@ -1095,6 +1098,15 @@ namespace McBlockCollision
 			}
 		};
 	}
+
+	bool McToSpace(double a_x, double a_y, double a_z, RE::NiPoint3& a_out)
+	{
+		if (gState != State::kIn) return false;
+		a_out = McSpace::McToSky(a_x - gStart.anchorX, a_y - gStart.anchorY, a_z - gStart.anchorZ);
+		return true;
+	}
+
+	bool BoxesVisible() { return gBoxesVisible; }
 
 	void PublishVisit()
 	{

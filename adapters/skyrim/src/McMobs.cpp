@@ -1,0 +1,143 @@
+// Step 6d-1 (plan: docs/research/dragonborn-combat-in-minecraft.md, confirmed by the owner, November 20, 2026): the mirror of
+// Steve's combat. Minecraft lists the mobs near the visiting Dragonborn every tick (the mob table in the avatar link); here
+// each gets an invisible stand-in actor at the same place in the space cell, so Skyrim's own combat can hit it with its own
+// reach, timing, perks, arrows and spells (his hits reach Minecraft in step 6d-2).
+//
+// A stand-in is our plugin's plain NPC (RP2_MinecraftMobStandIn, made by the importer): it never acts by itself (AI off) and
+// is moved, turned and sized to its mob every frame; it carries the mob's name and its health share, so Skyrim's own
+// crosshair name and enemy health bar show the Minecraft mob. Its body is hidden (not drawn; its collision stays, so hits
+// still land), shown with the terrain boxes (Shift+J) for tests.
+
+#include "McMobs.h"
+
+#include <unordered_set>
+
+#include "AvatarLink.h"
+#include "McBlockCollision.h"
+
+namespace McMobs
+{
+	namespace
+	{
+		using Clock = std::chrono::steady_clock;
+		constexpr RE::FormID       kStandInLocalId = 0xE00;  // importer: MobStandIn.StandInId
+		constexpr std::string_view kPlugin = "ReadyPlayer2.esl";
+		constexpr float            kHumanHeightBlocks = 1.8f;  // a scale-1 Skyrim person is about 1.8 blocks tall
+		constexpr int              kCreatePerFrame = 4;
+
+		struct StandIn
+		{
+			RE::ObjectRefHandle ref;
+			std::string         name;
+			bool                setUp = false;  // AI off, name and size given (once its 3D has loaded)
+		};
+		std::unordered_map<std::int32_t, StandIn> gStandIns;
+		std::vector<AvatarLink::McMob>            gMobs;
+		Clock::time_point                         gNextReport{};
+		int                                       gCreated = 0, gRemoved = 0, gRefused = 0;
+
+		RE::TESNPC* Base()
+		{
+			static RE::TESNPC* base = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESNPC>(kStandInLocalId, kPlugin);
+			return base;
+		}
+
+		void Remove(StandIn& a_s)
+		{
+			if (auto ref = a_s.ref.get()) {
+				ref->Disable();
+				ref->SetDelete(true);
+			}
+			++gRemoved;
+		}
+
+		// The stand-in's health share follows its mob's, so Skyrim's enemy health bar shows the Minecraft mob's health. Never
+		// below 1 point (it must not die by Skyrim's rules; Minecraft decides deaths).
+		void FollowHealth(RE::Actor* a_actor, const AvatarLink::McMob& a_mob)
+		{
+			auto*       av = a_actor->AsActorValueOwner();
+			const float max = av->GetPermanentActorValue(RE::ActorValue::kHealth);
+			if (max <= 0.0f || a_mob.maxHealth <= 0.0f) return;
+			const float target = std::max(1.0f, max * std::clamp(a_mob.health / a_mob.maxHealth, 0.0f, 1.0f));
+			const float now = av->GetActorValue(RE::ActorValue::kHealth);
+			if (target > now + 0.01f) av->RestoreActorValue(RE::ActorValue::kHealth, target - now);
+			else if (target < now - 0.01f) av->DamageActorValue(RE::ActorValue::kHealth, now - target);
+		}
+	}
+
+	void Update(RE::PlayerCharacter* a_player)
+	{
+		AvatarLink::ReadMobs(gMobs);  // when nothing new could be read, the last list stays
+		auto* base = Base();
+		if (!base) {
+			static bool warned = false;
+			if (!warned) {
+				warned = true;
+				SKSE::log::error("Minecraft mobs: the stand-in record is missing from {}; run the importer (--only blocks)", kPlugin);
+			}
+			return;
+		}
+		std::unordered_set<std::int32_t> seen;
+		int                              created = 0;
+		const bool                       show = McBlockCollision::BoxesVisible();
+		for (const auto& mob : gMobs) {
+			RE::NiPoint3 pos;
+			if (!McBlockCollision::McToSpace(mob.x, mob.y, mob.z, pos)) return;  // not on Minecraft's terrain (yet)
+			seen.insert(mob.id);
+			const RE::NiPoint3 angle{ 0.0f, 0.0f, (mob.yaw - 180.0f) / 57.2957795f };  // McSpace::HeadingToMcYaw, inverted
+			auto               it = gStandIns.find(mob.id);
+			if (it == gStandIns.end()) {
+				if (created >= kCreatePerFrame) continue;  // a few a frame; the rest next frames
+				const auto handle = RE::TESDataHandler::GetSingleton()->CreateReferenceAtLocation(base, pos, angle, a_player->GetParentCell(), nullptr, nullptr,
+					nullptr, {}, false, true);  // not persistent
+				if (!handle) {
+					++gRefused;
+					continue;
+				}
+				++created;
+				++gCreated;
+				it = gStandIns.emplace(mob.id, StandIn{ handle, mob.name, false }).first;
+			}
+			auto ref = it->second.ref.get();
+			auto* actor = ref ? ref->As<RE::Actor>() : nullptr;
+			if (!actor) continue;
+			actor->SetPosition(pos, true);
+			actor->SetAngle(angle);
+			if (!it->second.setUp && actor->Is3DLoaded()) {
+				it->second.setUp = true;
+				actor->EnableAI(false);
+				actor->SetDisplayName(RE::BSFixedString(mob.name), true);
+				actor->SetScale(std::clamp(mob.height / kHumanHeightBlocks, 0.2f, 4.0f));
+			}
+			if (auto* node = actor->Get3D()) node->CullNode(!show);
+			FollowHealth(actor, mob);
+		}
+		for (auto it = gStandIns.begin(); it != gStandIns.end();) {
+			if (seen.contains(it->first)) {
+				++it;
+				continue;
+			}
+			Remove(it->second);
+			it = gStandIns.erase(it);
+		}
+		if (Clock::now() >= gNextReport) {
+			gNextReport = Clock::now() + std::chrono::seconds(5);
+			std::string names;
+			for (const auto& mob : gMobs) {
+				if (names.size() > 200) break;
+				names += (names.empty() ? "" : ", ") + std::string(mob.name);
+			}
+			SKSE::log::info("Minecraft mobs, last 5 s: {} near him ({}), {} stand-ins; {} made, {} removed, {} refused", gMobs.size(), names.empty() ? "none" : names,
+				gStandIns.size(), std::exchange(gCreated, 0), std::exchange(gRemoved, 0), std::exchange(gRefused, 0));
+		}
+	}
+
+	void Clear()
+	{
+		for (auto& [id, s] : gStandIns) Remove(s);
+		if (!gStandIns.empty()) SKSE::log::info("Minecraft mobs: {} stand-ins removed (the visit ended)", gStandIns.size());
+		gStandIns.clear();
+		gMobs.clear();
+		gRemoved = 0;
+	}
+}

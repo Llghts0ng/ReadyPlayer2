@@ -120,6 +120,23 @@ namespace AvatarLink
 	std::uint8_t* SkyUiBackSlot();  // where the next picture goes (kOverlaySlotBytes); nullptr without the link
 	void          PublishSkyUi(std::uint32_t a_width, std::uint32_t a_height, std::uint64_t a_frameId);
 
+	// Step 6d-1 (version 26), Minecraft -> Skyrim: the mobs near the visiting Dragonborn, every tick (newest only, sequence rule
+	// as the visit state). Skyrim keeps an invisible stand-in for each so its own combat can hit them (McMobs.cpp).
+	constexpr std::uint32_t kMaxMobs = 64;
+	struct McMob
+	{
+		std::int32_t  id;               // Minecraft's entity id (stable while it exists)
+		std::uint32_t flags;            // bit 0: hostile to players
+		double        x, y, z;          // feet, Minecraft coordinates
+		float         yaw;              // Minecraft degrees (body)
+		float         width, height;    // blocks
+		float         health, maxHealth;
+		std::uint32_t pad;
+		char          name[40];         // shown name, UTF-8, NUL-ended
+	};
+	static_assert(sizeof(McMob) == 96);
+	bool ReadMobs(std::vector<McMob>& a_out);  // false: nothing consistent to read (keep the last list)
+
 	// --- Step 5e-1: being Steve in Skyrim ---
 	void SetSkyrimFront(bool a_front);  // Skyrim is (or is no longer) the front window
 	void SetViewport(std::uint32_t a_width, std::uint32_t a_height);  // Skyrim's picture size: Minecraft draws its HUD at it
