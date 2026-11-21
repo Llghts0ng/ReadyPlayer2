@@ -104,18 +104,18 @@ Step 5 (avatar rendering):
     HUD, Loading, Fader and spinner menus caught). 6c-2 PASSED (owner, November 20: "All passed"; plugin 0.74): every key,
     the mouse buttons and wheel go to Skyrim, labelled from the first context down its stack that maps them; all of them
     while a Skyrim menu is open; T and / stay Minecraft's otherwise; skills and map menus sent as Skyrim's whole frame.
-    6c-3 in progress (owner chose it, November 20; branch `inventory-3d-item`; 0.75 failed, 0.76 backdrop, 0.77 sky over the menus, 0.78 no item, 0.79 to 0.81 diagnostics, 0.82 close, 0.83 looks great but jitters, 0.84 untested, test 1 below): the item menus'
-    3D item (Inventory3DManager::Render, Address Library 50882 / 51755) drawn into the picture like the menus. Open: typed text in menus; Skyrim's menu sounds
+    6c-3 PASSED (owner, November 20: "looks great"; branch `inventory-3d-item`, plugin 0.84): the item menus' 3D item is
+    taken from its own geometry pass onto the screen (inside Inventory3DManager::Render) into a picture of its own and laid
+    on with Skyrim's coverage; TAA jitter off while it is drawn. Accepted for now (owner): edge pixels shimmer a little.
+    Interface plan done. NEXT: owner chooses (combat recommended). Open: typed text in menus; Skyrim's menu sounds
     wait in its stopped audio engine and all play when Skyrim comes to the front (to settle when its sounds play in
     Minecraft). The spell crash waits for combat (owner, November 20).
   - [ ] BUG (owner, November 20): Skyrim crashed pressing J with a spell in his hands (fire spell art adds 17 effect
     nodes to the pose walk: MagicRight, emitters). Log stops at the move into the space cell, before the interface turns
     on. Crash Logger installed in the test copy (owner allowed, November 20; `third_party/crashlogger.md`). Owner: look into it
     with combat, after the menus.
-  - [x] 5d-6b PASSED (owner, November 20): skin, face and hair coloured as Skyrim colours them, baked into the file (skin
-    tint and face formulas from Skyrim's shader as reproduced by Community Shaders, `GlbWriter.h`; the face's tint picture
-    copied from the graphics card with DirectXTex). Normal maps later. Then appearance descriptions and samplers for worn items
-    (Skyrim armour first); shared surfaces and controls vocabularies (spec section 8).
+  - Later for his look (after 5d-6b, passed): appearance descriptions and samplers for worn items (Skyrim armour first);
+    shared surfaces and controls vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
   using the launcher's Java (today it needs the project's JDK).
 - [ ] 5e-3. Steve's footsteps fix: owner test 1.
@@ -145,25 +145,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6c-3 still item (plugin 0.84).** 0.83: "looks great", but items jitter a little (Skyrim: still). 0.84 turns off the
-   sub-pixel camera shift (TAA jitter) while the item is drawn. Same test: I, turn an item, watch it stand still.
-   0.82 PASSED in the main (owner: "pretty close": item alone, no sky); dark fringes and
-   streaks remained. 0.83 uses Skyrim's own coverage at the edges. Same test: I, look at a few items. Expected:
-   the item alone over Minecraft (no sky, no Skyrim world). 0.81 found the item drawn straight onto the screen. 0.81 was
-   triggered by a loaded item model (0.79 and 0.80 logged before an item was chosen). 0.80:
-   it checks all 128 input slots and every draw kind. 0.79: the first 8 slots held no item. 0.79 saved the images
-   the item paste reads (item-input-N.png). 0.78: no sky, but no item (the item is not drawn in Render: one full-screen paste).
-   0.77: boots right, but Skyrim's sky covered the menus above its
-   horizon (a full-screen sky fill in the item's own pass) and purple patches; 0.78 sends draws of 6 corners or fewer in that
-   pass to Skyrim's own target. 0.76: the item appeared, but with Skyrim's world backdrop and
-   green patches (one-target passes taken too); 0.77 takes only the two-target pass. 0.75 put Skyrim's whole world view over the
-   menus (the item's drawing ends with a full-screen copy of its 3D scene); 0.76 catches only the scene, in a picture of its own. RP2 1, 2 and 3, J in Skyrim, click
-   Minecraft's window, I, pick a few items (a sword, armour, a potion), and turn one with the mouse. Expected: the turning item
-   in the middle as in Skyrim. Say if it is missing, a dark box, or see-through; I read the logs and the check picture.
-2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.

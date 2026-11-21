@@ -223,6 +223,15 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     movement is button 0xA (Look in gameplay, Cursor in item menus, favourites, map and the cursor context); the inventory's
     own context maps nothing, so an injected button's label must come from the first context down the stack that maps it.
 
+41. **The inventory's 3D item (6c-3, plugin 0.75 to 0.84):** `Inventory3DManager::Render` (Address Library 50882 / 51755)
+    draws the item's geometry straight onto the screen in a bind of the screen plus a second target (one draw of thousands
+    of indices), then runs full-screen passes (reading the screen and depth) into other screen-sized targets, one of which
+    fills Skyrim's sky, and pastes the result back onto the screen. Take only multi-target binds of the screen, and in them
+    only draws of more than 6 corners (`SkyrimInterface.cpp`); every other choice brought in the world, the sky or a
+    helper image. Diagnose only with an item loaded (`loadedModels[0].spModel`): records taken a fixed time after the menu
+    opened had no item and misled two runs. TAA jitter is turned off during Render (`haltonSequence`); edge pixels still
+    shimmer a little (accepted by the owner).
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;
