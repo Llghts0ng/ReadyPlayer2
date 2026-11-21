@@ -116,6 +116,63 @@ namespace DragonbornExporter
 			for (int i = 0; i < 3; ++i) a_out[i] = kSign[i] * a_n[kPerm[i]];
 		}
 
+		// A triangle's face direction (glTF space, front faces counter-clockwise), not normalised: its length is twice its area.
+		std::array<float, 3> FaceCross(const Glb::Primitive& a_prim, std::uint32_t a_a, std::uint32_t a_b, std::uint32_t a_c)
+		{
+			const float* p0 = &a_prim.positions[std::size_t(a_a) * 3];
+			const float* p1 = &a_prim.positions[std::size_t(a_b) * 3];
+			const float* p2 = &a_prim.positions[std::size_t(a_c) * 3];
+			const float  e1[3] = { p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2] };
+			const float  e2[3] = { p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2] };
+			return { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
+		}
+
+		// How well the vertex normals agree with their triangles' faces: mean dot product, near +1 when they are right
+		// (scripts/gltf-check prints the same number per material).
+		float NormalAgreement(const Glb::Primitive& a_prim)
+		{
+			double sum = 0.0;
+			int    count = 0;
+			for (std::size_t t = 0; t + 2 < a_prim.indices.size(); t += 3) {
+				auto f = FaceCross(a_prim, a_prim.indices[t], a_prim.indices[t + 1], a_prim.indices[t + 2]);
+				const float len = std::sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+				if (len < 1e-9f) continue;
+				for (int k = 0; k < 3; ++k) {
+					const float* n = &a_prim.normals[std::size_t(a_prim.indices[t + k]) * 3];
+					sum += (n[0] * f[0] + n[1] * f[1] + n[2] * f[2]) / len;
+					++count;
+				}
+			}
+			return count ? float(sum / count) : 1.0f;
+		}
+
+		// Smooth normals from the shape itself: each vertex gets the area-weighted sum of its triangles' faces, shared by every
+		// vertex at the same place (texture seams split vertices; without this they would show as lines).
+		void SmoothNormals(Glb::Primitive& a_prim)
+		{
+			const std::size_t n = a_prim.positions.size() / 3;
+			auto              key = [&](std::size_t v) {
+                const float* p = &a_prim.positions[v * 3];
+                auto         q = [](float x) { return std::int64_t(std::llround(double(x) * 20000.0)); };  // 0.05 mm
+                return std::tuple(q(p[0]), q(p[1]), q(p[2]));
+			};
+			std::map<std::tuple<std::int64_t, std::int64_t, std::int64_t>, std::array<double, 3>> sums;
+			for (std::size_t t = 0; t + 2 < a_prim.indices.size(); t += 3) {
+				const auto f = FaceCross(a_prim, a_prim.indices[t], a_prim.indices[t + 1], a_prim.indices[t + 2]);
+				for (int k = 0; k < 3; ++k) {
+					auto& s = sums[key(a_prim.indices[t + k])];
+					s[0] += f[0], s[1] += f[1], s[2] += f[2];
+				}
+			}
+			for (std::size_t v = 0; v < n; ++v) {
+				const auto   found = sums.find(key(v));
+				std::array<double, 3> s = found != sums.end() ? found->second : std::array<double, 3>{ 0.0, 1.0, 0.0 };
+				const double len = std::sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]);
+				if (len < 1e-12) s = { 0.0, 1.0, 0.0 };
+				for (int k = 0; k < 3; ++k) a_prim.normals[v * 3 + k] = float(len < 1e-12 ? s[k] : s[k] / len);
+			}
+		}
+
 		float Half(const std::uint8_t* a_p)
 		{
 			std::uint16_t h;
@@ -655,6 +712,14 @@ namespace DragonbornExporter
 				if (index >= vertexCount) index = 0;  // a bad triangle becomes a dot rather than an error
 			}
 			prim.indices = std::move(indices);
+			// Skyrim's skin (body, hands, head) is lit from a model-space normal map, so its vertices carry no usable normals
+			// (owner's test with shaders, November 20, 2026: skin glowed, evenly lit; gltf-check: those shapes' normals agreed
+			// with their faces about 0.0, the others 0.8 to 0.97). Such shapes get smooth normals made from their own shape.
+			if (const float agree = NormalAgreement(prim); agree < 0.5f) {
+				SmoothNormals(prim);
+				a_report.notes += fmt::format(" [{}: Skyrim's normals unusable (agreement {:.2f}, normal flag {}); smooth normals made from its shape]",
+					shapeName, agree, hasNormal ? "on" : "off");
+			}
 
 			// Material: texture, alpha, two-sided, hair colour and the mesh's own vertex colours.
 			Glb::Material material;

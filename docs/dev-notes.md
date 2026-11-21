@@ -244,6 +244,12 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     registered with Iris (`IrisApi.assignPipeline`, by reflection: Iris is only in the test client). Iris's public API is
     in its jar under `net/irisshaders/iris/api/v0` (read it with `javap` from the Gradle cache).
 
+44. **Skyrim skin has no usable vertex normals (November 20):** body, hands and head are lit by a model-space normal map,
+    so their vertex normals are meaningless (agreement with faces about 0.0). Anything that lights by vertex normals
+    (Iris; Minecraft too) needs normals made from the shape: `DragonbornExporter.cpp` replaces any shape's normals that
+    agree below 0.5. Check a file with `scripts\gltf-check.cmd` (prints "normals agree" per material; good is near +1).
+    The importer's `dragonborn.glb` has the same problem (-0.16 overall), if it is ever drawn again.
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;

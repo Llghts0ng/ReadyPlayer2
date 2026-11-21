@@ -91,7 +91,8 @@ Step 5 (avatar rendering):
 - [ ] **Shaders in Minecraft (owner, November 20: try now; branch `minecraft-shaders`):** Iris 1.11.7 + Sodium 0.9.2 in the
   test client only, with Complementary Reimagined r5.10 (`third_party/iris-sodium.md`). Startup check passed (pack loads,
   no mixin conflicts). Owner (November 20): shaders work and light him, but he looked blocky: fixed by drawing triangles
-  (`DragonbornRenderTypes`, registered with Iris as mob drawing; untested). Then: check the rest with shaders; then make him lit
+  (`DragonbornRenderTypes`, registered with Iris as mob drawing): smooth, but skin glowed: skin has no usable normals in
+  Skyrim's data (gltf-check: about 0.0 agreement), 0.86 makes smooth ones (untested). HUD and menus work with shaders. Then make him lit
   realistically (check for a darkness bug, then his Skyrim normal and shine maps as labPBR for the pack; PROPOSED).
   - Later for his look (after 5d-6b, passed): appearance descriptions and samplers for worn items (Skyrim armour first);
     shared surfaces and controls vocabularies (spec section 8).
@@ -124,7 +125,9 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **Shaders, smooth Dragonborn (Minecraft mod rebuilt; Iris and Complementary on).** Owner's first look: shaders work,
+1. [ ] **Shaders, Dragonborn's skin (plugin 0.86 and the Minecraft mod).** Triangles made him smooth but his skin glowed (Skyrim
+   keeps no normals for skin); 0.86 makes skin normals from its shape. Expected: face, arms and legs shaded like the armour.
+   Earlier: shaders work,
    he is lit, but blocky (Iris flattens quads); now drawn as triangles. J, look at his face and arms in daylight. Then the
    rest of the check: RP2 1, 2,
    3; open a world: shaders on? (K toggles them, outside a visit.) Then J: the Dragonborn drawn and lit, Skyrim's HUD, I
