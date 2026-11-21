@@ -251,6 +251,10 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     agree below 0.5. Check a file with `scripts\gltf-check.cmd` (prints "normals agree" per material; good is near +1).
     The importer's `dragonborn.glb` has the same problem (-0.16 overall), if it is ever drawn again.
 
+45. **Actors in the space cell (6d-1, owner's test of 0.87):** the space cell has no navmesh, so any actor whose AI runs
+    there path-finds into a crash (`MovementControllerNPC`, SkyrimSE.exe+0783642). Switch AI off right after creating
+    the actor (`EnableAI(false)`), never later. Crash reports: `Documents\My Games\Skyrim Special Edition\SKSE\crash-*.log`.
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;

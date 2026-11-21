@@ -101,11 +101,13 @@ namespace McMobs
 			auto ref = it->second.ref.get();
 			auto* actor = ref ? ref->As<RE::Actor>() : nullptr;
 			if (!actor) continue;
+			// AI off at once and every frame (owner's test of 0.87: two crashes in the stand-in's movement controller, running a
+			// default AI package that path-found in the space cell, which has no navmesh; AI was switched off only after its 3D loaded).
+			if (actor->IsAIEnabled()) actor->EnableAI(false);
 			actor->SetPosition(pos, true);
 			actor->SetAngle(angle);
 			if (!it->second.setUp && actor->Is3DLoaded()) {
 				it->second.setUp = true;
-				actor->EnableAI(false);
 				actor->SetDisplayName(RE::BSFixedString(mob.name), true);
 				actor->SetScale(std::clamp(mob.height / kHumanHeightBlocks, 0.2f, 4.0f));
 			}
