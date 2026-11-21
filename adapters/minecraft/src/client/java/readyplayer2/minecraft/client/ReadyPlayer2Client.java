@@ -31,6 +31,8 @@ public class ReadyPlayer2Client implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		// The Dragonborn's drawing mode (triangles, for smooth shading with Iris), registered with Minecraft's pipelines early.
+		readyplayer2.minecraft.client.dragonborn.DragonbornRenderTypes.TRIANGLES_CUTOUT.getLocation();
 		KeyMapping shoutKey = KeyMappingHelper.registerKeyMapping(
 				new KeyMapping("key.readyplayer2.shout", InputConstants.Type.KEYBOARD, InputConstants.KEY_Z, CATEGORY));
 

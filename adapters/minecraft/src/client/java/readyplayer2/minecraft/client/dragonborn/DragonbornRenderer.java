@@ -3,7 +3,6 @@ package readyplayer2.minecraft.client.dragonborn;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import org.joml.Matrix4f;
 
 /**
@@ -42,15 +41,15 @@ public final class DragonbornRenderer {
 		poseStack.rotateDegrees(Axis.YP, -bodyYaw);
 		for (DragonbornModel.Part part : model.parts) {
 			float[] skinned = skin(part);
-			collector.submitCustomGeometry(poseStack, RenderTypes.entityCutout(part.texture()), (pose, buffer) -> {
+			collector.submitCustomGeometry(poseStack, DragonbornRenderTypes.cutout(part.texture()), (pose, buffer) -> {
 				int[] tris = part.triangles();
 				float[] uv = part.uvs();
 				int[] colors = part.colors();
 				int n3 = part.vertexCount() * 3;
-				// Entity drawing takes quads; each triangle is sent as a quad with its last corner repeated.
+				// Real triangles (DragonbornRenderTypes): as quads with a corner repeated, Iris lit each one flat.
 				for (int t = 0; t < tris.length; t += 3) {
-					for (int k = 0; k < 4; k++) {
-						int v = tris[t + Math.min(k, 2)];
+					for (int k = 0; k < 3; k++) {
+						int v = tris[t + k];
 						buffer.addVertex(pose, skinned[v * 3], skinned[v * 3 + 1], skinned[v * 3 + 2])
 								.setColor(colors[v])
 								.setUv(uv[v * 2], uv[v * 2 + 1])
