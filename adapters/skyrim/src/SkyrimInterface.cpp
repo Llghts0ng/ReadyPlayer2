@@ -437,7 +437,16 @@ namespace SkyrimInterface
 			const bool  hasItem = !models.empty() && models[0].spModel;
 			++gInItem;
 			HookedSetTargets(gContext, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, before, dsv);
+			// No sub-pixel camera shift (TAA jitter) for the item: Skyrim smooths that shift away in a later pass we do not take, so
+			// the item shook a little in Minecraft and stood still in Skyrim (owner's test of 0.83). Put back afterwards.
+			auto* state = RE::BSGraphics::State::GetSingleton();
+			float halton[2][8] = {};
+			if (state) {
+				std::memcpy(halton, state->GetRuntimeData().haltonSequence, sizeof(halton));
+				std::memset(state->GetRuntimeData().haltonSequence, 0, sizeof(halton));
+			}
 			gRenderItem(a_this);
+			if (state) std::memcpy(state->GetRuntimeData().haltonSequence, halton, sizeof(halton));
 			--gInItem;
 			gItemSwapNow = false;
 			gDumpItemInputs = false;
