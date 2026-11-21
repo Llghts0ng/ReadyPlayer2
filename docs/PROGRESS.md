@@ -92,7 +92,7 @@ Step 5 (avatar rendering):
   test client only, with Complementary Reimagined r5.10 (`third_party/iris-sodium.md`). Startup check passed (pack loads,
   no mixin conflicts). Owner (November 20): shaders work and light him, but he looked blocky: fixed by drawing triangles
   (`DragonbornRenderTypes`, registered with Iris as mob drawing): smooth, but skin glowed: skin has no usable normals in
-  Skyrim's data (gltf-check: about 0.0 agreement), 0.86 makes smooth ones (passed); his shadow: shadow pass registered (untested). HUD and menus work with shaders. Then make him lit
+  Skyrim's data (gltf-check: about 0.0 agreement), 0.86 makes smooth ones (passed); his shadow: shadow pass registered (passed: "looks good"). HUD and menus work with shaders. Then make him lit
   realistically (check for a darkness bug, then his Skyrim normal and shine maps as labPBR for the pack; PROPOSED).
   - Later for his look (after 5d-6b, passed): appearance descriptions and samplers for worn items (Skyrim armour first);
     shared surfaces and controls vocabularies (spec section 8).
@@ -125,7 +125,8 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **Shaders, his shadow (Minecraft mod rebuilt).** 0.86 skin PASSED (owner: "the shadows and everything look better"); his
+1. [ ] **Shaders, Steve with shaders on.** Y, then `/bridge portal skyrim`: Minecraft's HUD over Skyrim, Steve drawn in Skyrim.
+   Done (owner, November 20): Dragonborn smooth, skin shaded, shadow right ("looks good"). Earlier: 0.86 skin PASSED; his
    shadow was long stretched lines following him (shadow pass not registered); now registered as SHADOW_ENTITIES. Expected:
    a body-shaped shadow. Earlier: triangles made him smooth but his skin glowed (Skyrim
    keeps no normals for skin); 0.86 makes skin normals from its shape. Expected: face, arms and legs shaded like the armour.
