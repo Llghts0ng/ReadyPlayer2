@@ -435,7 +435,6 @@ namespace SkyrimInterface
 			gItemBindCount = 0;
 			const auto& models = a_this->GetRuntimeData().loadedModels;
 			const bool  hasItem = !models.empty() && models[0].spModel;
-			if (hasItem && !gItemBindsLogged) gDumpItemInputs = true;  // list and save what this drawing reads
 			++gInItem;
 			HookedSetTargets(gContext, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, before, dsv);
 			gRenderItem(a_this);
@@ -464,9 +463,12 @@ float4 VSMain(uint id : SV_VertexID) : SV_Position {
 	return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
 }
 float4 PSMain(float4 pos : SV_Position) : SV_Target {
-	float3 c = saturate(item.Load(int3(pos.xy, 0)).rgb);
-	float a = any(c > 1.0 / 255.0) ? 1.0 : 0.0;
-	return float4(c * a, a);
+	float4 s = item.Load(int3(pos.xy, 0));
+	float3 c = saturate(s.rgb);
+	// Skyrim's own coverage where it wrote one (soft edges, thin straps: owner's test of 0.82 showed them as hard dark
+	// pixels); where it wrote none, any colour counts as solid.
+	float a = s.a > 1.0 / 255.0 ? saturate(s.a) : (any(c > 1.0 / 255.0) ? 1.0 : 0.0);
+	return float4(c, a);  // blended onto a cleared picture, the colour already carries its coverage
 }
 )";
 		ID3D11VertexShader* gItemVs = nullptr;
@@ -524,6 +526,14 @@ float4 PSMain(float4 pos : SV_Position) : SV_Target {
 		{
 			if (!gItemDrawn || !gItemSrv || !ItemShader()) return;
 			gItemDrawn = false;
+			static bool dumped = false;  // once per Skyrim session: the item picture as Skyrim left it (colour and alpha)
+			if (!dumped && gItemBindsLogged && gItemTex) {
+				dumped = true;
+				D3D11_TEXTURE2D_DESC desc{};
+				gItemTex->GetDesc(&desc);
+				SKSE::log::info("Skyrim interface: the item picture before it is laid on:");
+				DumpTexture(gContext, gItemTex, desc, "item-picture.png");
+			}
 			ID3D11RenderTargetView*   oldRtv[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT]{};
 			ID3D11DepthStencilView*   oldDsv = nullptr;
 			ID3D11BlendState*         oldBlend = nullptr;

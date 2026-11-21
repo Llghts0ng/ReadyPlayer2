@@ -104,7 +104,7 @@ Step 5 (avatar rendering):
     HUD, Loading, Fader and spinner menus caught). 6c-2 PASSED (owner, November 20: "All passed"; plugin 0.74): every key,
     the mouse buttons and wheel go to Skyrim, labelled from the first context down its stack that maps them; all of them
     while a Skyrim menu is open; T and / stay Minecraft's otherwise; skills and map menus sent as Skyrim's whole frame.
-    6c-3 in progress (owner chose it, November 20; branch `inventory-3d-item`; 0.75 failed, 0.76 backdrop, 0.77 sky over the menus, 0.78 no item, 0.79 to 0.81 diagnostics, 0.82 untested, test 1 below): the item menus'
+    6c-3 in progress (owner chose it, November 20; branch `inventory-3d-item`; 0.75 failed, 0.76 backdrop, 0.77 sky over the menus, 0.78 no item, 0.79 to 0.81 diagnostics, 0.82 close (dark edges), 0.83 untested, test 1 below): the item menus'
     3D item (Inventory3DManager::Render, Address Library 50882 / 51755) drawn into the picture like the menus. Open: typed text in menus; Skyrim's menu sounds
     wait in its stopped audio engine and all play when Skyrim comes to the front (to settle when its sounds play in
     Minecraft). The spell crash waits for combat (owner, November 20).
@@ -145,7 +145,8 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6c-3 fix from the measurements (plugin 0.82).** I, look at the fur boots and a few other items, turn one. Expected:
+1. [ ] **6c-3 edges (plugin 0.83).** 0.82 PASSED in the main (owner: "pretty close": item alone, no sky); dark fringes and
+   streaks remained. 0.83 uses Skyrim's own coverage at the edges. Same test: I, look at a few items. Expected:
    the item alone over Minecraft (no sky, no Skyrim world). 0.81 found the item drawn straight onto the screen. 0.81 was
    triggered by a loaded item model (0.79 and 0.80 logged before an item was chosen). 0.80:
    it checks all 128 input slots and every draw kind. 0.79: the first 8 slots held no item. 0.79 saved the images
