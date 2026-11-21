@@ -232,6 +232,12 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     opened had no item and misled two runs. TAA jitter is turned off during Render (`haltonSequence`); edge pixels still
     shimmer a little (accepted by the owner).
 
+42. **Shaders in the test client (November 20):** Iris and Sodium come from Modrinth's Maven as `localRuntime` in
+    `adapters/minecraft/build.gradle` (loaded by `runClient`, never in our jar). The pack sits in `run/shaderpacks/` and is
+    switched on in `run/config/iris.properties` (both ignored by Git; re-download from `third_party/iris-sodium.md` on a new
+    PC). Iris's keys K, O and R are Minecraft's outside a visit. The automated game test runs in a fresh folder without the
+    pack, so it checks our mod without shaders only.
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;

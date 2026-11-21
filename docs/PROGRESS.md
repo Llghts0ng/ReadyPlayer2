@@ -55,36 +55,10 @@ Step 5 (avatar rendering):
   - [x] 5d-5c. Old path removed: owner's test passed, November 18. Still not covered by the exporter (nothing falls back):
     a Fabric mesh on a held item (vanilla items do not use one), and items whose place in the hand changes while the item
     looks the same (the file keeps the place from the export). The first-person arm is still streamed as triangles.
-- [ ] **5d-7: Minecraft's real terrain as collision objects in Skyrim** (option A, owner November 18). Plan confirmed
-  by the owner (November 18): `docs/research/minecraft-terrain-in-skyrim.md` (branch `minecraft-terrain`).
-  Nearby chunk sections (owner's idea), each block's own collision boxes, merged in Minecraft into large boxes, placed in
-  Skyrim from a generated set of box sizes, in a new empty cell. Sub-steps: 5d-7a terrain arrives (J; plugin 0.25, link
-  17, importer `--only blocks`); then
-  5d-7b Skyrim moves Minecraft's player, 5d-7c new sections as he walks and changed blocks resent.
-  **5d-7a test passed with notes (owner, November 18):** the ground matches; no water yet (must be Skyrim water so he
-  swims the Skyrim way); he cannot walk up slabs or stairs as Steve does; jumping up a block is very hard; the stones
-  may be invisible in the end (kept for tests). DECIDED (owner, November 18; order: jump and hidden boxes, then slabs
-  and stairs, water after 5d-7b): his jump raised to Minecraft's 1.25 blocks while in Minecraft; boxes hidden but solid
-  (Shift+J shows them); Skyrim water objects over Minecraft's water. **Plugin 0.26 passed (owner, November 18: "it all
-  worked")**: jump peaks 1.22 blocks; step assist (lifts him onto ledges up to 0.6 blocks; PROPOSED instead of ramps,
-  since Skyrim has no step-up setting) passed with a 70 ms lift in 0.27 (owner: "everything is good now"; smoother stairs
-  are a later improvement). Jumping against a block no longer snags (0.28, owner: "a good fix"). Doorways fixed (0.30,
-  owner: "fixed"): his convex hull was 0.61 x 1.93 blocks, now fitted to Minecraft's 0.6 x 1.8 player box while in
-  Minecraft (body drawn unchanged). **5d-7b passed (owner, November 18: "everything went good"; plugin 0.31, link 18):** Skyrim writes where its movement has put him every
-  frame; Minecraft's player follows instead of moving itself (`DragonbornVisit.java`, `PlayerTravelMixin`). Controlled
-  from Skyrim's window for now. **5d-7b2 passed (owner, November 19: "it lagged a bit if i moved very fast, other than
-  that its a pass"; plugin 0.32, link 19):** with Minecraft's window in front, Skyrim's own movement keys and the mouse go
-  to Skyrim (`DragonbornControls.cpp` and `.java`); Minecraft's camera follows Skyrim's. Other keys and the mouse buttons
-  stay Minecraft's for now (PROPOSED). Later improvement: the look lags on fast mouse moves (each turn goes to Skyrim and
-  back before Minecraft shows it). **5d-7c passed (owner, November 19: no longer stuck, breaking and building worked; plugin 0.36, link 20; 0.33 to 0.35 failures in dev-notes 27 and 28):** while he is
-  there, Minecraft sends sections that come into range (5 high now: 2 below his feet to 2 above), resends a section when
-  a block in it changes (`TerrainChangeMixin`), and drops sections 2 away; Skyrim swaps only the boxes that differ, keeps
-  old ones until the new ones are solid, and holds him at his last safe spot if he reaches a section not yet there.
-  Jumps smooth since 0.38 (owner, November 19: "the fix worked"; Minecraft's server no longer corrects him, per player
-  since 0.39 for multiplayer). **Re-centring passed (owner, November 19: walked far, left and came back with J "no
-  problem"; plugin 0.39):** at 150 blocks from the space's centre a shifted copy of every box is built, and he moves onto
-  it in one frame once solid. Boxes Skyrim refuses are tried again; ground counts as ready only when every box exists.
-  Owner's rule (November 19): your own Dragonborn must stay exactly in sync in multiplayer; other visitors may lag a little.
+- [x] 5d-7 PASSED (owner, November 18 and 19; plan `docs/research/minecraft-terrain-in-skyrim.md`): Minecraft's terrain as
+  collision boxes in Skyrim, kept up as he walks, re-centring, jump, step assist, doorways, Skyrim moves Minecraft's player and
+  its window drives him. Full record: history file, November 18 and 19. Owner's rule (November 19): your own Dragonborn must
+  stay exactly in sync in multiplayer; other visitors may lag a little.
 - [ ] Water polish (later; owner, November 19): the swim piece flips between two heights at a shore; plugin 0.60 (deep
   piece, height changes only near the surface) is not yet tried in the deep cave; a dry cave beside water, below its
   surface, may count as water.
@@ -111,11 +85,13 @@ Step 5 (avatar rendering):
     plan done. NEXT: owner chooses
     (combat recommended). Open: typed text in menus; Skyrim's menu sounds
     wait in its stopped audio engine and all play when Skyrim comes to the front (to settle when its sounds play in
-    Minecraft). The spell crash waits for combat (owner, November 20).
-  - [ ] BUG (owner, November 20): Skyrim crashed pressing J with a spell in his hands (fire spell art adds 17 effect
-    nodes to the pose walk: MagicRight, emitters). Log stops at the move into the space cell, before the interface turns
-    on. Crash Logger installed in the test copy (owner allowed, November 20; `third_party/crashlogger.md`). Owner: look into it
-    with combat, after the menus.
+    Minecraft).
+  - Spell crash (pressing J with a spell readied): dropped by the owner (November 20) unless it happens again; Crash Logger
+    stays installed in the test copy (`third_party/crashlogger.md`).
+- [ ] **Shaders in Minecraft (owner, November 20: try now; branch `minecraft-shaders`):** Iris 1.11.7 + Sodium 0.9.2 in the
+  test client only, with Complementary Reimagined r5.10 (`third_party/iris-sodium.md`). Startup check passed (pack loads,
+  no mixin conflicts). Then: does everything of ours still work with shaders (test 1); then make the Dragonborn lit
+  realistically (check for a darkness bug, then his Skyrim normal and shine maps as labPBR for the pack; PROPOSED).
   - Later for his look (after 5d-6b, passed): appearance descriptions and samplers for worn items (Skyrim armour first);
     shared surfaces and controls vocabularies (spec section 8).
 - [ ] Later in 5d: the player's own face (OPEN), normal maps and Skyrim-like shading; the model tool as a compiled jar
@@ -147,10 +123,14 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+1. [ ] **Shaders: does everything still work? (Minecraft test client now starts with Iris and Complementary.)** RP2 1, 2,
+   3; open a world: shaders on? (K toggles them, outside a visit.) Then J: the Dragonborn drawn and lit, Skyrim's HUD, I
+   with the 3D item, P; J back. Then Steve: Y and `/bridge portal skyrim`: Minecraft's HUD over Skyrim. Say what breaks;
+   screenshots of the Dragonborn in daylight and at night help.
+2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-2. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-3. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-4. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.
