@@ -1,0 +1,83 @@
+# The Dragonborn's combat in Minecraft (research, November 20, 2026)
+
+Status: PROPOSED plan (Claude Code), waiting for the owner's confirmation. Builds on master design 4.11 (translation, home
+authority), 4.12 (damage and death across worlds) and principle 5 (the avatar keeps its home game's attack pace and
+abilities; the world sets terrain and damage units).
+
+## Goal
+
+While the Dragonborn visits Minecraft, he fights the Skyrim way and Minecraft's mobs fight back the Minecraft way:
+- his sword, axe, bow, power attacks, sneak attacks, spells and shouts hurt Minecraft mobs, with Skyrim's own reach,
+  timing, perks, criticals and stagger deciding the hit, and Minecraft deciding what a hit does to a mob (hurt flash,
+  knockback, death, drops, kill credit);
+- zombies, skeletons, creepers and the rest hurt him, with Skyrim's own armour, blocking, perks, hit reaction and sounds
+  deciding what a hit does to him; his health is Skyrim's, shown on Skyrim's HUD (done in 6c-1).
+
+## What already exists
+
+- Steve's combat in Skyrim (5e-2, passed): the same problem in the other direction. Skyrim's people near Steve are listed
+  for Minecraft, which places an invisible stand-in for each, so Minecraft's own combat hits them; results come back as
+  events and land through Skyrim's own melee hit code; hits on Skyrim's hidden player are refunded and sent to Minecraft.
+  Code: `SteveCombat.cpp`, `SkyrimCombat.java`, `SkyrimActorEntity.java`, the actor table and event ring in the avatar link.
+- The Dragonborn on Minecraft's terrain (5d-7): Skyrim moves him in a space cell built from Minecraft's blocks, so Skyrim's
+  physics, projectiles and spells already have Minecraft's ground to hit.
+- His Skyrim HUD, menus, keys and mouse in Minecraft (6c): left click attacks, right click blocks, his spells are equipped
+  in his menus. Skyrim's enemy health bar is still shown on his HUD.
+- The Dragonborn's shout in Minecraft (Phase 1): pushes mobs, with Skyrim's sampled sound.
+
+## Recommended method: the mirror of Steve's combat (PROPOSED)
+
+**His attacks: Skyrim decides the hit, Minecraft decides what it does.**
+1. Minecraft lists the mobs near him (type, place, facing, size, health) every tick, into a new mob table in the avatar
+   link (Minecraft to Skyrim).
+2. Skyrim keeps an invisible stand-in actor for each, at the same place in the space cell, sized to the mob, with no AI
+   (it never moves or acts by itself; Skyrim moves it to follow the mob). Skyrim's own combat then works on them unchanged:
+   melee reach and swing timing, power and sneak attacks, arrows and spell projectiles (which fly in the space cell and hit
+   the stand-ins' collision), area spells and shouts.
+3. Each hit Skyrim lands on a stand-in (its own hit event: damage, weapon or spell, power or sneak attack, blocked) goes to
+   Minecraft as a damage share and type (4.12 item 1: a share of a standard character's health, 100 in Skyrim, 20 in
+   Minecraft, as for Steve), and Minecraft applies it to the mob from the player as attacker: hurt flash, knockback,
+   death, drops and kill credit work the Minecraft way.
+4. The stand-in carries the mob's name and health share, so Skyrim's own crosshair name and enemy health bar show
+   "Zombie" and its Minecraft health.
+
+**Their attacks: Minecraft decides the hit, Skyrim decides what it does.**
+5. When a mob hits the Minecraft player while he visits (melee, arrow, explosion, fire, lava, drowning; fall damage is
+   already Skyrim's), Minecraft cancels its own damage and sends the share and type to Skyrim.
+6. Skyrim lands it on him through its own hit code from that mob's stand-in, so his armour rating, blocking (only when
+   facing the attacker), perks and resistances, hit reaction, stagger, blood and sounds work the Skyrim way.
+7. Death (4.12 item 5, the visited world decides): Skyrim keeps him from dying while he visits; when his health runs out,
+   the visit's death rule runs. PROPOSED first rule, as for Steve: health restored, Minecraft's death message, back to
+   where he arrived this visit; nothing dropped (his items are Skyrim items, principle 7).
+
+Why this method: it uses each game's own rules for its own side (principle 17, sample first, no rebuilt combat maths), and
+the hard parts are already solved once in the other direction (stand-ins, the event ring, landing hits through native hit
+code, death while visiting). The alternative, working out his hits in Minecraft from Skyrim's animation events (when a
+swing lands) and copying Skyrim's damage formula, would rebuild perks, criticals, sneak multipliers, spells and projectiles
+by hand: rejected for this reason.
+
+## Steps (each tested by the owner)
+
+1. **6d-1 stand-ins:** the mob table, and invisible stand-ins in Skyrim that follow the mobs. Test: look at a zombie (from
+   Minecraft's window): Skyrim's crosshair shows "Zombie"; Shift+J shows the stand-ins (as it shows the terrain boxes).
+2. **6d-2 his melee and bow:** his hits on stand-ins become Minecraft damage. Test: kill a zombie with a sword, a power
+   attack and an arrow; it flashes, is knocked back, dies and drops its items; the enemy health bar goes down.
+3. **6d-3 their attacks on him:** mob damage lands through Skyrim's hit code; his death rule. Test: let a zombie hit him
+   (health bar drops, armour helps, blocking helps from the front), a skeleton shoot him, a creeper explode.
+4. **6d-4 spells and shouts:** fire, frost and shock spells and area effects on stand-ins (burning mobs set on fire in
+   Minecraft, frost slows), Unrelenting Force through the same path as other hits. Spell visuals in Minecraft come later
+   with the effect player (postponed by the owner).
+
+## Open questions and risks (UNVERIFIED until built)
+
+- **The stand-in actor:** which base record (our plugin, made by the importer with Mutagen, adds one invisible NPC with no
+  dialogue, in a hostile faction so hits are never crimes); whether a hidden actor (3D culled) still takes melee and
+  projectile hits (its collision stays, rendering is off: expected to work); how many can exist cheaply (a few dozen near
+  him).
+- **Sizes:** Skyrim actors scale evenly, so wide mobs (spiders) and small ones (chickens) are approximate.
+- **Balance (OPEN for the owner):** with the shares used for Steve, an iron sword (about 8 damage in Skyrim) does 1.6 of a
+  zombie's 20 health in Minecraft (12 hits). The share rule may need a combat multiplier per direction; to tune by feel.
+- **Multiplayer:** stand-ins are per player (each player's own Skyrim), as Steve's are; other players see the mob's
+  Minecraft reaction.
+- **Knockback on him:** Minecraft's knockback would move the Minecraft player, which follows Skyrim; Skyrim's own stagger
+  is used instead (PROPOSED).

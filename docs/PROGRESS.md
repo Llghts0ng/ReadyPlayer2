@@ -82,7 +82,8 @@ Step 5 (avatar rendering):
     taken from its own geometry pass onto the screen (inside Inventory3DManager::Render) into a picture of its own and laid
     on with Skyrim's coverage; TAA jitter off while it is drawn. Accepted for now (owner): edge pixels shimmer a little.
     6c-3b PASSED (owner, November 20: "looks great first pass"; plugin 0.85): spells and shouts in the magic menu. Interface
-    plan done. NEXT: owner chooses
+    plan done. NEXT (owner, November 20): combat before perfecting lighting; plan written, waiting for the owner:
+    `docs/research/dragonborn-combat-in-minecraft.md` (branch `dragonborn-combat`).
     (combat recommended). Open: typed text in menus; Skyrim's menu sounds
     wait in its stopped audio engine and all play when Skyrim comes to the front (to settle when its sounds play in
     Minecraft).
@@ -125,7 +126,9 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **Shaders, Steve with shaders on.** Y, then `/bridge portal skyrim`: Minecraft's HUD over Skyrim, Steve drawn in Skyrim.
+1. [ ] **Combat plan:** owner reads `docs/research/dragonborn-combat-in-minecraft.md` and confirms or changes it.
+2. [ ] **Shaders, Steve with shaders on.** Y, then `/bridge portal skyrim`: Minecraft's HUD over Skyrim, Steve drawn in Skyrim.
+   Owner (November 20): Steve's first-person hand does not show in Skyrim (bug, noted; maybe the shaders).
    Done (owner, November 20): Dragonborn smooth, skin shaded, shadow right ("looks good"). Earlier: 0.86 skin PASSED; his
    shadow was long stretched lines following him (shadow pass not registered); now registered as SHADOW_ENTITIES. Expected:
    a body-shaped shadow. Earlier: triangles made him smooth but his skin glowed (Skyrim
@@ -136,10 +139,10 @@ is in the history file's session entries.
    3; open a world: shaders on? (K toggles them, outside a visit.) Then J: the Dragonborn drawn and lit, Skyrim's HUD, I
    with the 3D item, P; J back. Then Steve: Y and `/bridge portal skyrim`: Minecraft's HUD over Skyrim. Say what breaks;
    screenshots of the Dragonborn in daylight and at night help.
-2. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
+3. [ ] **5e-3, Steve's footsteps.** RP2 1, 2 and 3, trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road,
    snow, a wooden floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-3. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+4. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-4. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-5. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+5. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+6. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.
