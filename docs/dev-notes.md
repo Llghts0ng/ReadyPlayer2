@@ -241,7 +241,8 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 43. **Iris flattens quads (shaders, November 20):** Iris 1.11.7 keeps a mod's per-vertex normals only for triangles; for
     quads it writes one face normal (`MixinBufferBuilder.fillExtendedData`). Smooth models (the Dragonborn) must be drawn
     with a triangle pipeline (`DragonbornRenderTypes`), never as quads with a repeated corner, and a custom pipeline must be
-    registered with Iris (`IrisApi.assignPipeline`, by reflection: Iris is only in the test client). Iris's public API is
+    registered with Iris for both passes (`IrisApi.assignPipeline` and `assignPipelineShadow`, by reflection: Iris is only in
+    the test client; without the shadow one his shadow was stretched lines). Iris's public API is
     in its jar under `net/irisshaders/iris/api/v0` (read it with `javap` from the Gradle cache).
 
 44. **Skyrim skin has no usable vertex normals (November 20):** body, hands and head are lit by a model-space normal map,

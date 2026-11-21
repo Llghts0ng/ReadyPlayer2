@@ -71,7 +71,12 @@ public final class DragonbornRenderTypes {
 			@SuppressWarnings({"unchecked", "rawtypes"})
 			Object entities = Enum.valueOf((Class<? extends Enum>) program.asSubclass(Enum.class), "ENTITIES");
 			api.getMethod("assignPipeline", RenderPipeline.class, program).invoke(instance, TRIANGLES_CUTOUT, entities);
-			LOG.info("Iris shades the Dragonborn as a mob (his drawing registered as IrisProgram.ENTITIES)");
+			// The shadow pass too (owner's test, November 20: without it his shadow was long stretched lines following him).
+			Class<?> shadowProgram = Class.forName("net.irisshaders.iris.api.v0.IrisShadowProgram");
+			@SuppressWarnings({"unchecked", "rawtypes"})
+			Object shadowEntities = Enum.valueOf((Class<? extends Enum>) shadowProgram.asSubclass(Enum.class), "SHADOW_ENTITIES");
+			api.getMethod("assignPipelineShadow", RenderPipeline.class, shadowProgram).invoke(instance, TRIANGLES_CUTOUT, shadowEntities);
+			LOG.info("Iris shades the Dragonborn as a mob (his drawing registered as IrisProgram.ENTITIES and IrisShadowProgram.SHADOW_ENTITIES)");
 		} catch (ReflectiveOperationException | RuntimeException e) {
 			LOG.warn("Could not register the Dragonborn's drawing with Iris; with shaders he may be drawn without them", e);
 		}
