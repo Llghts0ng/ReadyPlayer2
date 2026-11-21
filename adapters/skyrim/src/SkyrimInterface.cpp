@@ -152,7 +152,7 @@ namespace SkyrimInterface
 
 		void NoteItemDraw(UINT a_size, const char* a_kind = "")
 		{
-			if (gInItem == 0 || gItemBindsLogged || gItemBindDraws.empty()) return;
+			if (gInItem == 0 || gItemBindDraws.empty()) return;  // recorded for every item drawing (logged once per light scheme)
 			if (++gItemBindDraws.back() <= 12) gItemBindSizes.back() += std::format("{}{}{}", gItemBindSizes.back().empty() ? "" : ",", a_kind, a_size);
 		}
 
@@ -162,6 +162,7 @@ namespace SkyrimInterface
 		UINT                    gItemTargets = 0;
 		ID3D11DepthStencilView* gItemDsv = nullptr;
 		bool                    gItemSwapNow = false;
+		bool                    gItemPhaseDone = false;  // inside Render: a pass onto another surface has begun (0.85)
 		constexpr UINT          kFullScreenDraw = 6;  // a full-screen quad: 3 to 6 corners (owner's test of 0.77: Skyrim's sky)
 
 		using DrawIndexedFn = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, UINT, UINT, INT);
@@ -286,12 +287,8 @@ namespace SkyrimInterface
 		{
 			NoteItemDraw(a_size, a_kind);
 			if (gInItem > 0 && gDumpItemInputs) DumpItemInputs(a_this);  // every draw of the examined drawing
-			if (gInItem > 0 && gItemSwapNow && a_size <= kFullScreenDraw) {
-				gSetTargets(a_this, gItemTargets, gItemOrig, gItemDsv);
-				a_draw();
-				gSetTargets(a_this, gItemTargets, gItemSwapped, gItemDsv);
-				return;
-			}
+			// (0.78 to 0.84 sent draws of 6 corners or fewer back to the screen; since 0.85 the bind rule alone decides, so a
+			// spell's sparks, small squares, are kept.)
 			a_draw();
 		}
 		void STDMETHODCALLTYPE HookedDrawIndexed(ID3D11DeviceContext* a_this, UINT a_count, UINT a_start, INT a_base)
@@ -328,7 +325,7 @@ namespace SkyrimInterface
 
 		void NoteItemBind(ID3D11RenderTargetView* a_rtv, UINT a_count, bool a_swapped)
 		{
-			if (gItemBindsLogged || gItemBindCount >= 24) return;
+			if (gItemBindCount >= 24) return;
 			++gItemBindCount;
 			std::string what = "none";
 			if (a_rtv) {
@@ -359,7 +356,11 @@ namespace SkyrimInterface
 			// sends full-screen draws of 6 corners or fewer to the screen). Owner's tests 0.75 to 0.78: taking the other passes
 			// brought in Skyrim's whole world view, its world backdrop, a helper image, or its sky.
 			if (gInItem > 0 && gCapturing && a_this == gContext && a_count >= 1 && a_rtvs) {
-				const bool swap = a_count >= 2 && IsBackBuffer(a_rtvs[0]) && gItemRtv;
+				// From the first bind until the first pass onto another surface, every bind of the screen: the solid model (screen
+				// plus a second target) and the effect passes after it (spells and shouts: fire, sparks; owner, November 20). The
+				// passes onto other surfaces that follow fill Skyrim's sky and paste the scene back (owner's tests 0.75 to 0.78).
+				if (a_rtvs[0] && !IsBackBuffer(a_rtvs[0])) gItemPhaseDone = true;
+				const bool swap = !gItemPhaseDone && IsBackBuffer(a_rtvs[0]) && gItemRtv;
 				NoteItemBind(a_rtvs[0], a_count, swap);
 				gItemSwapNow = swap;
 				if (swap) {
@@ -435,6 +436,7 @@ namespace SkyrimInterface
 			gItemBindCount = 0;
 			const auto& models = a_this->GetRuntimeData().loadedModels;
 			const bool  hasItem = !models.empty() && models[0].spModel;
+			gItemPhaseDone = false;  // a new drawing: the screen binds come first
 			++gInItem;
 			HookedSetTargets(gContext, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, before, dsv);
 			// No sub-pixel camera shift (TAA jitter) for the item: Skyrim smooths that shift away in a later pass we do not take, so
@@ -455,16 +457,24 @@ namespace SkyrimInterface
 			SafeRelease(dsv);
 			// Step 6c-3 diagnostics: once per visit, from the first drawing with an item model loaded (0.79 and 0.80 logged at a
 			// fixed second after the inventory opened, before an item was chosen).
-			if (hasItem && !gItemBindsLogged) {
+			// Since 0.85, also once per light scheme (items, and spells and shouts, which are drawn as effects).
+			static std::set<int> loggedSchemes;
+			const int            scheme = static_cast<int>(a_this->currentLightScheme);
+			if (hasItem && !loggedSchemes.contains(scheme)) {
+				loggedSchemes.insert(scheme);
 				gLastItemBinds = ItemBindsText();
+				SKSE::log::info("Skyrim interface: first drawing with a model loaded ({}) bound: {}",
+					scheme == static_cast<int>(RE::INTERFACE_LIGHT_SCHEME::kInventoryMagic) ? "spells and shouts" : std::format("light scheme {}", scheme),
+					gLastItemBinds);
+			}
+			if (hasItem && !gItemBindsLogged) {
 				gItemBindsLogged = true;
 				if (!gItemChecked) gWantItemCheck = true;  // and the check picture from this moment
-				SKSE::log::info("Skyrim interface: first drawing with an item model loaded bound: {}", gLastItemBinds);
 			}
 		}
 
-		// Laying the item picture onto ours: a pixel the item drew (any colour) is solid; untouched pixels stay clear. The item's
-		// own alpha is not trusted (3D shaders write what they like there). Values above 1 (the 3D scene is HDR) are clamped.
+		// Laying the item picture onto ours, with Skyrim's own alpha (since 0.85): solid objects come out solid, glows add light.
+		// Values above 1 are clamped.
 		constexpr char kItemShader[] = R"(
 Texture2D item : register(t0);
 float4 VSMain(uint id : SV_VertexID) : SV_Position {
@@ -476,7 +486,8 @@ float4 PSMain(float4 pos : SV_Position) : SV_Target {
 	float3 c = saturate(s.rgb);
 	// Skyrim's own coverage where it wrote one (soft edges, thin straps: owner's test of 0.82 showed them as hard dark
 	// pixels); where it wrote none, any colour counts as solid.
-	float a = s.a > 1.0 / 255.0 ? saturate(s.a) : (any(c > 1.0 / 255.0) ? 1.0 : 0.0);
+	float a = saturate(s.a);  // Skyrim marks solid objects fully solid (0.84 check: 25,182 solid pixels, 12,017 with colour); glows
+	                          // (fire, sparks) carry colour without solidity and add their light over Minecraft, as in Skyrim
 	return float4(c, a);  // blended onto a cleared picture, the colour already carries its coverage
 }
 )";
