@@ -150,10 +150,10 @@ namespace SkyrimInterface
 			return text;
 		}
 
-		void NoteItemDraw(UINT a_size)
+		void NoteItemDraw(UINT a_size, const char* a_kind = "")
 		{
 			if (gInItem == 0 || gItemBindsLogged || gItemBindDraws.empty()) return;
-			if (++gItemBindDraws.back() <= 12) gItemBindSizes.back() += std::format("{}{}", gItemBindSizes.back().empty() ? "" : ",", a_size);
+			if (++gItemBindDraws.back() <= 12) gItemBindSizes.back() += std::format("{}{}{}", gItemBindSizes.back().empty() ? "" : ",", a_kind, a_size);
 		}
 
 		// The item picture is bound in place of these (this bind's own targets), while the item's geometry pass runs.
@@ -242,9 +242,10 @@ namespace SkyrimInterface
 		void DumpItemInputs(ID3D11DeviceContext* a_ctx)
 		{
 			gDumpItemInputs = false;
-			ID3D11ShaderResourceView* srvs[8] = {};
-			a_ctx->PSGetShaderResources(0, 8, srvs);
-			for (int i = 0; i < 8; ++i) {
+			constexpr int kSlots = D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT;  // all 128 (0.79 looked at 8: no item there)
+			ID3D11ShaderResourceView* srvs[kSlots] = {};
+			a_ctx->PSGetShaderResources(0, kSlots, srvs);
+			for (int i = 0; i < kSlots; ++i) {
 				if (!srvs[i]) continue;
 				ID3D11Resource* resource = nullptr;
 				srvs[i]->GetResource(&resource);
@@ -279,9 +280,9 @@ namespace SkyrimInterface
 		}
 
 		template <class F>
-		void ItemDraw(ID3D11DeviceContext* a_this, UINT a_size, F&& a_draw)
+		void ItemDraw(ID3D11DeviceContext* a_this, UINT a_size, F&& a_draw, const char* a_kind = "")
 		{
-			NoteItemDraw(a_size);
+			NoteItemDraw(a_size, a_kind);
 			if (gInItem > 0 && gItemSwapNow && gDumpItemInputs) DumpItemInputs(a_this);
 			if (gInItem > 0 && gItemSwapNow && a_size <= kFullScreenDraw) {
 				gSetTargets(a_this, gItemTargets, gItemOrig, gItemDsv);
@@ -298,6 +299,29 @@ namespace SkyrimInterface
 		void STDMETHODCALLTYPE HookedDraw(ID3D11DeviceContext* a_this, UINT a_count, UINT a_start)
 		{
 			ItemDraw(a_this, a_count, [&] { gDraw(a_this, a_count, a_start); });
+		}
+		// The other draw kinds (0.79 counted only the two above), marked in the log: "i" instanced, "x" indirect.
+		using DrawIndexedInstancedFn = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, UINT, UINT, UINT, INT, UINT);
+		using DrawInstancedFn = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, UINT, UINT, UINT, UINT);
+		using DrawIndirectFn = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, ID3D11Buffer*, UINT);
+		DrawIndexedInstancedFn gDrawIndexedInstanced = nullptr;
+		DrawInstancedFn        gDrawInstanced = nullptr;
+		DrawIndirectFn         gDrawIndexedIndirect = nullptr, gDrawInstancedIndirect = nullptr;
+		void STDMETHODCALLTYPE HookedDrawIndexedInstanced(ID3D11DeviceContext* a_this, UINT a_count, UINT a_instances, UINT a_start, INT a_base, UINT a_startInstance)
+		{
+			ItemDraw(a_this, a_count, [&] { gDrawIndexedInstanced(a_this, a_count, a_instances, a_start, a_base, a_startInstance); }, "i");
+		}
+		void STDMETHODCALLTYPE HookedDrawInstanced(ID3D11DeviceContext* a_this, UINT a_count, UINT a_instances, UINT a_start, UINT a_startInstance)
+		{
+			ItemDraw(a_this, a_count, [&] { gDrawInstanced(a_this, a_count, a_instances, a_start, a_startInstance); }, "i");
+		}
+		void STDMETHODCALLTYPE HookedDrawIndexedIndirect(ID3D11DeviceContext* a_this, ID3D11Buffer* a_args, UINT a_offset)
+		{
+			ItemDraw(a_this, 9999, [&] { gDrawIndexedIndirect(a_this, a_args, a_offset); }, "x");
+		}
+		void STDMETHODCALLTYPE HookedDrawInstancedIndirect(ID3D11DeviceContext* a_this, ID3D11Buffer* a_args, UINT a_offset)
+		{
+			ItemDraw(a_this, 9999, [&] { gDrawInstancedIndirect(a_this, a_args, a_offset); }, "x");
 		}
 
 		void NoteItemBind(ID3D11RenderTargetView* a_rtv, UINT a_count, bool a_swapped)
@@ -578,6 +602,14 @@ float4 PSMain(float4 pos : SV_Position) : SV_Target {
 			gDraw = reinterpret_cast<DrawFn>(contextTable[13]);                // ID3D11DeviceContext::Draw
 			DetourAttach(reinterpret_cast<PVOID*>(&gDrawIndexed), reinterpret_cast<PVOID>(&HookedDrawIndexed));
 			DetourAttach(reinterpret_cast<PVOID*>(&gDraw), reinterpret_cast<PVOID>(&HookedDraw));
+			gDrawIndexedInstanced = reinterpret_cast<DrawIndexedInstancedFn>(contextTable[20]);  // ID3D11DeviceContext::DrawIndexedInstanced
+			gDrawInstanced = reinterpret_cast<DrawInstancedFn>(contextTable[21]);                // DrawInstanced
+			gDrawIndexedIndirect = reinterpret_cast<DrawIndirectFn>(contextTable[39]);           // DrawIndexedInstancedIndirect
+			gDrawInstancedIndirect = reinterpret_cast<DrawIndirectFn>(contextTable[40]);         // DrawInstancedIndirect
+			DetourAttach(reinterpret_cast<PVOID*>(&gDrawIndexedInstanced), reinterpret_cast<PVOID>(&HookedDrawIndexedInstanced));
+			DetourAttach(reinterpret_cast<PVOID*>(&gDrawInstanced), reinterpret_cast<PVOID>(&HookedDrawInstanced));
+			DetourAttach(reinterpret_cast<PVOID*>(&gDrawIndexedIndirect), reinterpret_cast<PVOID>(&HookedDrawIndexedIndirect));
+			DetourAttach(reinterpret_cast<PVOID*>(&gDrawInstancedIndirect), reinterpret_cast<PVOID>(&HookedDrawInstancedIndirect));
 			const LONG result = DetourTransactionCommit();
 			gHooked = result == NO_ERROR;
 			gHookFailed = !gHooked;
