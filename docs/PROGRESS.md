@@ -84,8 +84,8 @@ Step 5 (avatar rendering):
     on with Skyrim's coverage; TAA jitter off while it is drawn. Accepted for now (owner): edge pixels shimmer a little.
     6c-3b PASSED (owner, November 20: "looks great first pass"; plugin 0.85): spells and shouts in the magic menu. Interface
     plan done. NEXT (owner, November 20): combat before perfecting lighting; plan DECIDED ("go ahead"); 6d-1 PASSED (owner,
-    November 22, plugin 0.96: "its working"; visit work on the main thread, stand-ins never deleted). 6d-2 built (plugin 0.97,
-    link 27): waiting for the owner's test (below).
+    November 22, plugin 0.96: "its working"; visit work on the main thread, stand-ins never deleted). 6d-2 PASSED (owner, November 22,
+    plugin 0.97: "that worked", polishing to do; log: melee and power attacks hurt and killed mobs, no arrow hits logged).
     `docs/research/dragonborn-combat-in-minecraft.md` (branch `dragonborn-combat`).
     (combat recommended). Open: typed text in menus; Skyrim's menu sounds
     wait in its stopped audio engine and all play when Skyrim comes to the front (to settle when its sounds play in
@@ -129,13 +129,7 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6d-2, his melee and bow hurt Minecraft mobs** (plugin 0.97, link 27: RP2 3 installs it; Minecraft from RP2 2). RP2 1,
-   2, 3; in Minecraft find or spawn a few zombies (`/summon zombie`), then J. With a sword: hit a zombie several times, then a
-   power attack (hold left click). Then a bow: shoot one. Expected: each hit makes the zombie flash red and get knocked back
-   (further with a power attack), Skyrim's enemy health bar goes down, and it dies and drops its items (rotten flesh) when
-   its health runs out. Expect many hits per zombie for now (an iron sword is about 1.6 of a zombie's 20 health; balance is
-   open). Hits on a zombie that is still flashing may do little (Minecraft's own half-second hurt cooldown). Say what
-   happens, and send the logs (`scripts\collect-logs.ps1`).
+1. [ ] **6d-2 polish:** owner to list what needs polishing (and whether the bow was tried: no arrow hits were logged).
 2. [ ] **Shaders, Steve with shaders on.** Y, then `/bridge portal skyrim`: Minecraft's HUD over Skyrim, Steve drawn in Skyrim.
    Owner (November 20): Steve's first-person hand does not show in Skyrim (bug, noted; maybe the shaders).
    Done (owner, November 20): Dragonborn smooth, skin shaded, shadow right ("looks good"). Earlier: 0.86 skin PASSED; his
