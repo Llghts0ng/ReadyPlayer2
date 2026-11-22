@@ -282,7 +282,7 @@ public final class AvatarLink {
 	// --- Step 6d-1: the mobs near the visiting Dragonborn (us -> Skyrim) -------------------------------------------------
 
 	/** One mob for Skyrim's stand-ins. */
-	public record Mob(int id, boolean hostile, double x, double y, double z, float yaw, float width, float height, float health, float maxHealth, String name) {}
+	public record Mob(int id, int flags, double x, double y, double z, float yaw, float width, float height, float health, float maxHealth, String name) {}
 
 	/** Writes the mob table (Skyrim keeps an invisible stand-in for each; adapters/skyrim/src/McMobs.cpp). */
 	public static void writeMobs(java.util.List<Mob> mobs, int frame) {
@@ -298,7 +298,7 @@ public final class AvatarLink {
 			Mob m = mobs.get(i);
 			long r = b + 0x40 + (long) i * MOB_BYTES;
 			s.set(JAVA_INT, r, m.id());
-			s.set(JAVA_INT, r + 4, m.hostile() ? MOB_HOSTILE : 0);
+			s.set(JAVA_INT, r + 4, m.flags());  // MOB_HOSTILE, MOB_TALKS
 			s.set(JAVA_DOUBLE, r + 8, m.x());
 			s.set(JAVA_DOUBLE, r + 16, m.y());
 			s.set(JAVA_DOUBLE, r + 24, m.z());

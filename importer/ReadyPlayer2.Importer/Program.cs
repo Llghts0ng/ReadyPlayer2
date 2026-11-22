@@ -113,6 +113,7 @@ public static class Program
             return false;
         }
         HoldingCell.CheckMarker(links);
+        MobStandIn.FindRaces(links);
         Console.WriteLine($"Blocks from {Path.GetFileName(jar)} into {options.SkyrimPlayCopy}");
         var written = BlockSampler.Build(jar, options.SkyrimPlayCopy);
         Console.WriteLine($"  wrote {written.Count} files, for example {written[0]} and {written[^1]}");

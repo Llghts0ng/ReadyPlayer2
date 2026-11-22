@@ -20,21 +20,25 @@
 #include <unordered_set>
 
 #include "AvatarLink.h"
+#include "DragonbornControls.h"
 #include "McBlockCollision.h"
+#include "McSpace.h"
 
 namespace McMobs
 {
 	namespace
 	{
 		using Clock = std::chrono::steady_clock;
-		constexpr RE::FormID       kStandInLocalId = 0xE00;  // importer: MobStandIn.StandInId
+		constexpr RE::FormID       kStandInLocalId = 0xE00;          // importer: MobStandIn.StandInId (a person: villagers, traders)
+		constexpr RE::FormID       kCreatureStandInLocalId = 0xE01;  // importer: MobStandIn.CreatureStandInId (a wolf: every other mob)
 		constexpr std::string_view kPlugin = "ReadyPlayer2.esl";
-		constexpr float            kHumanHeightBlocks = 1.8f;  // a scale-1 Skyrim person is about 1.8 blocks tall
 		constexpr int              kCreatePerFrame = 4;
 		// Step 6d-2. The pool is far bigger than any one Skyrim hit, so a hit is measured in full and a stand-in never dies by
-		// Skyrim's rules; its health bar still shows the mob's share (never below kHealthFloor, 1%).
-		constexpr float kStandInHealth = 10000.0f;
-		constexpr float kHealthFloor = 0.01f;
+		// Skyrim's rules; its health bar still shows the mob's share, never below kHealthFloor (0.1%, so 1000 points: an empty
+		// bar to the eye, and more than any single Skyrim hit). Owner's test of 0.97: with 10000 and 1%, a killed rabbit's bar
+		// stayed partly full (it showed the mob's last health, and the mob left the table before its health reached 0).
+		constexpr float kStandInHealth = 1000000.0f;
+		constexpr float kHealthFloor = 0.001f;
 		constexpr float kEventWaitSeconds = 0.25f;  // a health loss waits this long for its hit event
 		constexpr float kHoldSeconds = 0.6f;        // after a hit, the bar is not raised again until Minecraft has answered
 		constexpr float kAfterHitSeconds = 10.0f;   // a loss with no hit event counts (magic over time) this long after his hit
@@ -46,6 +50,7 @@ namespace McMobs
 			bool                setUp = false;  // AI off, name and size given (once its 3D has loaded)
 			bool                ready = false;  // its 3D and physics body exist: it may be moved
 			int                 waitFrames = 0;
+			float               naturalHeight = 0.0f;  // its height at scale 1, in Skyrim units (measured once its 3D has loaded)
 			// Step 6d-2
 			float lastHealth = -1.0f;  // what this code left it at last frame (-1: not measured yet)
 			float pending = 0.0f;      // health lost, waiting for its hit event
@@ -86,6 +91,10 @@ namespace McMobs
 					case RE::FormType::Ingredient:
 					case RE::FormType::AlchemyItem:
 						note.kind = AvatarLink::kDragonMagic;
+						break;
+					case RE::FormType::Weapon:
+						// Owner's test of 0.97: arrows hit, but their events carried no projectile and were taken for melee.
+						if (auto* weapon = source->As<RE::TESObjectWEAP>(); weapon && (weapon->IsBow() || weapon->IsCrossbow())) note.kind = AvatarLink::kDragonProjectile;
 						break;
 					default:
 						break;
@@ -156,10 +165,13 @@ namespace McMobs
 		Clock::time_point                         gNextReport{};
 		int                                       gCreated = 0, gRemoved = 0, gRefused = 0;
 
-		RE::TESNPC* Base()
+		// A person for villagers and traders (they can be talked to later; owner, November 22, 2026), a wolf for every other mob
+		// (owner's idea: Skyrim then shows its name with no "Talk" prompt, as for its own creatures).
+		RE::TESNPC* Base(bool a_talks)
 		{
-			static RE::TESNPC* base = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESNPC>(kStandInLocalId, kPlugin);
-			return base;
+			static RE::TESNPC* person = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESNPC>(kStandInLocalId, kPlugin);
+			static RE::TESNPC* creature = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESNPC>(kCreatureStandInLocalId, kPlugin);
+			return a_talks ? person : creature;
 		}
 
 		// Stand-ins are never deleted (owner's experiment, November 22, 2026, key N: disabling people is safe, but Disable plus
@@ -177,15 +189,21 @@ namespace McMobs
 			++gRemoved;
 		}
 
-		// A spare stand-in, enabled again, or nullptr when there is none.
-		RE::Actor* TakeSpare()
+		// A spare stand-in made from a_base, enabled again, or nullptr when there is none.
+		RE::Actor* TakeSpare(RE::TESNPC* a_base)
 		{
-			while (!gSpare.empty()) {
-				auto handle = gSpare.back();
-				gSpare.pop_back();
-				auto  ref = handle.get();
+			for (auto it = gSpare.begin(); it != gSpare.end();) {
+				auto  ref = it->get();
 				auto* actor = ref ? ref->As<RE::Actor>() : nullptr;
-				if (!actor || actor->IsDead()) continue;  // gone with its cell, or (never expected) killed by Skyrim: left alone
+				if (!actor || actor->IsDead()) {  // gone with its cell, or (never expected) killed by Skyrim: left alone
+					it = gSpare.erase(it);
+					continue;
+				}
+				if (actor->GetActorBase() != a_base) {
+					++it;
+					continue;
+				}
+				gSpare.erase(it);
 				actor->Enable(false);
 				++gReused;
 				return actor;
@@ -234,9 +252,23 @@ namespace McMobs
 			gHitsThisFrame.swap(gHitNotes);
 			gHitNotes.clear();
 		}
+		// 6d-2 polish (owner, November 22, 2026): his Activate key is Minecraft's Use too (doors, chests, beds, villagers). Sent
+		// from here, the main thread, which is the input ring's only writer during a visit.
+		static bool useHeld = false;
+		if (const bool held = DragonbornControls::ActivateHeld(); held != useHeld) {
+			useHeld = held;
+			AvatarLink::PushInput(AvatarLink::InputType::kDragonUse, held ? 1 : 0);
+			SKSE::log::info("Minecraft mobs: his Activate key {} (Minecraft's Use)", held ? "down" : "up");
+		}
+		// TEMPORARY diagnosis (owner's test of 0.97: the bow fires at once instead of drawing while held): his attack state
+		// (bow draw, drawn, releasing) whenever it changes, to set beside the mouse button lines from DragonbornControls.
+		static auto lastAttack = RE::ATTACK_STATE_ENUM::kNone;
+		if (auto* state = a_player->AsActorState(); state && state->GetAttackState() != lastAttack) {
+			SKSE::log::info("Minecraft mobs: his attack state {} -> {}", static_cast<int>(lastAttack), static_cast<int>(state->GetAttackState()));
+			lastAttack = state->GetAttackState();
+		}
 		AvatarLink::ReadMobs(gMobs);  // when nothing new could be read, the last list stays
-		auto* base = Base();
-		if (!base) {
+		if (!Base(true) || !Base(false)) {
 			static bool warned = false;
 			if (!warned) {
 				warned = true;
@@ -258,7 +290,8 @@ namespace McMobs
 				// Skyrim's own way of placing a person (Papyrus PlaceAtMe), which sets up its AI process and movement. Owner's tests of
 				// 0.87 and 0.88: made with CreateReferenceAtLocation (our way for the terrain boxes), four crashes in the new stand-in's
 				// movement controller while physics updated it, also with its AI off (dev-notes 45).
-				RE::Actor* made = TakeSpare();
+				auto*      base = Base((mob.flags & AvatarLink::kMobTalks) != 0);
+				RE::Actor* made = TakeSpare(base);
 				const bool reused = made != nullptr;
 				if (!made) {
 					const auto placed = a_player->PlaceObjectAtMe(base, false);
@@ -300,7 +333,14 @@ namespace McMobs
 			if (!it->second.setUp && actor->Is3DLoaded()) {
 				it->second.setUp = true;
 				actor->SetDisplayName(RE::BSFixedString(mob.name), true);
-				actor->SetScale(std::clamp(mob.height / kHumanHeightBlocks, 0.2f, 4.0f));
+				// Sized by its own height at scale 1 (a person and a wolf differ), so it stands as tall as its mob.
+				const float scaleNow = actor->GetScale();
+				it->second.naturalHeight = scaleNow > 0.0f ? actor->GetHeight() / scaleNow : 0.0f;
+				const float natural = it->second.naturalHeight > 1.0f ? it->second.naturalHeight : 126.0f;  // 126: a person, 1.8 blocks
+				const float scale = std::clamp(mob.height * static_cast<float>(McSpace::kUnitsPerBlock) / natural, 0.1f, 6.0f);
+				actor->SetScale(scale);
+				SKSE::log::info("Minecraft mobs: {} stand-in for {}: {:.0f} units tall at scale 1, scale {:.2f} for {:.2f} blocks",
+					(mob.flags & AvatarLink::kMobTalks) ? "person" : "creature", mob.name, it->second.naturalHeight, scale, mob.height);
 				SetUpHealth(actor);
 			}
 			if (auto* node = actor->Get3D()) node->CullNode(!show);

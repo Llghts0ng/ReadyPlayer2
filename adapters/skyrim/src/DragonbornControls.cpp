@@ -93,16 +93,39 @@ namespace DragonbornControls
 			RE::BSFixedString label;
 		};
 
+		// 6d-2 polish (owner, November 22, 2026): his Activate key (E) is also Minecraft's Use (right click: doors, chests, beds,
+		// villagers). How many held buttons Skyrim maps to Activate now; McMobs sends the change from the main thread.
+		std::atomic_int gActivateHeld{ 0 };
+
+		bool IsActivate(const RE::BSFixedString& a_label)
+		{
+			auto* events = RE::UserEvents::GetSingleton();
+			return events && !a_label.empty() && a_label == events->activate;
+		}
+
+		// TEMPORARY diagnosis (owner's test of 0.97: the bow fires at once instead of drawing while held): each mouse press and
+		// release we give Skyrim, with the time held.
+		void NoteMouse(RE::INPUT_DEVICE a_device, std::uint32_t a_id, bool a_down, float a_held, const RE::BSFixedString& a_label)
+		{
+			if (a_device != RE::INPUT_DEVICE::kMouse) return;
+			SKSE::log::info("Dragonborn controls: mouse button {} {} ({}){}", a_id, a_down ? "down" : "up", a_label.empty() ? "no action" : a_label.c_str(),
+				a_down ? std::string() : fmt::format(" after {:.2f} s", a_held));
+		}
+
 		void Play(RE::BSInputEventQueue* a_queue, RE::INPUT_DEVICE a_device, std::uint32_t a_id, Button& a_button, bool a_want, int a_pass, float a_delta, std::uint32_t& a_count)
 		{
 			if (a_pass == 0 && !a_want && a_button.down) {
 				a_button.down = false;
 				a_queue->AddButtonEvent(a_device, static_cast<std::int32_t>(a_id), 0.0f, std::max(a_button.held + a_delta, 0.001f), a_button.label);
+				if (IsActivate(a_button.label)) --gActivateHeld;
+				NoteMouse(a_device, a_id, false, a_button.held + a_delta, a_button.label);
 			} else if (a_pass == 1 && a_want) {
 				if (!a_button.down) {
 					a_button.down = true;
 					a_button.held = 0.0f;
 					a_button.label = UserEvent(a_id, a_device);
+					if (IsActivate(a_button.label)) ++gActivateHeld;
+					NoteMouse(a_device, a_id, true, 0.0f, a_button.label);
 					++a_count;
 				} else {
 					a_button.held += a_delta;
@@ -240,6 +263,7 @@ namespace DragonbornControls
 	bool Visiting() { return gVisiting; }
 	bool MenuOpen() { return gMenuOpen; }
 	bool KeyHeld(std::uint32_t a_dik) { return a_dik < 256 && gKeys[a_dik].down; }
+	bool ActivateHeld() { return gActivateHeld.load() > 0; }
 
 	void SetFront(bool a_front) { gFront = a_front; }
 

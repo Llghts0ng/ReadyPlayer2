@@ -1,38 +1,62 @@
-// Step 6d-1 (plan: docs/research/dragonborn-combat-in-minecraft.md, confirmed by the owner, November 20, 2026): the stand-in
-// Skyrim places for each Minecraft mob near the visiting Dragonborn, so Skyrim's own combat (reach, swing timing, power and
-// sneak attacks, arrows, spells) can hit it. The plugin gives it its name and size, moves it with the mob and hides it
-// (adapters/skyrim/src/McMobs.cpp). One record of our own: a plain level-1 Nord (Skyrim's own race, referenced, not
-// copied) with no gear, no dialogue, no factions and no AI packages; nothing from Skyrim is copied into it.
+// Step 6d-1 (plan: docs/research/dragonborn-combat-in-minecraft.md, confirmed by the owner, November 20, 2026): the stand-ins
+// Skyrim places for the Minecraft mobs near the visiting Dragonborn, so Skyrim's own combat (reach, swing timing, power and
+// sneak attacks, arrows, spells) can hit them. The plugin gives each its name and size, moves it with its mob and hides it
+// (adapters/skyrim/src/McMobs.cpp). Records of our own; Skyrim's races are referenced, never copied.
+// - A plain level-1 Nord with no gear, no dialogue, no factions and no AI packages: for villagers and traders, so they can
+//   be talked to later (owner, November 22, 2026).
+// - The same as a wolf (6d-2 polish, owner's idea, November 22, 2026): for every other mob, so Skyrim shows its name with no
+//   "Talk" prompt, as for its own creatures.
 
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
 
 namespace ReadyPlayer2.Importer;
 
 static class MobStandIn
 {
-    // Fixed local form ID, so the Skyrim plugin can find it (McMobs.cpp kStandInLocalId).
+    // Fixed local form IDs, so the Skyrim plugin can find them (McMobs.cpp kStandInLocalId, kCreatureStandInLocalId).
     public const uint StandInId = 0xE00;
+    public const uint CreatureStandInId = 0xE01;
 
     static readonly FormKey NordRace = new(ModKey.FromFileName("Skyrim.esm"), 0x013746);
+    const string CreatureRaceEditorId = "WolfRace";
+    static FormKey? creatureRace;
 
-    public static void Add(SkyrimMod mod)
+    /// Finds the creature race in the player's own Skyrim (by its editor ID), before Add.
+    public static void FindRaces(ILinkCache links)
     {
-        var npc = new Npc(new FormKey(mod.ModKey, StandInId), SkyrimRelease.SkyrimSE)
+        if (!links.TryResolve<IRaceGetter>(CreatureRaceEditorId, out var race) || race.FormKey.ModKey != ModKey.FromFileName("Skyrim.esm"))
+            throw new InvalidOperationException($"{CreatureRaceEditorId} is not in this Skyrim's Skyrim.esm");
+        creatureRace = race.FormKey;
+        Console.WriteLine($"Minecraft mob creature stand-in race: {race.FormKey} = {race.EditorID}");
+    }
+
+    static Npc Make(SkyrimMod mod, uint id, string editorId, FormKey race)
+    {
+        var npc = new Npc(new FormKey(mod.ModKey, id), SkyrimRelease.SkyrimSE)
         {
-            EditorID = "RP2_MinecraftMobStandIn",
+            EditorID = editorId,
             Name = "Minecraft mob",
             Height = 1.0f,
             Weight = 50.0f,
         };
-        npc.Race.SetTo(NordRace);
+        npc.Race.SetTo(race);
         npc.Configuration.Level = new NpcLevel { Level = 1 };
         npc.Configuration.HealthOffset = 0;
         npc.AIData.Aggression = Aggression.Unaggressive;
         npc.AIData.Confidence = Confidence.Cowardly;
         npc.AIData.Responsibility = Responsibility.NoCrime;
         mod.Npcs.Add(npc);
-        Console.WriteLine($"Minecraft mob stand-in: one NPC at {StandInId:X} (race {NordRace})");
+        return npc;
+    }
+
+    public static void Add(SkyrimMod mod)
+    {
+        var creature = creatureRace ?? throw new InvalidOperationException("MobStandIn.FindRaces was not called");
+        Make(mod, StandInId, "RP2_MinecraftMobStandIn", NordRace);
+        Make(mod, CreatureStandInId, "RP2_MinecraftCreatureStandIn", creature);
+        Console.WriteLine($"Minecraft mob stand-ins: a person at {StandInId:X} (race {NordRace}), a creature at {CreatureStandInId:X} (race {creature})");
     }
 }

@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 27;  // 27: IN_DRAGON_HIT, his hits on our mobs, Skyrim -> us (6d-2); 26: the mob table, us -> Skyrim (6d-1); 25: our mouse buttons and wheel in the drive, DV_MENU (6c-2); 24: the Dragonborn's Skyrim interface picture, Skyrim -> us (6c-1); 23: the visit carries Skyrim's camera position, slot 0x200, drive at +0x100 (camera parity); 22: Skyrim's pose carries its live appearance file (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up, REN_TERRAIN_DROP (5d-7c); 19: our keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for our player (5d-7b); 17: terrain (5d-7a)
+	public static final int VERSION = 28;  // 28: IN_DRAGON_USE, MOB_TALKS (6d-2 polish); 27: IN_DRAGON_HIT, his hits on our mobs, Skyrim -> us (6d-2); 26: the mob table, us -> Skyrim (6d-1); 25: our mouse buttons and wheel in the drive, DV_MENU (6c-2); 24: the Dragonborn's Skyrim interface picture, Skyrim -> us (6c-1); 23: the visit carries Skyrim's camera position, slot 0x200, drive at +0x100 (camera parity); 22: Skyrim's pose carries its live appearance file (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up, REN_TERRAIN_DROP (5d-7c); 19: our keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for our player (5d-7b); 17: terrain (5d-7a)
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -56,6 +56,7 @@ public final class AvatarProto {
 	public static final int IN_HURT = 7;          // Skyrim hit Steve (5e-2): code: HURT_* kind; a: Skyrim damage x 100; b: attacker form id; c: HURT_FLAG_*
 	public static final int IN_OPEN_MENU = 8;     // open Minecraft's pause menu
 	public static final int IN_DRAGON_HIT = 9;    // the visiting Dragonborn hurt a mob (6d-2): code: DRAGON_* kind | DRAGON_FLAG_* << 4; a: mob id; b: Skyrim damage x 100
+	public static final int IN_DRAGON_USE = 10;   // his Activate key as our Use (6d-2 polish, version 28): code: 1 held down, 0 let go
 	public static final int DRAGON_MELEE = 0, DRAGON_PROJECTILE = 1, DRAGON_MAGIC = 2, DRAGON_OTHER = 3;
 	public static final int DRAGON_FLAG_POWER_ATTACK = 1, DRAGON_FLAG_SNEAK_ATTACK = 2, DRAGON_FLAG_BASH = 4;
 
@@ -141,7 +142,7 @@ public final class AvatarProto {
 	// u32 sequence, u32 count, u32 frame, then records of MOB_BYTES from +0x40: i32 id, u32 flags (MOB_HOSTILE), f64 x, y, z (feet),
 	// f32 yaw, width, height, health, maxHealth, u32 pad, 40 bytes of name (UTF-8, NUL-ended).
 	public static final long OFF_MOBS = OFF_SKY_UI_PIXELS + 3 * OVERLAY_SLOT_BYTES, MOB_TABLE_BYTES = 0x4000;
-	public static final int MOB_BYTES = 96, MAX_MOBS = 64, MOB_HOSTILE = 1;
+	public static final int MOB_BYTES = 96, MAX_MOBS = 64, MOB_HOSTILE = 1, MOB_TALKS = 2;  // MOB_TALKS (28): a villager or trader
 	public static final long MAPPING_BYTES = OFF_MOBS + MOB_TABLE_BYTES;
 
 	public static final int REN_PAD = 0;

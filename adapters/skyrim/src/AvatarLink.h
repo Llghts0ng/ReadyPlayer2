@@ -145,7 +145,9 @@ namespace AvatarLink
 	std::uint32_t McFlags();     // what Minecraft shows (0 while it is not driven by Skyrim)
 	std::uint32_t McGuiScale();  // Minecraft's GUI scale (pixels per GUI pixel)
 	// Input for Minecraft (SkyCraft's event types; Minecraft plays them into its own input handlers).
-	enum class InputType : std::uint16_t { kKey = 1, kMouseButton = 2, kScroll = 3, kCursor = 4, kText = 5, kReleaseAll = 6, kHurt = 7, kOpenMenu = 8, kDragonHit = 9 };
+	enum class InputType : std::uint16_t { kKey = 1, kMouseButton = 2, kScroll = 3, kCursor = 4, kText = 5, kReleaseAll = 6, kHurt = 7, kOpenMenu = 8, kDragonHit = 9, kDragonUse = 10 };
+	// Version 28: his Activate key (E) as Minecraft's Use (right click): PushInput(kDragonUse, 1 held down / 0 let go).
+	enum McMobFlag : std::uint32_t { kMobHostile = 1, kMobTalks = 2 };  // McMob.flags; 2 (version 28): a villager or trader
 	// Step 6d-2 (version 27): the visiting Dragonborn hurt a Minecraft mob: PushInput(kDragonHit, DragonHitKind | DragonHitFlag << 4,
 	// mob id, Skyrim damage x 100). Minecraft reads these while he visits (the rest of the ring only while Steve is shown).
 	enum DragonHitKind : std::uint16_t { kDragonMelee = 0, kDragonProjectile = 1, kDragonMagic = 2, kDragonOther = 3 };
