@@ -256,6 +256,14 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     the actor (`EnableAI(false)`), never later. Not enough on its own (0.88 still crashed): place actors with
     `PlaceObjectAtMe` (not `CreateReferenceAtLocation`) and set `kMovementBlocked` (0.89, untested). Crash reports: `Documents\My Games\Skyrim Special Edition\SKSE\crash-*.log`.
 
+46. **Input listeners run on worker threads (November 22):** Skyrim calls `BSInputDeviceManager` event sinks on its worker
+    threads (our log: six threads in one session; the main thread, which loaded the plugin, among them). Never create, move
+    or delete game objects there: note what happened and queue the work with `SKSE::GetTaskInterface()->AddTask` (main
+    thread), as `McBlockCollision.cpp` does since 0.91 (`QueueFrame`, `MainThreadFrame`, which logs its thread once).
+    Making and moving actors from the listener crashed six times (`MovementControllerNPC`). Still to review the same way
+    (older test tools): the key listeners in `AvatarRender.cpp` (Y), `BlockTest.cpp` (K, L), `PoseTest.cpp`, `Travel.cpp`
+    (O, H) and `SteveControls.cpp`. Input injection after a device's Poll (`DragonbornControls.cpp`) is meant to be there.
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;

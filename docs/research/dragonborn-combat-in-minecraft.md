@@ -107,7 +107,7 @@ https://github.com/EricRowles/in-their-shoes-mod/issues/15, https://github.com/a
 mods' remote players are actors), and nothing in the reports points at the actors themselves, only at when and where we touch
 them. The alternative (boxes for projectiles, melee from swing events) loses Skyrim's own melee and stays the fallback.
 
-**Recommended fix (PROPOSED):** move all of the visit's engine work onto the main thread: the input listener only notes that
+**Fix (DECIDED by the owner, November 22: "go ahead"; built in plugin 0.91):** move all of the visit's engine work onto the main thread: the input listener only notes that
 a frame happened, and the work (terrain boxes, water, moving him, the stand-ins) runs once per frame on the main thread
 (SKSE's task queue, or a hook on a main-thread update). The input injection itself stays where it is (it must run right after
 each device's poll). Then retest the stand-ins, and recheck the terrain, water and his movement (they move to the main thread too).

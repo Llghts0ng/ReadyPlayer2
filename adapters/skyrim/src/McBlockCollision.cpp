@@ -1065,35 +1065,68 @@ namespace McBlockCollision
 			}
 		}
 
+		// The visit's engine work runs on Skyrim's main thread, once a frame (November 22, 2026). Until plugin 0.90 it ran inside the
+		// input listener below, which Skyrim calls on its worker threads (our log: six threads in one session, the main thread
+		// 8872 among them): stand-ins were made and moved while Skyrim's own threads updated them, and Skyrim crashed in their
+		// movement code six times (docs/research/dragonborn-combat-in-minecraft.md, "Crash investigation"). The listener now only
+		// notes the frame and the J presses; SKSE's task queue runs the work on the main thread.
+		std::atomic_bool gFrameQueued{ false };
+		std::atomic_int  gJPresses{ 0 }, gShiftJPresses{ 0 };
+
+		void MainThreadFrame()
+		{
+			gFrameQueued = false;
+			static std::uint32_t loggedThread = 0;
+			if (const auto thread = ::GetCurrentThreadId(); thread != loggedThread) {
+				if (loggedThread != 0) SKSE::log::warn("Minecraft terrain: the frame's work moved from thread {} to {} (expected one main thread)", loggedThread, thread);
+				else SKSE::log::info("Minecraft terrain: the visit's work runs on thread {} (the main thread)", thread);
+				loggedThread = thread;
+			}
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			if (!player) return;
+			if (gState != State::kIdle) Update(player);
+			for (int n = gShiftJPresses.exchange(0); n > 0; --n) {
+				gBoxesVisible = !gBoxesVisible;
+				ApplyVisibility();
+				SKSE::log::info("Minecraft terrain: boxes {} (they stay solid)", gBoxesVisible ? "shown" : "hidden");
+			}
+			for (int n = gJPresses.exchange(0); n > 0; --n) {
+				if (gState == State::kIdle) Begin(player);
+				else if (gState == State::kWaiting) {
+					gState = State::kIdle;
+					SKSE::log::info("Minecraft terrain: request cancelled");
+				} else if (gState != State::kMoving) End(player);
+			}
+		}
+
+		void QueueFrame()
+		{
+			if (gFrameQueued.exchange(true)) return;  // at most one a frame
+			if (auto* tasks = SKSE::GetTaskInterface()) tasks->AddTask(MainThreadFrame);
+			else gFrameQueued = false;
+		}
+
 		class KeySink : public RE::BSTEventSink<RE::InputEvent*>
 		{
 		public:
+			// Called every frame (also with no events). Only notes what happened; the work runs in MainThreadFrame.
 			RE::BSEventNotifyControl ProcessEvent(RE::InputEvent* const* a_events, RE::BSTEventSource<RE::InputEvent*>*) override
 			{
-				auto* player = RE::PlayerCharacter::GetSingleton();
-				if (!player) return RE::BSEventNotifyControl::kContinue;
-				if (gState != State::kIdle) Update(player);
-				if (!a_events) return RE::BSEventNotifyControl::kContinue;
-				auto* ui = RE::UI::GetSingleton();
-				if (ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME))) return RE::BSEventNotifyControl::kContinue;
-				for (auto* e = *a_events; e; e = e->next) {
-					auto* button = e->AsButtonEvent();
-					if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || button->GetIDCode() != kTestKey ||
-						!SteveControls::ForSkyrim(button))
-						continue;
-					auto*      input = RE::BSInputDeviceManager::GetSingleton();
-					auto*      keyboard = input ? input->GetKeyboard() : nullptr;
-					const bool shift = keyboard && (keyboard->IsPressed(0x2A) || keyboard->IsPressed(0x36));  // left or right Shift
-					if (shift) {
-						gBoxesVisible = !gBoxesVisible;
-						ApplyVisibility();
-						SKSE::log::info("Minecraft terrain: boxes {} (they stay solid)", gBoxesVisible ? "shown" : "hidden");
-					} else if (gState == State::kIdle) Begin(player);
-					else if (gState == State::kWaiting) {
-						gState = State::kIdle;
-						SKSE::log::info("Minecraft terrain: request cancelled");
-					} else if (gState != State::kMoving) End(player);
+				if (a_events) {
+					auto* ui = RE::UI::GetSingleton();
+					const bool blocked = ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME));
+					for (auto* e = *a_events; e && !blocked; e = e->next) {
+						auto* button = e->AsButtonEvent();
+						if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !button->IsDown() || button->GetIDCode() != kTestKey ||
+							!SteveControls::ForSkyrim(button))
+							continue;
+						auto*      input = RE::BSInputDeviceManager::GetSingleton();
+						auto*      keyboard = input ? input->GetKeyboard() : nullptr;
+						const bool shift = keyboard && (keyboard->IsPressed(0x2A) || keyboard->IsPressed(0x36));  // left or right Shift
+						++(shift ? gShiftJPresses : gJPresses);
+					}
 				}
+				if (gState != State::kIdle || gJPresses > 0 || gShiftJPresses > 0) QueueFrame();
 				return RE::BSEventNotifyControl::kContinue;
 			}
 		};
