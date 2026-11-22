@@ -253,7 +253,8 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 
 45. **Actors in the space cell (6d-1, owner's test of 0.87):** the space cell has no navmesh, so any actor whose AI runs
     there path-finds into a crash (`MovementControllerNPC`, SkyrimSE.exe+0783642). Switch AI off right after creating
-    the actor (`EnableAI(false)`), never later. Crash reports: `Documents\My Games\Skyrim Special Edition\SKSE\crash-*.log`.
+    the actor (`EnableAI(false)`), never later. Not enough on its own (0.88 still crashed): place actors with
+    `PlaceObjectAtMe` (not `CreateReferenceAtLocation`) and set `kMovementBlocked` (0.89, untested). Crash reports: `Documents\My Games\Skyrim Special Edition\SKSE\crash-*.log`.
 
 ## Ways to check work without the owner
 

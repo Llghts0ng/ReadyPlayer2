@@ -36,7 +36,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 0.88 (branch `dragonborn-combat`, from `minecraft-shaders`, from `inventory-3d-item`, from
+- Current versions: Skyrim plugin 0.89 (branch `dragonborn-combat`, from `minecraft-shaders`, from `inventory-3d-item`, from
   `main`), avatar link 26, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
@@ -127,7 +127,8 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6d-1, stand-ins for mobs (plugin 0.88; only Skyrim rebuilt since 0.87).** 0.87 crashed twice as the first stand-in
+1. [ ] **6d-1, stand-ins for mobs (plugin 0.89; only Skyrim rebuilt).** 0.88 still crashed (same place, AI off), so the AI
+   package was not the cause. 0.89 places them the Papyrus way (PlaceObjectAtMe) and blocks their movement. Earlier: 0.87 crashed twice as the first stand-in
    appeared (it ran a default AI package and path-found in the space cell, no navmesh; Crash Logger); 0.88 switches its AI
    off at once. Same test: J, click
    Minecraft's window, stand close to a mob (a cow, a zombie at night or from a spawn egg) and look at it: Skyrim's crosshair

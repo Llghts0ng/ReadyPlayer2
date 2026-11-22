@@ -88,22 +88,28 @@ namespace McMobs
 			auto               it = gStandIns.find(mob.id);
 			if (it == gStandIns.end()) {
 				if (created >= kCreatePerFrame) continue;  // a few a frame; the rest next frames
-				const auto handle = RE::TESDataHandler::GetSingleton()->CreateReferenceAtLocation(base, pos, angle, a_player->GetParentCell(), nullptr, nullptr,
-					nullptr, {}, false, true);  // not persistent
-				if (!handle) {
+				// Skyrim's own way of placing a person (Papyrus PlaceAtMe), which sets up its AI process and movement. Owner's tests of
+				// 0.87 and 0.88: made with CreateReferenceAtLocation (our way for the terrain boxes), four crashes in the new stand-in's
+				// movement controller while physics updated it, also with its AI off (dev-notes 45).
+				const auto placed = a_player->PlaceObjectAtMe(base, false);
+				auto*      made = placed ? placed->As<RE::Actor>() : nullptr;
+				if (!made) {
 					++gRefused;
 					continue;
 				}
+				made->EnableAI(false);
+				made->GetActorRuntimeData().boolFlags.set(RE::Actor::BOOL_FLAGS::kMovementBlocked, RE::Actor::BOOL_FLAGS::kDoNotShowOnStealthMeter);
 				++created;
 				++gCreated;
-				it = gStandIns.emplace(mob.id, StandIn{ handle, mob.name, false }).first;
+				it = gStandIns.emplace(mob.id, StandIn{ made->GetHandle(), mob.name, false }).first;
 			}
 			auto ref = it->second.ref.get();
 			auto* actor = ref ? ref->As<RE::Actor>() : nullptr;
 			if (!actor) continue;
-			// AI off at once and every frame (owner's test of 0.87: two crashes in the stand-in's movement controller, running a
-			// default AI package that path-found in the space cell, which has no navmesh; AI was switched off only after its 3D loaded).
+			// It never moves or acts by itself, every frame: AI off and movement blocked (Papyrus SetDontMove's flag), so its movement
+			// controller has nothing to work out in the space cell, which has no navmesh.
 			if (actor->IsAIEnabled()) actor->EnableAI(false);
+			actor->GetActorRuntimeData().boolFlags.set(RE::Actor::BOOL_FLAGS::kMovementBlocked, RE::Actor::BOOL_FLAGS::kDoNotShowOnStealthMeter);
 			actor->SetPosition(pos, true);
 			actor->SetAngle(angle);
 			if (!it->second.setUp && actor->Is3DLoaded()) {
