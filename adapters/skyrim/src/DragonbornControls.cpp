@@ -112,9 +112,11 @@ namespace DragonbornControls
 		}
 
 		// After Skyrim's keyboard has been read: Minecraft's keys, as Skyrim's keyboard reports them.
+		std::array<Button, 256> gKeys{};  // the keys Minecraft holds down for Skyrim (KeyHeld)
+
 		void InjectKeys(float a_delta)
 		{
-			static std::array<Button, 256> keys{};
+			auto& keys = gKeys;
 			AvatarLink::DragonDrive d{};
 			const bool driving = Driving(d);
 			auto*      queue = RE::BSInputEventQueue::GetSingleton();
@@ -237,6 +239,7 @@ namespace DragonbornControls
 	void SetVisiting(bool a_visiting) { gVisiting = a_visiting; }
 	bool Visiting() { return gVisiting; }
 	bool MenuOpen() { return gMenuOpen; }
+	bool KeyHeld(std::uint32_t a_dik) { return a_dik < 256 && gKeys[a_dik].down; }
 
 	void SetFront(bool a_front) { gFront = a_front; }
 

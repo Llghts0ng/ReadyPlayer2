@@ -266,6 +266,13 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     (older test tools): the key listeners in `AvatarRender.cpp` (Y), `BlockTest.cpp` (K, L), `PoseTest.cpp`, `Travel.cpp`
     (O, H) and `SteveControls.cpp`. Input injection after a device's Poll (`DragonbornControls.cpp`) is meant to be there.
 
+47. **Never delete actors we placed (owner's experiment, November 22, key N):** in Skyrim's world and in the Minecraft
+    space, our stand-ins and vanilla people placed with `PlaceObjectAtMe` survive staggering, with AI on or off, and survive
+    `Disable()`; `Disable()` plus `SetDelete(true)` crashed in their movement controller (SkyrimSE.exe+0783642), the crash
+    the visit hit whenever a mob left range. `McMobs.cpp` only disables a stand-in it no longer needs and reuses it for the
+    next mob (0.96). The space cell needs no navmesh for this. Keys forwarded from Minecraft do not show in
+    `BSWin32KeyboardDevice::IsPressed`: check `DragonbornControls::KeyHeld` too (Shift+J, Shift+N from Minecraft's window).
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;

@@ -44,13 +44,35 @@ namespace McMobs
 			return base;
 		}
 
+		// Stand-ins are never deleted (owner's experiment, November 22, 2026, key N: disabling people is safe, but Disable plus
+		// SetDelete crashed in their movement controller, the same crash as the visit's: a mob leaving range removed its
+		// stand-in). A stand-in no longer needed is only disabled and kept here, and the next mob takes it again.
+		std::vector<RE::ObjectRefHandle> gSpare;
+		int                              gReused = 0;
+
 		void Remove(StandIn& a_s)
 		{
 			if (auto ref = a_s.ref.get()) {
 				ref->Disable();
-				ref->SetDelete(true);
+				gSpare.push_back(a_s.ref);
 			}
 			++gRemoved;
+		}
+
+		// A spare stand-in, enabled again, or nullptr when there is none.
+		RE::Actor* TakeSpare()
+		{
+			while (!gSpare.empty()) {
+				auto handle = gSpare.back();
+				gSpare.pop_back();
+				auto  ref = handle.get();
+				auto* actor = ref ? ref->As<RE::Actor>() : nullptr;
+				if (!actor) continue;  // gone with its cell
+				actor->Enable(false);
+				++gReused;
+				return actor;
+			}
+			return nullptr;
 		}
 
 		// The stand-in's health share follows its mob's, so Skyrim's enemy health bar shows the Minecraft mob's health. Never
@@ -93,8 +115,12 @@ namespace McMobs
 				// Skyrim's own way of placing a person (Papyrus PlaceAtMe), which sets up its AI process and movement. Owner's tests of
 				// 0.87 and 0.88: made with CreateReferenceAtLocation (our way for the terrain boxes), four crashes in the new stand-in's
 				// movement controller while physics updated it, also with its AI off (dev-notes 45).
-				const auto placed = a_player->PlaceObjectAtMe(base, false);
-				auto*      made = placed ? placed->As<RE::Actor>() : nullptr;
+				RE::Actor* made = TakeSpare();
+				const bool reused = made != nullptr;
+				if (!made) {
+					const auto placed = a_player->PlaceObjectAtMe(base, false);
+					made = placed ? placed->As<RE::Actor>() : nullptr;
+				}
 				if (!made) {
 					++gRefused;
 					continue;
@@ -104,9 +130,9 @@ namespace McMobs
 				made->SetActivationBlocked(true);
 				made->GetActorRuntimeData().boolFlags.set(RE::Actor::BOOL_FLAGS::kMovementBlocked, RE::Actor::BOOL_FLAGS::kDoNotShowOnStealthMeter);
 				++created;
-				++gCreated;
+				if (!reused) ++gCreated;
 				it = gStandIns.emplace(mob.id, StandIn{ made->GetHandle(), mob.name, false }).first;
-				SKSE::log::info("Minecraft mobs: stand-in made for {} (id {})", mob.name, mob.id);
+				SKSE::log::info("Minecraft mobs: stand-in {} for {} (id {})", reused ? "reused" : "made", mob.name, mob.id);
 			}
 			auto ref = it->second.ref.get();
 			auto* actor = ref ? ref->As<RE::Actor>() : nullptr;
@@ -151,15 +177,15 @@ namespace McMobs
 				if (names.size() > 200) break;
 				names += (names.empty() ? "" : ", ") + std::string(mob.name);
 			}
-			SKSE::log::info("Minecraft mobs, last 5 s: {} near him ({}), {} stand-ins; {} made, {} removed, {} refused", gMobs.size(), names.empty() ? "none" : names,
-				gStandIns.size(), std::exchange(gCreated, 0), std::exchange(gRemoved, 0), std::exchange(gRefused, 0));
+			SKSE::log::info("Minecraft mobs, last 5 s: {} near him ({}), {} stand-ins, {} spare; {} made, {} reused, {} put aside, {} refused", gMobs.size(), names.empty() ? "none" : names,
+				gStandIns.size(), gSpare.size(), std::exchange(gCreated, 0), std::exchange(gReused, 0), std::exchange(gRemoved, 0), std::exchange(gRefused, 0));
 		}
 	}
 
 	void Clear()
 	{
 		for (auto& [id, s] : gStandIns) Remove(s);
-		if (!gStandIns.empty()) SKSE::log::info("Minecraft mobs: {} stand-ins removed (the visit ended)", gStandIns.size());
+		if (!gStandIns.empty()) SKSE::log::info("Minecraft mobs: {} stand-ins disabled and kept for reuse (the visit ended)", gStandIns.size());
 		gStandIns.clear();
 		gMobs.clear();
 		gRemoved = 0;

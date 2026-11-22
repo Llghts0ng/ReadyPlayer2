@@ -9,6 +9,7 @@
 
 #include "StandInTest.h"
 
+#include "DragonbornControls.h"
 #include "SteveControls.h"
 
 namespace StandInTest
@@ -122,7 +123,8 @@ namespace StandInTest
 						continue;
 					auto*      input = RE::BSInputDeviceManager::GetSingleton();
 					auto*      keyboard = input ? input->GetKeyboard() : nullptr;
-					const bool shift = keyboard && (keyboard->IsPressed(0x2A) || keyboard->IsPressed(0x36));
+					// Shift from the real keyboard, or forwarded from Minecraft's window (owner, November 22: Shift+N did not work there).
+						const bool shift = (keyboard && (keyboard->IsPressed(0x2A) || keyboard->IsPressed(0x36))) || DragonbornControls::KeyHeld(0x2A) || DragonbornControls::KeyHeld(0x36);
 					++(shift ? gShiftPresses : gPresses);
 				}
 				return RE::BSEventNotifyControl::kContinue;

@@ -36,7 +36,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 0.95 (branch `dragonborn-combat`, from `minecraft-shaders`, from `inventory-3d-item`, from
+- Current versions: Skyrim plugin 0.96 (branch `dragonborn-combat`, from `minecraft-shaders`, from `inventory-3d-item`, from
   `main`), avatar link 26, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
@@ -127,7 +127,9 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **Stand-in experiment, round 2 (plugin 0.95).** Round 1 (0.94, Skyrim's world): A, B, C all survived their stagger;
+1. [ ] **6d-1 retest, stand-ins never deleted (plugin 0.96; only Skyrim rebuilt).** Round 2 (owner, November 22): disabling is
+   safe, deleting crashed. 0.96 keeps and reuses stand-ins; Shift+J and Shift+N now work from Minecraft's window. J; walk
+   among mobs for a few minutes, letting them come and go out of range; Shift+J to see the stand-ins. Round 1 (0.94, Skyrim's world): A, B, C all survived their stagger;
    Shift+N (disable and delete all three) crashed. Now Shift+N disables ONE person per press (C, then B, then A). In Skyrim's
    world: N, N, N (wait 3 s each), then Shift+N three times, a few seconds apart; say which press crashed. Then the same on
    Minecraft's terrain (J). Round 1 steps were: N, wait

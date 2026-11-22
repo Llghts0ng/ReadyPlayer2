@@ -1153,7 +1153,8 @@ namespace McBlockCollision
 							continue;
 						auto*      input = RE::BSInputDeviceManager::GetSingleton();
 						auto*      keyboard = input ? input->GetKeyboard() : nullptr;
-						const bool shift = keyboard && (keyboard->IsPressed(0x2A) || keyboard->IsPressed(0x36));  // left or right Shift
+						// Shift from the real keyboard, or forwarded from Minecraft's window (owner, November 22: Shift+N did not work there).
+						const bool shift = (keyboard && (keyboard->IsPressed(0x2A) || keyboard->IsPressed(0x36))) || DragonbornControls::KeyHeld(0x2A) || DragonbornControls::KeyHeld(0x36);  // left or right Shift
 						++(shift ? gShiftJPresses : gJPresses);
 					}
 				}
