@@ -21,7 +21,7 @@ replace them later. Keep this file open while testing.
 | K / L | Place a Minecraft stone block where you look / remove the block you look at | 1 |
 | H | Send your character to the safe holding cell and back | 2 |
 | O | A trip to Minecraft (needs the hub) | 4a |
-| N | TEMPORARY stand-in experiment: places test person A (our stand-in, AI off), then B (our stand-in, AI on; E talks), then C (a vanilla person, AI off), each staggering 1 s later. Shift+N removes them | 6d-1 |
+| N | TEMPORARY stand-in experiment: places test person A (our stand-in, AI off), then B (our stand-in, AI on; E talks), then C (a vanilla person, AI off), each staggering 1 s later. Shift+N disables the last one placed (one per press) | 6d-1 |
 | U | The 5a pose test (189 seconds of automatic actions). U again: stop | 5a |
 
 Skyrim's own keys that tests use (when Steve is not shown; Skyrim's defaults): C toggles auto-move (he keeps running),

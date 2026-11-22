@@ -5,7 +5,7 @@
 //   B: our stand-in record with its AI on (it may walk; E talks to it);
 //   C: a vanilla person (a copy of the first one met near the player, remembered), set up as A.
 // Run A, B, C in Skyrim's own world, then on Minecraft's terrain (J). Shift+N removes the test people. Each step is logged before it
-// happens. All work runs on the main thread (from McBlockCollision's main-loop hook).
+// happens. All work runs on the main thread (from McBlockCollision's main-loop hook). Shift+N: see RemoveOne.
 
 #include "StandInTest.h"
 
@@ -85,18 +85,29 @@ namespace StandInTest
 			gPending.push_back({ actor->GetHandle(), name, Clock::now() + std::chrono::seconds(1), Clock::now() + std::chrono::seconds(4) });
 		}
 
-		void RemoveAll()
+		// Owner's test of 0.94: A, B and C all survived their stagger in Skyrim's own world, but Shift+N (Disable then SetDelete on
+		// all three in one frame) crashed in the stand-in's movement controller. Since 0.95 Shift+N removes ONE person per press,
+		// the last placed first (C, the vanilla one, then B, then A), with Disable only (no delete), logged before it happens.
+		void RemoveOne()
 		{
-			for (auto& handle : gPlaced) {
-				if (auto ref = handle.get()) {
-					ref->Disable();
-					ref->SetDelete(true);
-				}
+			if (gPlaced.empty()) {
+				SKSE::log::info("Stand-in test: no test people left");
+				gNextCase = 0;
+				return;
 			}
-			SKSE::log::info("Stand-in test: {} test people removed", gPlaced.size());
-			gPlaced.clear();
-			gPending.clear();
-			gNextCase = 0;
+			const auto handle = gPlaced.back();
+			gPlaced.pop_back();
+			auto ref = handle.get();
+			if (!ref) {
+				SKSE::log::info("Stand-in test: that person was already gone");
+				return;
+			}
+			auto*      actor = ref->As<RE::Actor>();
+			const auto name = actor && actor->GetActorBase() ? actor->GetActorBase()->GetName() : "?";
+			SKSE::log::info("Stand-in test: removing {} now (Disable only, no delete)", name);
+			ref->Disable();
+			SKSE::log::info("Stand-in test: {} disabled (if the game is still running, Disable alone is safe)", name);
+			std::erase_if(gPending, [&](const Pending& p) { return p.ref == handle; });
 		}
 
 		class KeySink : public RE::BSTEventSink<RE::InputEvent*>
@@ -123,7 +134,7 @@ namespace StandInTest
 	{
 		static KeySink sink;
 		if (auto* input = RE::BSInputDeviceManager::GetSingleton()) input->AddEventSink(&sink);
-		SKSE::log::info("Stand-in test ready (TEMPORARY): N places test person A, B, C in turn; Shift+N removes them");
+		SKSE::log::info("Stand-in test ready (TEMPORARY): N places test person A, B, C in turn; Shift+N disables the last one placed");
 	}
 
 	void MainThreadFrame()
@@ -132,7 +143,7 @@ namespace StandInTest
 		if (!player) return;
 		const auto* cell = player->GetParentCell();
 		if (cell && !(cell->IsInteriorCell() && cell->GetFormID() >> 24 == 0xFE)) RememberVanilla(player);
-		for (int n = gShiftPresses.exchange(0); n > 0; --n) RemoveAll();
+		for (int n = gShiftPresses.exchange(0); n > 0; --n) RemoveOne();
 		for (int n = gPresses.exchange(0); n > 0; --n) Place(player);
 		const auto now = Clock::now();
 		for (auto& p : gPending) {
