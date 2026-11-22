@@ -30,6 +30,23 @@ public final class MobSender {
 
 	private MobSender() {}
 
+	/**
+	 * Step 6d-2, each frame while he visits (SkyrimControls.beginFrame): his hits from Skyrim's message ring go to the server,
+	 * which hurts the mob the Minecraft way (readyplayer2.minecraft.combat.DragonbornCombat). Everything else in the ring is
+	 * Steve's input and is dropped here.
+	 */
+	public static void drainHits() {
+		AvatarLink.drainInput((type, code, a, b, c) -> {
+			if (type != AvatarProto.IN_DRAGON_HIT) return;
+			var hit = new readyplayer2.minecraft.combat.DragonbornCombat.Hit(a, code & 15, code >> 4, b / 100.0F);
+			if (net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.canSend(hit.type())) {
+				net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(hit);
+			} else {
+				LOG.warn("Mob table: the server does not take the Dragonborn's hits (our mod missing there?)");
+			}
+		});
+	}
+
 	/** End of each client tick. */
 	public static void endTick(Minecraft client) {
 		LocalPlayer player = client.player;

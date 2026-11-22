@@ -16,7 +16,7 @@ namespace AvatarLink
 	{
 		constexpr wchar_t       kMappingName[] = L"Local\\ReadyPlayer2_Avatar_v1";
 		constexpr std::uint32_t kMagic = 0x41325052;  // "RP2A"
-		constexpr std::uint32_t kVersion = 26;  // 26: the mob table, Minecraft -> Skyrim (6d-1); 25: mouse buttons and wheel in the drive, kDragonMenu (6c-2); 24: the Dragonborn's Skyrim interface picture, Skyrim -> Minecraft (6c-1); 23: the visit carries Skyrim's camera position; its slot 0x200, drive at +0x100 (camera parity); 22: the Dragonborn's live appearance file with his pose (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up as he walks, kTerrainDrop (5d-7c); 19: Minecraft's keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for Minecraft's player (5d-7b); 17: terrain
+		constexpr std::uint32_t kVersion = 27;  // 27: kDragonHit in the input ring, his hits on Minecraft mobs (6d-2); 26: the mob table, Minecraft -> Skyrim (6d-1); 25: mouse buttons and wheel in the drive, kDragonMenu (6c-2); 24: the Dragonborn's Skyrim interface picture, Skyrim -> Minecraft (6c-1); 23: the visit carries Skyrim's camera position; its slot 0x200, drive at +0x100 (camera parity); 22: the Dragonborn's live appearance file with his pose (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up as he walks, kTerrainDrop (5d-7c); 19: Minecraft's keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for Minecraft's player (5d-7b); 17: terrain
 
 		// Mirrored in AvatarProto.java. Headings in degrees clockwise from Skyrim's +Y (north).
 		struct Header

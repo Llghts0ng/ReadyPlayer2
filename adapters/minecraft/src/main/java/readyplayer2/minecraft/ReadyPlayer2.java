@@ -65,6 +65,7 @@ public class ReadyPlayer2 implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(server -> shout.ifPresent(s -> s.tick(server)));
 		ServerTickEvents.END_SERVER_TICK.register(BackgroundMode::tick);
 		readyplayer2.minecraft.combat.SkyrimCombat.init();  // step 5e-2: Minecraft's combat for Steve in Skyrim
+		readyplayer2.minecraft.combat.DragonbornCombat.init();  // step 6d-2: the visiting Dragonborn's hits on our mobs
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> BackgroundMode.rescueIfStranded(handler.getPlayer()));
 
 		// "/rp2 shout [words]" shouts that many words as if the key were held; "/rp2 cooldown" clears your cooldown.

@@ -40,7 +40,9 @@ public final class SkyrimControls {
 			else stop(minecraft);
 		}
 		if (!active) {
-			AvatarLink.skipInput();
+			// Step 6d-2: while the Dragonborn visits, the ring carries his hits on our mobs.
+			if (readyplayer2.minecraft.client.dragonborn.DragonbornControls.currentVisit() != null) readyplayer2.minecraft.client.dragonborn.MobSender.drainHits();
+			else AvatarLink.skipInput();
 			AvatarLink.setMcState(0, 0);
 			return;
 		}

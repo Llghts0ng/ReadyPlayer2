@@ -145,7 +145,11 @@ namespace AvatarLink
 	std::uint32_t McFlags();     // what Minecraft shows (0 while it is not driven by Skyrim)
 	std::uint32_t McGuiScale();  // Minecraft's GUI scale (pixels per GUI pixel)
 	// Input for Minecraft (SkyCraft's event types; Minecraft plays them into its own input handlers).
-	enum class InputType : std::uint16_t { kKey = 1, kMouseButton = 2, kScroll = 3, kCursor = 4, kText = 5, kReleaseAll = 6, kHurt = 7, kOpenMenu = 8 };
+	enum class InputType : std::uint16_t { kKey = 1, kMouseButton = 2, kScroll = 3, kCursor = 4, kText = 5, kReleaseAll = 6, kHurt = 7, kOpenMenu = 8, kDragonHit = 9 };
+	// Step 6d-2 (version 27): the visiting Dragonborn hurt a Minecraft mob: PushInput(kDragonHit, DragonHitKind | DragonHitFlag << 4,
+	// mob id, Skyrim damage x 100). Minecraft reads these while he visits (the rest of the ring only while Steve is shown).
+	enum DragonHitKind : std::uint16_t { kDragonMelee = 0, kDragonProjectile = 1, kDragonMagic = 2, kDragonOther = 3 };
+	enum DragonHitFlag : std::uint16_t { kDragonPowerAttack = 1, kDragonSneakAttack = 2, kDragonBash = 4 };
 	void PushInput(InputType a_type, std::uint16_t a_code = 0, std::int32_t a_a = 0, std::int32_t a_b = 0, std::int32_t a_c = 0);
 	// Minecraft's HUD picture: RGBA8, premultiplied alpha, at most kMaxOverlayW x kMaxOverlayH.
 	constexpr std::uint32_t kMaxOverlayW = 3840, kMaxOverlayH = 2160;

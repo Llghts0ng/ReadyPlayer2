@@ -7,9 +7,16 @@
 // is moved, turned and sized to its mob every frame; it carries the mob's name and its health share, so Skyrim's own
 // crosshair name and enemy health bar show the Minecraft mob. Its body is hidden (not drawn; its collision stays, so hits
 // still land), shown with the terrain boxes (Shift+J) for tests.
+//
+// Step 6d-2, his hits: Skyrim decides the hit, Minecraft decides what it does. A stand-in has a big health pool that never
+// regenerates, so every point Skyrim's combat takes off it (with his perks, sneak and power attacks, arrows and Skyrim's
+// difficulty already applied) is measured here each frame. Skyrim's hit event on it says what kind of hit it was; the loss
+// goes to Minecraft as Skyrim damage (PushInput kDragonHit), and Minecraft's server applies it to the mob with him as the
+// attacker (hurt flash, knockback, death, drops, kill credit). The stand-in's health then follows the mob's again.
 
 #include "McMobs.h"
 
+#include <mutex>
 #include <unordered_set>
 
 #include "AvatarLink.h"
@@ -24,6 +31,13 @@ namespace McMobs
 		constexpr std::string_view kPlugin = "ReadyPlayer2.esl";
 		constexpr float            kHumanHeightBlocks = 1.8f;  // a scale-1 Skyrim person is about 1.8 blocks tall
 		constexpr int              kCreatePerFrame = 4;
+		// Step 6d-2. The pool is far bigger than any one Skyrim hit, so a hit is measured in full and a stand-in never dies by
+		// Skyrim's rules; its health bar still shows the mob's share (never below kHealthFloor, 1%).
+		constexpr float kStandInHealth = 10000.0f;
+		constexpr float kHealthFloor = 0.01f;
+		constexpr float kEventWaitSeconds = 0.25f;  // a health loss waits this long for its hit event
+		constexpr float kHoldSeconds = 0.6f;        // after a hit, the bar is not raised again until Minecraft has answered
+		constexpr float kAfterHitSeconds = 10.0f;   // a loss with no hit event counts (magic over time) this long after his hit
 
 		struct StandIn
 		{
@@ -32,7 +46,111 @@ namespace McMobs
 			bool                setUp = false;  // AI off, name and size given (once its 3D has loaded)
 			bool                ready = false;  // its 3D and physics body exist: it may be moved
 			int                 waitFrames = 0;
+			// Step 6d-2
+			float lastHealth = -1.0f;  // what this code left it at last frame (-1: not measured yet)
+			float pending = 0.0f;      // health lost, waiting for its hit event
+			float pendingAge = 0.0f;
+			float hold = 0.0f;
+			float sinceHit = 99.0f;    // seconds since his last hit event on it
 		};
+
+		// Skyrim's hit events whose attacker is the player, noted for the next frame (the sink may run on another thread).
+		struct HitNote
+		{
+			RE::FormID    target = 0;
+			std::uint16_t kind = AvatarLink::kDragonMelee;
+			std::uint16_t flags = 0;
+		};
+		std::mutex           gHitLock;
+		std::vector<HitNote> gHitNotes;
+		std::vector<HitNote> gHitsThisFrame;
+		int                  gHitsSent = 0, gHitsDropped = 0;
+		float                gDamageSent = 0.0f;
+
+		class HitSink final : public RE::BSTEventSink<RE::TESHitEvent>
+		{
+		public:
+			RE::BSEventNotifyControl ProcessEvent(const RE::TESHitEvent* a_event, RE::BSTEventSource<RE::TESHitEvent>*) override
+			{
+				auto* player = RE::PlayerCharacter::GetSingleton();
+				if (!a_event || !player || !a_event->target || a_event->cause.get() != player) return RE::BSEventNotifyControl::kContinue;
+				HitNote note;
+				note.target = a_event->target->GetFormID();
+				if (a_event->projectile != 0) {
+					note.kind = AvatarLink::kDragonProjectile;
+				} else if (auto* source = RE::TESForm::LookupByID(a_event->source)) {
+					switch (source->GetFormType()) {
+					case RE::FormType::Spell:
+					case RE::FormType::Enchantment:
+					case RE::FormType::Scroll:
+					case RE::FormType::Ingredient:
+					case RE::FormType::AlchemyItem:
+						note.kind = AvatarLink::kDragonMagic;
+						break;
+					default:
+						break;
+					}
+				}
+				if (a_event->flags.any(RE::TESHitEvent::Flag::kPowerAttack)) note.flags |= AvatarLink::kDragonPowerAttack;
+				if (a_event->flags.any(RE::TESHitEvent::Flag::kSneakAttack)) note.flags |= AvatarLink::kDragonSneakAttack;
+				if (a_event->flags.any(RE::TESHitEvent::Flag::kBashAttack)) note.flags |= AvatarLink::kDragonBash;
+				std::lock_guard lock(gHitLock);
+				if (gHitNotes.size() < 256) gHitNotes.push_back(note);
+				return RE::BSEventNotifyControl::kContinue;
+			}
+		};
+
+		const char* KindName(std::uint16_t a_kind)
+		{
+			switch (a_kind) {
+			case AvatarLink::kDragonMelee: return "melee";
+			case AvatarLink::kDragonProjectile: return "projectile";
+			case AvatarLink::kDragonMagic: return "magic";
+			default: return "other";
+			}
+		}
+
+		void SendHit(const AvatarLink::McMob& a_mob, std::uint16_t a_kind, std::uint16_t a_flags, float a_damage)
+		{
+			AvatarLink::PushInput(AvatarLink::InputType::kDragonHit, static_cast<std::uint16_t>(a_kind | (a_flags << 4)), a_mob.id,
+				static_cast<std::int32_t>(a_damage * 100.0f), 0);
+			++gHitsSent;
+			gDamageSent += a_damage;
+			SKSE::log::info("Minecraft mobs: he hit {} (id {}) for {:.1f} Skyrim damage ({}{}{}{}); its health {:.1f} of {:.1f}", a_mob.name, a_mob.id, a_damage,
+				KindName(a_kind), (a_flags & AvatarLink::kDragonPowerAttack) ? ", power attack" : "", (a_flags & AvatarLink::kDragonSneakAttack) ? ", sneak attack" : "",
+				(a_flags & AvatarLink::kDragonBash) ? ", bash" : "", a_mob.health, a_mob.maxHealth);
+		}
+
+		// Step 6d-2: what Skyrim's combat took off this stand-in since last frame, sent to Minecraft.
+		void MeasureHits(RE::Actor* a_actor, StandIn& a_s, const AvatarLink::McMob& a_mob, float a_delta)
+		{
+			const float now = a_actor->AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth);
+			a_s.sinceHit += a_delta;
+			if (a_s.lastHealth >= 0.0f && now < a_s.lastHealth - 0.01f) {
+				if (a_s.pending <= 0.0f) a_s.pendingAge = 0.0f;
+				a_s.pending += a_s.lastHealth - now;
+			}
+			const RE::FormID id = a_actor->GetFormID();
+			const HitNote*   note = nullptr;
+			for (const auto& n : gHitsThisFrame) {
+				if (n.target == id) note = &n;  // the newest one this frame
+			}
+			if (note) a_s.sinceHit = 0.0f;
+			if (a_s.pending <= 0.0f) return;
+			a_s.pendingAge += a_delta;
+			if (note) {
+				SendHit(a_mob, note->kind, note->flags, a_s.pending);
+			} else if (a_s.pendingAge < kEventWaitSeconds) {
+				return;  // its hit event may come next frame
+			} else if (a_s.sinceHit < kAfterHitSeconds) {
+				SendHit(a_mob, AvatarLink::kDragonMagic, 0, a_s.pending);  // damage over time after his hit (spells, poison)
+			} else {
+				++gHitsDropped;
+				SKSE::log::info("Minecraft mobs: {} (id {}) lost {:.1f} health with no hit from him; not sent", a_mob.name, a_mob.id, a_s.pending);
+			}
+			a_s.pending = 0.0f;
+			a_s.hold = kHoldSeconds;
+		}
 		std::unordered_map<std::int32_t, StandIn> gStandIns;
 		std::vector<AvatarLink::McMob>            gMobs;
 		Clock::time_point                         gNextReport{};
@@ -67,7 +185,7 @@ namespace McMobs
 				gSpare.pop_back();
 				auto  ref = handle.get();
 				auto* actor = ref ? ref->As<RE::Actor>() : nullptr;
-				if (!actor) continue;  // gone with its cell
+				if (!actor || actor->IsDead()) continue;  // gone with its cell, or (never expected) killed by Skyrim: left alone
 				actor->Enable(false);
 				++gReused;
 				return actor;
@@ -76,21 +194,46 @@ namespace McMobs
 		}
 
 		// The stand-in's health share follows its mob's, so Skyrim's enemy health bar shows the Minecraft mob's health. Never
-		// below 1 point (it must not die by Skyrim's rules; Minecraft decides deaths).
-		void FollowHealth(RE::Actor* a_actor, const AvatarLink::McMob& a_mob)
+		// below kHealthFloor (it must not die by Skyrim's rules; Minecraft decides deaths). Not raised while a hit is on its way
+		// to Minecraft (a_hold), so the bar does not jump back up before the mob's new health arrives.
+		void FollowHealth(RE::Actor* a_actor, const AvatarLink::McMob& a_mob, bool a_hold)
 		{
 			auto*       av = a_actor->AsActorValueOwner();
 			const float max = av->GetPermanentActorValue(RE::ActorValue::kHealth);
 			if (max <= 0.0f || a_mob.maxHealth <= 0.0f) return;
-			const float target = std::max(1.0f, max * std::clamp(a_mob.health / a_mob.maxHealth, 0.0f, 1.0f));
+			const float target = max * std::clamp(a_mob.health / a_mob.maxHealth, kHealthFloor, 1.0f);
 			const float now = av->GetActorValue(RE::ActorValue::kHealth);
-			if (target > now + 0.01f) av->RestoreActorValue(RE::ActorValue::kHealth, target - now);
+			if (target > now + 0.01f && !a_hold) av->RestoreActorValue(RE::ActorValue::kHealth, target - now);
 			else if (target < now - 0.01f) av->DamageActorValue(RE::ActorValue::kHealth, now - target);
 		}
+
+		// Step 6d-2: the big pool, with no regeneration (a regenerating stand-in would hide small hits).
+		void SetUpHealth(RE::Actor* a_actor)
+		{
+			auto* av = a_actor->AsActorValueOwner();
+			av->SetBaseActorValue(RE::ActorValue::kHealth, kStandInHealth);
+			av->SetBaseActorValue(RE::ActorValue::kHealRate, 0.0f);
+			av->SetBaseActorValue(RE::ActorValue::kCombatHealthRegenMultiply, 0.0f);
+		}
+	}
+
+	void Install()
+	{
+		static HitSink sink;
+		if (auto* events = RE::ScriptEventSourceHolder::GetSingleton()) events->AddEventSink<RE::TESHitEvent>(&sink);
 	}
 
 	void Update(RE::PlayerCharacter* a_player)
 	{
+		static Clock::time_point last = Clock::now();
+		const auto               frameStart = Clock::now();
+		const float              delta = std::clamp(std::chrono::duration<float>(frameStart - last).count(), 0.0f, 0.25f);
+		last = frameStart;
+		{
+			std::lock_guard lock(gHitLock);
+			gHitsThisFrame.swap(gHitNotes);
+			gHitNotes.clear();
+		}
 		AvatarLink::ReadMobs(gMobs);  // when nothing new could be read, the last list stays
 		auto* base = Base();
 		if (!base) {
@@ -158,9 +301,14 @@ namespace McMobs
 				it->second.setUp = true;
 				actor->SetDisplayName(RE::BSFixedString(mob.name), true);
 				actor->SetScale(std::clamp(mob.height / kHumanHeightBlocks, 0.2f, 4.0f));
+				SetUpHealth(actor);
 			}
 			if (auto* node = actor->Get3D()) node->CullNode(!show);
-			FollowHealth(actor, mob);
+			auto& s = it->second;
+			MeasureHits(actor, s, mob, delta);
+			s.hold = std::max(0.0f, s.hold - delta);
+			FollowHealth(actor, mob, s.hold > 0.0f);
+			s.lastHealth = actor->AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth);
 		}
 		for (auto it = gStandIns.begin(); it != gStandIns.end();) {
 			if (seen.contains(it->first)) {
@@ -177,8 +325,9 @@ namespace McMobs
 				if (names.size() > 200) break;
 				names += (names.empty() ? "" : ", ") + std::string(mob.name);
 			}
-			SKSE::log::info("Minecraft mobs, last 5 s: {} near him ({}), {} stand-ins, {} spare; {} made, {} reused, {} put aside, {} refused", gMobs.size(), names.empty() ? "none" : names,
-				gStandIns.size(), gSpare.size(), std::exchange(gCreated, 0), std::exchange(gReused, 0), std::exchange(gRemoved, 0), std::exchange(gRefused, 0));
+			SKSE::log::info("Minecraft mobs, last 5 s: {} near him ({}), {} stand-ins, {} spare; {} made, {} reused, {} put aside, {} refused; {} hits sent ({:.1f} Skyrim damage), {} losses not sent",
+				gMobs.size(), names.empty() ? "none" : names, gStandIns.size(), gSpare.size(), std::exchange(gCreated, 0), std::exchange(gReused, 0), std::exchange(gRemoved, 0),
+				std::exchange(gRefused, 0), std::exchange(gHitsSent, 0), std::exchange(gDamageSent, 0.0f), std::exchange(gHitsDropped, 0));
 		}
 	}
 
