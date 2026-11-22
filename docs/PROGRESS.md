@@ -36,7 +36,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 0.93 (branch `dragonborn-combat`, from `minecraft-shaders`, from `inventory-3d-item`, from
+- Current versions: Skyrim plugin 0.94 (branch `dragonborn-combat`, from `minecraft-shaders`, from `inventory-3d-item`, from
   `main`), avatar link 26, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
@@ -127,7 +127,9 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6d-1 mostly passed (owner, November 22, plugin 0.92: "It worked pretty good"; the rabbit named, its health bar
+1. [ ] **Stand-in experiment (plugin 0.94, key N; crashes expected).** In Skyrim's own world (outside, near people): N, wait
+   3 s; N (person B; press E on it); N, wait 3 s. Then J into Minecraft and do the same. Say after which press it crashed.
+   Shift+N clears. Before: 6d-1 mostly passed (owner, November 22, plugin 0.92: "It worked pretty good"; the rabbit named, its health bar
    showed, hits landed; main thread confirmed, 0 thread changes).** E on a stand-in crashed (it turned to talk: the same
    movement-code crash); 0.93 blocks activating stand-ins. OPEN before 6d-2: stand-ins crash whenever they try to move
    (hit reactions will). Earlier: 0.91's SKSE task queue also ran on

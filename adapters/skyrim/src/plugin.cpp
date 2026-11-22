@@ -27,6 +27,7 @@
 #include "McBlockCollision.h"
 #include "DragonbornControls.h"
 #include "SkyrimInterface.h"
+#include "StandInTest.h"
 #include "SteveCombat.h"
 #include "SteveControls.h"
 #include "SteveSounds.h"
@@ -173,6 +174,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 			SteveCombat::Install();  // step 5e-2: Minecraft combat
 			SteveSounds::Install();  // step 5e-3: the Dragonborn's own sounds muted while Steve is shown
 			McBlockCollision::Install();  // step 5d-7a: Minecraft's terrain as collision objects (test, J)
+			StandInTest::Install();  // TEMPORARY: why mob stand-ins crash when they move (key N)
 			DragonbornControls::Install();  // step 5d-7b2: Minecraft's window drives the Dragonborn on its terrain
 			SKSE::log::info("Game data loaded; background mode switches on whenever Skyrim is not the front window");
 			WatchFocus();

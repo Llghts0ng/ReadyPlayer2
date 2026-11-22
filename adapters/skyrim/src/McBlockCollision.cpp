@@ -31,6 +31,7 @@
 #include "McSpace.h"
 #include "McWater.h"
 #include "McMobs.h"
+#include "StandInTest.h"
 
 #include "RE/H/hkpCapsuleShape.h"
 #include "RE/H/hkpConvexVerticesShape.h"
@@ -1111,6 +1112,7 @@ namespace McBlockCollision
 			static void thunk(RE::Main* a_this, float a_delta)
 			{
 				if (gFrameQueued.exchange(false) || gState != State::kIdle || gJPresses > 0 || gShiftJPresses > 0) MainThreadFrame();
+				StandInTest::MainThreadFrame();  // TEMPORARY experiment (key N)
 				func(a_this, a_delta);
 			}
 			static inline REL::Relocation<decltype(thunk)> func;

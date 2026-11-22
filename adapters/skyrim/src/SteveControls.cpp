@@ -73,6 +73,7 @@ namespace SteveControls
 			case 0x26:  // L: remove a block
 			case 0x23:  // H: safe home
 			case 0x18:  // O: trip to Minecraft
+			case 0x31:  // N: TEMPORARY stand-in test
 			case 0x16:  // U: pose test
 				return true;
 			default:
