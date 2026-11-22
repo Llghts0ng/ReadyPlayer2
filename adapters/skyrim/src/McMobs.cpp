@@ -30,6 +30,8 @@ namespace McMobs
 			RE::ObjectRefHandle ref;
 			std::string         name;
 			bool                setUp = false;  // AI off, name and size given (once its 3D has loaded)
+			bool                ready = false;  // its 3D and physics body exist: it may be moved
+			int                 waitFrames = 0;
 		};
 		std::unordered_map<std::int32_t, StandIn> gStandIns;
 		std::vector<AvatarLink::McMob>            gMobs;
@@ -102,6 +104,7 @@ namespace McMobs
 				++created;
 				++gCreated;
 				it = gStandIns.emplace(mob.id, StandIn{ made->GetHandle(), mob.name, false }).first;
+				SKSE::log::info("Minecraft mobs: stand-in made for {} (id {})", mob.name, mob.id);
 			}
 			auto ref = it->second.ref.get();
 			auto* actor = ref ? ref->As<RE::Actor>() : nullptr;
@@ -110,6 +113,17 @@ namespace McMobs
 			// controller has nothing to work out in the space cell, which has no navmesh.
 			if (actor->IsAIEnabled()) actor->EnableAI(false);
 			actor->GetActorRuntimeData().boolFlags.set(RE::Actor::BOOL_FLAGS::kMovementBlocked, RE::Actor::BOOL_FLAGS::kDoNotShowOnStealthMeter);
+			// Moved only once its 3D and its physics body exist (owner's tests of 0.87 to 0.89: five crashes in the new stand-in's
+			// movement controller within seconds of it being made; every version moved it the frame it was made, before Skyrim had
+			// built its body). Until then it stays where it was placed.
+			if (!actor->Is3DLoaded() || !actor->GetCharController()) {
+				++it->second.waitFrames;
+				continue;
+			}
+			if (!it->second.ready) {
+				it->second.ready = true;
+				SKSE::log::info("Minecraft mobs: stand-in for {} ready after {} frames; it now follows its mob", mob.name, it->second.waitFrames);
+			}
 			actor->SetPosition(pos, true);
 			actor->SetAngle(angle);
 			if (!it->second.setUp && actor->Is3DLoaded()) {
