@@ -127,7 +127,8 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6d-1, stand-ins for mobs (plugin 0.90; only Skyrim rebuilt).** 0.89 crashed the same way. 0.90 does not move a new
+1. [ ] **6d-1 crash research (owner, November 22: research before changes):** cause found, our visit code runs on Skyrim's
+   worker threads (log: six threads); fix PROPOSED in the combat plan, waiting for the owner. 0.90 crashed too. 0.90 does not move a new
    stand-in until its 3D and physics body exist (every version moved it the frame it was made). Earlier: 0.88 still crashed (same place, AI off), so the AI
    package was not the cause. 0.89 places them the Papyrus way (PlaceObjectAtMe) and blocks their movement. Earlier: 0.87 crashed twice as the first stand-in
    appeared (it ran a default AI package and path-found in the space cell, no navmesh; Crash Logger); 0.88 switches its AI

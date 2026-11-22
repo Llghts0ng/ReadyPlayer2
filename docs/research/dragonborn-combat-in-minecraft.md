@@ -81,3 +81,33 @@ by hand: rejected for this reason.
   Minecraft reaction.
 - **Knockback on him:** Minecraft's knockback would move the Minecraft player, which follows Skyrim; Skyrim's own stagger
   is used instead (PROPOSED).
+
+## Crash investigation (November 22, 2026; owner: research before more changes)
+
+**What happened:** plugins 0.87 to 0.90 crashed six times in the owner's tests, always the same way (Crash Logger: access
+violation at SkyrimSE.exe+0783642 in `MovementControllerNPC`, with our "Minecraft mob" stand-in as the actor), within
+seconds of the first stand-ins appearing. Switching their AI off at once (0.88), placing them the Papyrus way and blocking
+their movement (0.89), and waiting for their 3D and physics body before moving them (0.90) changed nothing. 0.90's log shows
+three stand-ins made, ready within two frames, and following their mobs for about a second before the crash.
+
+**Cause found (measured in our own log, November 22):** our visit code does not run on Skyrim's main thread. The plugin was
+loaded on thread 8872 (the main thread), which also runs our frame-end code (pose sender, interface). Everything driven by our
+keyboard-input listener, which is all of the visit (terrain boxes, water, moving him each frame, the stand-ins), ran on six
+different threads in one session: Skyrim delivers input events on its worker threads. So the stand-ins were made and moved
+while Skyrim's own threads were updating the same characters: a race, which fits a crash in their movement code every time.
+It also explains old oddities (dev-notes 27: stray terrain boxes when placed while he walked, "suspected: a race").
+
+**What others do (web research):** SKSE plugins do engine work (placing objects, changing the scene) only on the game's main
+thread, usually by queueing it with SKSE's task interface (`SKSE::GetTaskInterface()->AddTask`); a known crash in another
+plugin came from two threads racing to build the same part of a character, fixed by moving that work to the main thread.
+Sources: https://github.com/ModiLogist/TheNewGentleman/issues/18,
+https://github.com/EricRowles/in-their-shoes-mod/issues/15, https://github.com/absol89/TiltedEvolutionScriptFixes/pull/14.
+
+**Is the stand-in approach still right?** Yes (PROPOSED): placing hidden actors is ordinary Skyrim modding (summons, multiplayer
+mods' remote players are actors), and nothing in the reports points at the actors themselves, only at when and where we touch
+them. The alternative (boxes for projectiles, melee from swing events) loses Skyrim's own melee and stays the fallback.
+
+**Recommended fix (PROPOSED):** move all of the visit's engine work onto the main thread: the input listener only notes that
+a frame happened, and the work (terrain boxes, water, moving him, the stand-ins) runs once per frame on the main thread
+(SKSE's task queue, or a hook on a main-thread update). The input injection itself stays where it is (it must run right after
+each device's poll). Then retest the stand-ins, and recheck the terrain, water and his movement (they move to the main thread too).
