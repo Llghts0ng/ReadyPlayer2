@@ -83,7 +83,8 @@ Step 5 (avatar rendering):
     taken from its own geometry pass onto the screen (inside Inventory3DManager::Render) into a picture of its own and laid
     on with Skyrim's coverage; TAA jitter off while it is drawn. Accepted for now (owner): edge pixels shimmer a little.
     6c-3b PASSED (owner, November 20: "looks great first pass"; plugin 0.85): spells and shouts in the magic menu. Interface
-    plan done. NEXT (owner, November 20): combat before perfecting lighting; plan DECIDED ("go ahead"); 6d-1 built:
+    plan done. NEXT (owner, November 20): combat before perfecting lighting; plan DECIDED ("go ahead"); 6d-1 PASSED (owner,
+    November 22, plugin 0.96: "its working"; visit work on the main thread, stand-ins never deleted). Next: 6d-2.
     `docs/research/dragonborn-combat-in-minecraft.md` (branch `dragonborn-combat`).
     (combat recommended). Open: typed text in menus; Skyrim's menu sounds
     wait in its stopped audio engine and all play when Skyrim comes to the front (to settle when its sounds play in
@@ -127,28 +128,7 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6d-1 retest, stand-ins never deleted (plugin 0.96; only Skyrim rebuilt).** Round 2 (owner, November 22): disabling is
-   safe, deleting crashed. 0.96 keeps and reuses stand-ins; Shift+J and Shift+N now work from Minecraft's window. J; walk
-   among mobs for a few minutes, letting them come and go out of range; Shift+J to see the stand-ins. Round 1 (0.94, Skyrim's world): A, B, C all survived their stagger;
-   Shift+N (disable and delete all three) crashed. Now Shift+N disables ONE person per press (C, then B, then A). In Skyrim's
-   world: N, N, N (wait 3 s each), then Shift+N three times, a few seconds apart; say which press crashed. Then the same on
-   Minecraft's terrain (J). Round 1 steps were: N, wait
-   3 s; N (person B; press E on it); N, wait 3 s. Then J into Minecraft and do the same. Say after which press it crashed.
-   Shift+N clears. Before: 6d-1 mostly passed (owner, November 22, plugin 0.92: "It worked pretty good"; the rabbit named, its health bar
-   showed, hits landed; main thread confirmed, 0 thread changes).** E on a stand-in crashed (it turned to talk: the same
-   movement-code crash); 0.93 blocks activating stand-ins. OPEN before 6d-2: stand-ins crash whenever they try to move
-   (hit reactions will). Earlier: 0.91's SKSE task queue also ran on
-   worker threads (crashed); 0.92 hooks Skyrim's main-loop update (36544 + 0x160). J; walk and jump on the terrain,
-   swim, break and place a block (all moved to the main thread); then mobs close by, look at one (crosshair name), Shift+J
-   (stand-ins follow them). Earlier: crash research (owner, November 22): cause found, our visit code ran on Skyrim's
-   worker threads (log: six threads); fix PROPOSED in the combat plan, waiting for the owner. 0.90 crashed too. 0.90 does not move a new
-   stand-in until its 3D and physics body exist (every version moved it the frame it was made). Earlier: 0.88 still crashed (same place, AI off), so the AI
-   package was not the cause. 0.89 places them the Papyrus way (PlaceObjectAtMe) and blocks their movement. Earlier: 0.87 crashed twice as the first stand-in
-   appeared (it ran a default AI package and path-found in the space cell, no navmesh; Crash Logger); 0.88 switches its AI
-   off at once. Same test: J, click
-   Minecraft's window, stand close to a mob (a cow, a zombie at night or from a spawn egg) and look at it: Skyrim's crosshair
-   should name it ("Talk Cow" or similar; the word before it may be odd). Shift+J: invisible people appear where the mobs
-   are, sized like them, following them. I read the log ("Minecraft mobs").
+1. [ ] **6d-2, his melee and bow hurt Minecraft mobs:** next to build (plan: `docs/research/dragonborn-combat-in-minecraft.md`).
 2. [ ] **Shaders, Steve with shaders on.** Y, then `/bridge portal skyrim`: Minecraft's HUD over Skyrim, Steve drawn in Skyrim.
    Owner (November 20): Steve's first-person hand does not show in Skyrim (bug, noted; maybe the shaders).
    Done (owner, November 20): Dragonborn smooth, skin shaded, shadow right ("looks good"). Earlier: 0.86 skin PASSED; his
