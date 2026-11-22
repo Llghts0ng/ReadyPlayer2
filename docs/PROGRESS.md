@@ -36,7 +36,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 0.91 (branch `dragonborn-combat`, from `minecraft-shaders`, from `inventory-3d-item`, from
+- Current versions: Skyrim plugin 0.92 (branch `dragonborn-combat`, from `minecraft-shaders`, from `inventory-3d-item`, from
   `main`), avatar link 26, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
@@ -127,7 +127,8 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6d-1 retest with the visit on the main thread (plugin 0.91; only Skyrim rebuilt).** J; walk and jump on the terrain,
+1. [ ] **6d-1 retest with the visit on the main thread (plugin 0.92; only Skyrim rebuilt).** 0.91's SKSE task queue also ran on
+   worker threads (crashed); 0.92 hooks Skyrim's main-loop update (36544 + 0x160). J; walk and jump on the terrain,
    swim, break and place a block (all moved to the main thread); then mobs close by, look at one (crosshair name), Shift+J
    (stand-ins follow them). Earlier: crash research (owner, November 22): cause found, our visit code ran on Skyrim's
    worker threads (log: six threads); fix PROPOSED in the combat plan, waiting for the owner. 0.90 crashed too. 0.90 does not move a new

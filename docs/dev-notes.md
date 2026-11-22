@@ -259,7 +259,9 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 46. **Input listeners run on worker threads (November 22):** Skyrim calls `BSInputDeviceManager` event sinks on its worker
     threads (our log: six threads in one session; the main thread, which loaded the plugin, among them). Never create, move
     or delete game objects there: note what happened and queue the work with `SKSE::GetTaskInterface()->AddTask` (main
-    thread), as `McBlockCollision.cpp` does since 0.91 (`QueueFrame`, `MainThreadFrame`, which logs its thread once).
+    thread)... NO: in Skyrim 1.6.1170 SKSE's task queue ran on five worker threads too (0.91 crashed the same way). Use a hook on
+    the main-loop update (`MainUpdateHook` in `McBlockCollision.cpp`, Address Library 35551 + 0x11F / 36544 + 0x160, a call
+    checked to be E8 before patching; since 0.92). `MainThreadFrame` logs its thread and warns if it ever changes.
     Making and moving actors from the listener crashed six times (`MovementControllerNPC`). Still to review the same way
     (older test tools): the key listeners in `AvatarRender.cpp` (Y), `BlockTest.cpp` (K, L), `PoseTest.cpp`, `Travel.cpp`
     (O, H) and `SteveControls.cpp`. Input injection after a device's Poll (`DragonbornControls.cpp`) is meant to be there.

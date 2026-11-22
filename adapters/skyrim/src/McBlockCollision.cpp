@@ -1099,11 +1099,40 @@ namespace McBlockCollision
 			}
 		}
 
-		void QueueFrame()
+		// Notes that a frame's work is wanted; MainUpdateHook runs it on the main thread. (0.91 queued it with SKSE's task
+		// queue instead: owner's test, November 22, its tasks ran on five worker threads too, and Skyrim crashed the same way.)
+		void QueueFrame() { gFrameQueued = true; }
+
+		// Skyrim's main-loop update, called once a frame on the main thread (Address Library 35551 + 0x11F SE, 36544 + 0x160 AE:
+		// the call other SKSE plugins hook for "once a frame on the main thread"). The visit's work runs just before it, while
+		// none of Skyrim's own threads is updating characters.
+		struct MainUpdateHook
 		{
-			if (gFrameQueued.exchange(true)) return;  // at most one a frame
-			if (auto* tasks = SKSE::GetTaskInterface()) tasks->AddTask(MainThreadFrame);
-			else gFrameQueued = false;
+			static void thunk(RE::Main* a_this, float a_delta)
+			{
+				if (gFrameQueued.exchange(false) || gState != State::kIdle || gJPresses > 0 || gShiftJPresses > 0) MainThreadFrame();
+				func(a_this, a_delta);
+			}
+			static inline REL::Relocation<decltype(thunk)> func;
+		};
+
+		bool InstallMainUpdate()
+		{
+			REL::Relocation<std::uintptr_t> site{ RELOCATION_ID(35551, 36544), REL::Relocate(0x11F, 0x160) };
+			const auto*                     code = reinterpret_cast<const std::uint8_t*>(site.address());
+			if (code[0] != 0xE8) {  // must be a direct call (E8 + 32-bit offset); otherwise nothing is changed
+				SKSE::log::error("Minecraft terrain: the main-loop update call was not found (byte {:02X} at SkyrimSE.exe+{:X}); visits are off",
+					code[0], site.address() - REL::Module::get().base());
+				return false;
+			}
+			std::int32_t rel = 0;
+			std::memcpy(&rel, code + 1, 4);
+			const auto target = site.address() + 5 + static_cast<std::intptr_t>(rel);
+			SKSE::AllocTrampoline(256);  // shared with AvatarRender and SteveCamera (set up once)
+			MainUpdateHook::func = SKSE::GetTrampoline().write_call<5>(site.address(), MainUpdateHook::thunk);
+			SKSE::log::info("Minecraft terrain: the visit's work runs from the main-loop update (call at SkyrimSE.exe+{:X} to SkyrimSE.exe+{:X})",
+				site.address() - REL::Module::get().base(), target - REL::Module::get().base());
+			return true;
 		}
 
 		class KeySink : public RE::BSTEventSink<RE::InputEvent*>
@@ -1173,6 +1202,7 @@ namespace McBlockCollision
 
 	void Install()
 	{
+		if (!InstallMainUpdate()) return;  // no safe place to run the visit: J stays off
 		static KeySink sink;
 		if (auto* input = RE::BSInputDeviceManager::GetSingleton()) input->AddEventSink(&sink);
 		SKSE::log::info("Minecraft terrain ready (test: J takes you onto Minecraft's terrain around its player, J again brings you back; {})",
