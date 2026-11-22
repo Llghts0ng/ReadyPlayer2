@@ -100,6 +100,8 @@ namespace McMobs
 					continue;
 				}
 				made->EnableAI(false);
+				// E on a stand-in started a conversation: it turned to face him and its movement code crashed (owner's test of 0.92).
+				made->SetActivationBlocked(true);
 				made->GetActorRuntimeData().boolFlags.set(RE::Actor::BOOL_FLAGS::kMovementBlocked, RE::Actor::BOOL_FLAGS::kDoNotShowOnStealthMeter);
 				++created;
 				++gCreated;
