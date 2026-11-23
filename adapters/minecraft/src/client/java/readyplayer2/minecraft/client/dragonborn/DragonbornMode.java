@@ -156,17 +156,48 @@ public final class DragonbornMode {
 	private static boolean switchToLive(Minecraft client) {
 		if (!"dragonborn".equals(shown) || testPose != null) return false;
 		String path = pose.appearancePath;
+		// Read in the background (6d-2 polish: 305 ms on the render thread froze our window whenever his look changed, and
+		// Skyrim let go of his held keys and mouse buttons); only the texture upload happens here. A newer file waits until
+		// the one being read is done.
+		if (reading != null) {
+			if (!reading.isDone()) return false;
+			var done = reading;
+			reading = null;
+			return finishLive(client, done);
+		}
 		if (path == null || path.isEmpty() || path.equals(livePath)) return false;
 		livePath = path;
+		readStart = System.nanoTime();
+		readRevision = pose.appearanceRevision;
+		readPath = path;
+		reading = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+			try {
+				return DragonbornModel.read(Path.of(path), "dragonborn-live");
+			} catch (java.io.IOException e) {
+				throw new java.io.UncheckedIOException(e);
+			}
+		}, net.minecraft.util.Util.backgroundExecutor());
+		return false;
+	}
+
+	private static java.util.concurrent.CompletableFuture<DragonbornModel.Read> reading;
+	private static long readStart;
+	private static int readRevision;
+	private static String readPath = "";
+
+	private static boolean finishLive(Minecraft client, java.util.concurrent.CompletableFuture<DragonbornModel.Read> done) {
+		String path = readPath;
 		try {
-			long start = System.nanoTime();
-			DragonbornModel model = DragonbornModel.load(Path.of(path), "dragonborn-live");
+			long start = readStart;
+			long uploadStart = System.nanoTime();
+			DragonbornModel model = done.join().upload();
 			renderer = new DragonbornRenderer(model);
+			long uploadMs = (System.nanoTime() - uploadStart) / 1_000_000;
 			loaded.put("dragonborn", renderer);
 			mappedVersion = -1;  // match the pose's bones to the new file's joints
 			lastFrame = -1;
-			String text = String.format("His look from Skyrim (revision %d) loaded in %d ms: %d parts, %d vertices, %d triangles, %d bones.",
-					pose.appearanceRevision, (System.nanoTime() - start) / 1_000_000, model.parts.size(), model.vertexCount,
+			String text = String.format("His look from Skyrim (revision %d) loaded in %d ms (%d ms of it on the render thread): %d parts, %d vertices, %d triangles, %d bones.",
+					readRevision, (System.nanoTime() - start) / 1_000_000, uploadMs, model.parts.size(), model.vertexCount,
 					model.triangleCount, model.jointNames.length);
 			LOG.info("{} File: {}", text, path);
 			if (!liveAnnounced) say(client, text);

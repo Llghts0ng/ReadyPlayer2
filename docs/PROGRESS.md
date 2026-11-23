@@ -36,7 +36,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 0.98 (branch `dragonborn-combat`, from `minecraft-shaders`, from `inventory-3d-item`, from
+- Current versions: Skyrim plugin 0.99 (branch `dragonborn-combat`, from `minecraft-shaders`, from `inventory-3d-item`, from
   `main`), avatar link 28, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
@@ -129,13 +129,13 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6d-2 polish** (plugin 0.98, link 28; the importer already wrote the new stand-in records into the test copy).
-   Owner's list (November 22): own health bar (that is 6d-3, next); bow fires at once; stagger (question to the owner);
-   killed mob's bar not empty; "Talk" on every mob; E as Minecraft's right click. Test: RP2 1, 2, 3, J near animals, zombies
-   and a village. Expected: (a) no "Talk" on animals and monsters, only their name; villagers still show "Talk"; (b) E opens
-   doors and chests, sleeps in a bed at night, opens a villager's trade screen; (c) a killed mob's health bar empties;
-   (d) arrows logged as "projectile"; (e) bow: draw and hold a few times (still expected to fire at once: 0.98 only logs
-   the mouse button and his draw state to find out why). Then send `scripts\collect-logs.ps1`.
+1. [ ] **6d-2 polish, round 2** (plugin 0.99; the importer already wrote the new stand-in records). Owner's test of 0.98:
+   no "Talk", E and the health bar work; enemies show no name when looked at (as Skyrim's own creatures); melee hit from too
+   far (wolf stand-ins far too long when scaled to a zombie's height); bow fired at once (Minecraft froze 0.3 s loading his
+   new look as he drew an arrow, and Skyrim let go of the button). 0.99: draugr stand-ins for tall mobs, wolves for low ones,
+   each fitted inside its mob's hitbox; his look loads in the background; Skyrim waits 1 s, not 0.25 s, before letting go.
+   Test: RP2 1, 2, 3, J near zombies and animals. Shift+J shows the stand-ins: do they match the mobs' size? Melee from
+   normal distance only? Draw and hold the bow: does it wait for release? Then `scripts\collect-logs.ps1`.
 2. [ ] **Shaders, Steve with shaders on.** Y, then `/bridge portal skyrim`: Minecraft's HUD over Skyrim, Steve drawn in Skyrim.
    Owner (November 20): Steve's first-person hand does not show in Skyrim (bug, noted; maybe the shaders).
    Done (owner, November 20): Dragonborn smooth, skin shaded, shadow right ("looks good"). Earlier: 0.86 skin PASSED; his

@@ -73,7 +73,9 @@ namespace DragonbornControls
 				lastFrame = a_drive.frame;
 				lastChange = now;
 			}
-			if (want && now - lastChange > std::chrono::milliseconds(250)) want = false;  // Minecraft stopped writing (frozen or closed)
+			// Minecraft stopped writing (frozen or closed). 1 s, not 250 ms (owner's test of 0.98: a short freeze in its window, while it
+			// loaded his new look as he drew an arrow, let go of the held mouse button and the bow fired at once).
+			if (want && now - lastChange > std::chrono::milliseconds(1000)) want = false;
 			if (want != was) {
 				was = want;
 				SKSE::log::info("Dragonborn controls: {}", want ? "on, Minecraft's window drives Skyrim (keys, mouse, his menus)"

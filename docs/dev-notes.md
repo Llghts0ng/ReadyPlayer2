@@ -281,6 +281,11 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     during a visit, the main thread (McMobs): input-thread code only notes state (`DragonbornControls::ActivateHeld`).
     Dying mobs stay in Minecraft's mob table with health 0, or Skyrim's enemy bar keeps the mob's last health.
 
+49. **Never block Minecraft's render thread for long during a visit (owner's test of 0.98):** Skyrim's `Driving()` lets go of
+    every held key and button when Minecraft has not written a frame for 1 s (it was 250 ms, and a 305 ms appearance load
+    made the bow fire at once). Heavy work (reading a .glb, decoding textures) goes to `Util.backgroundExecutor()`; only GPU
+    uploads stay on the render thread (`DragonbornModel.read`, then `upload`).
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;

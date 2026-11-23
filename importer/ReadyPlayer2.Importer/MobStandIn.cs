@@ -5,7 +5,9 @@
 // - A plain level-1 Nord with no gear, no dialogue, no factions and no AI packages: for villagers and traders, so they can
 //   be talked to later (owner, November 22, 2026).
 // - The same as a wolf (6d-2 polish, owner's idea, November 22, 2026): for every other mob, so Skyrim shows its name with no
-//   "Talk" prompt, as for its own creatures.
+//   "Talk" prompt, as for its own creatures: for low, wide mobs (animals, spiders).
+// - The same as a draugr (owner's test of 0.98: a wolf scaled to a zombie's height was so long that swords hit from far away):
+//   for tall, narrow mobs (zombies, skeletons, creepers, endermen); no "Talk" prompt either.
 
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
@@ -19,18 +21,26 @@ static class MobStandIn
     // Fixed local form IDs, so the Skyrim plugin can find them (McMobs.cpp kStandInLocalId, kCreatureStandInLocalId).
     public const uint StandInId = 0xE00;
     public const uint CreatureStandInId = 0xE01;
+    public const uint TallStandInId = 0xE02;
 
     static readonly FormKey NordRace = new(ModKey.FromFileName("Skyrim.esm"), 0x013746);
     const string CreatureRaceEditorId = "WolfRace";
-    static FormKey? creatureRace;
+    const string TallRaceEditorId = "DraugrRace";
+    static FormKey? creatureRace, tallRace;
 
     /// Finds the creature race in the player's own Skyrim (by its editor ID), before Add.
     public static void FindRaces(ILinkCache links)
     {
-        if (!links.TryResolve<IRaceGetter>(CreatureRaceEditorId, out var race) || race.FormKey.ModKey != ModKey.FromFileName("Skyrim.esm"))
-            throw new InvalidOperationException($"{CreatureRaceEditorId} is not in this Skyrim's Skyrim.esm");
-        creatureRace = race.FormKey;
-        Console.WriteLine($"Minecraft mob creature stand-in race: {race.FormKey} = {race.EditorID}");
+        creatureRace = FindRace(links, CreatureRaceEditorId);
+        tallRace = FindRace(links, TallRaceEditorId);
+    }
+
+    static FormKey FindRace(ILinkCache links, string editorId)
+    {
+        if (!links.TryResolve<IRaceGetter>(editorId, out var race) || race.FormKey.ModKey != ModKey.FromFileName("Skyrim.esm"))
+            throw new InvalidOperationException($"{editorId} is not in this Skyrim's Skyrim.esm");
+        Console.WriteLine($"Minecraft mob stand-in race: {race.FormKey} = {race.EditorID}");
+        return race.FormKey;
     }
 
     static Npc Make(SkyrimMod mod, uint id, string editorId, FormKey race)
@@ -57,6 +67,9 @@ static class MobStandIn
         var creature = creatureRace ?? throw new InvalidOperationException("MobStandIn.FindRaces was not called");
         Make(mod, StandInId, "RP2_MinecraftMobStandIn", NordRace);
         Make(mod, CreatureStandInId, "RP2_MinecraftCreatureStandIn", creature);
+        var tall = tallRace ?? throw new InvalidOperationException("MobStandIn.FindRaces was not called");
+        Make(mod, TallStandInId, "RP2_MinecraftTallStandIn", tall);
+        Console.WriteLine($"Minecraft mob stand-in for tall mobs at {TallStandInId:X} (race {tall})");
         Console.WriteLine($"Minecraft mob stand-ins: a person at {StandInId:X} (race {NordRace}), a creature at {CreatureStandInId:X} (race {creature})");
     }
 }

@@ -83,6 +83,23 @@ public final class DragonbornModel {
 
 	/** Loads the model and uploads its textures. Call on the render thread. */
 	public static DragonbornModel load(Path glb, String textureName) throws IOException {
+		return read(glb, textureName).upload();
+	}
+
+	/**
+	 * A model read from its file with its textures decoded, waiting for {@link #upload} (6d-2 polish: owner's test of 0.98, the
+	 * live look took 305 ms on the render thread whenever it changed, as when he draws an arrow; Skyrim took the frozen window
+	 * for a closed one and let go of the held mouse button, so the bow fired at once).
+	 */
+	public record Read(DragonbornModel model, List<Map.Entry<Identifier, NativeImage>> textures) {
+		/** Uploads the textures. Call on the render thread. */
+		public DragonbornModel upload() {
+			for (var t : textures) Minecraft.getInstance().getTextureManager().register(t.getKey(), new DynamicTexture(() -> "Avatar " + t.getKey(), t.getValue()));
+			return model;
+		}
+	}
+	/** Reads the file and decodes its textures; any thread. */
+	public static Read read(Path glb, String textureName) throws IOException {
 		if (!Files.isRegularFile(glb)) throw new IOException("not found: " + glb + " (run importer\\run-importer.cmd --only body)");
 		GltfModel gltf = new GltfModelReader().read(glb);
 		if (gltf.getSkinModels().isEmpty() || gltf.getMeshModels().isEmpty()) throw new IOException("no skinned mesh in " + glb);
@@ -113,6 +130,7 @@ public final class DragonbornModel {
 		}
 
 		Map<TextureModel, Identifier> textures = new HashMap<>();
+		List<Map.Entry<Identifier, NativeImage>> images = new ArrayList<>();
 		List<Part> parts = new ArrayList<>();
 		for (MeshModel mesh : gltf.getMeshModels()) {
 			for (MeshPrimitiveModel primitive : mesh.getMeshPrimitiveModels()) {
@@ -128,14 +146,15 @@ public final class DragonbornModel {
 				int n = positions.length / 3;
 				if (normals == null) normals = new float[n * 3];
 				if (uvs == null) uvs = new float[n * 2];
-				parts.add(new Part(texture(primitive, textures, textureName), positions, normals, uvs, jointIds, weights, triangles,
+				parts.add(new Part(texture(primitive, textures, images, textureName), positions, normals, uvs, jointIds, weights, triangles,
 						colors(a.get("COLOR_0"), n)));
 			}
 		}
-		return new DragonbornModel(parts, names, inverseBind, rest, parentJoint);
+		return new Read(new DragonbornModel(parts, names, inverseBind, rest, parentJoint), images);
 	}
 
-	private static Identifier texture(MeshPrimitiveModel primitive, Map<TextureModel, Identifier> textures, String textureName) throws IOException {
+	private static Identifier texture(MeshPrimitiveModel primitive, Map<TextureModel, Identifier> textures, List<Map.Entry<Identifier, NativeImage>> images,
+			String textureName) throws IOException {
 		if (!(primitive.getMaterialModel() instanceof MaterialModelV2 material) || material.getBaseColorTexture() == null) {
 			return Identifier.withDefaultNamespace("textures/misc/white.png");
 		}
@@ -147,7 +166,7 @@ public final class DragonbornModel {
 		data.duplicate().get(bytes);
 		NativeImage image = NativeImage.read(bytes);
 		Identifier id = ReadyPlayer2.id("avatar/" + textureName + "/texture_" + textures.size());
-		Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "Avatar " + id, image));
+		images.add(Map.entry(id, image));
 		textures.put(texture, id);
 		return id;
 	}

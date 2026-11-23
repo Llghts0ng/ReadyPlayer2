@@ -30,7 +30,8 @@ namespace McMobs
 	{
 		using Clock = std::chrono::steady_clock;
 		constexpr RE::FormID       kStandInLocalId = 0xE00;          // importer: MobStandIn.StandInId (a person: villagers, traders)
-		constexpr RE::FormID       kCreatureStandInLocalId = 0xE01;  // importer: MobStandIn.CreatureStandInId (a wolf: every other mob)
+		constexpr RE::FormID       kCreatureStandInLocalId = 0xE01;  // importer: MobStandIn.CreatureStandInId (a wolf: low, wide mobs)
+		constexpr RE::FormID       kTallStandInLocalId = 0xE02;      // importer: MobStandIn.TallStandInId (a draugr: tall, narrow mobs)
 		constexpr std::string_view kPlugin = "ReadyPlayer2.esl";
 		constexpr int              kCreatePerFrame = 4;
 		// Step 6d-2. The pool is far bigger than any one Skyrim hit, so a hit is measured in full and a stand-in never dies by
@@ -165,13 +166,23 @@ namespace McMobs
 		Clock::time_point                         gNextReport{};
 		int                                       gCreated = 0, gRemoved = 0, gRefused = 0;
 
-		// A person for villagers and traders (they can be talked to later; owner, November 22, 2026), a wolf for every other mob
-		// (owner's idea: Skyrim then shows its name with no "Talk" prompt, as for its own creatures).
-		RE::TESNPC* Base(bool a_talks)
+		// A person for villagers and traders (they can be talked to later; owner, November 22, 2026); for every other mob a
+		// creature, so Skyrim shows no "Talk" prompt (owner's idea): a draugr for tall, narrow mobs, a wolf for low, wide ones
+		// (owner's test of 0.98: a wolf scaled to a zombie's height was so long that swords hit it from far away).
+		enum class Kind { kPerson, kTall, kWide };
+		Kind KindOf(const AvatarLink::McMob& a_mob)
 		{
-			static RE::TESNPC* person = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESNPC>(kStandInLocalId, kPlugin);
-			static RE::TESNPC* creature = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESNPC>(kCreatureStandInLocalId, kPlugin);
-			return a_talks ? person : creature;
+			if (a_mob.flags & AvatarLink::kMobTalks) return Kind::kPerson;
+			return a_mob.height >= 1.5f * a_mob.width ? Kind::kTall : Kind::kWide;
+		}
+		const char* KindName(Kind a_kind) { return a_kind == Kind::kPerson ? "person" : a_kind == Kind::kTall ? "draugr" : "wolf"; }
+		RE::TESNPC* Base(Kind a_kind)
+		{
+			auto*              data = RE::TESDataHandler::GetSingleton();
+			static RE::TESNPC* person = data->LookupForm<RE::TESNPC>(kStandInLocalId, kPlugin);
+			static RE::TESNPC* wide = data->LookupForm<RE::TESNPC>(kCreatureStandInLocalId, kPlugin);
+			static RE::TESNPC* tall = data->LookupForm<RE::TESNPC>(kTallStandInLocalId, kPlugin);
+			return a_kind == Kind::kPerson ? person : a_kind == Kind::kTall ? tall : wide;
 		}
 
 		// Stand-ins are never deleted (owner's experiment, November 22, 2026, key N: disabling people is safe, but Disable plus
@@ -268,7 +279,7 @@ namespace McMobs
 			lastAttack = state->GetAttackState();
 		}
 		AvatarLink::ReadMobs(gMobs);  // when nothing new could be read, the last list stays
-		if (!Base(true) || !Base(false)) {
+		if (!Base(Kind::kPerson) || !Base(Kind::kTall) || !Base(Kind::kWide)) {
 			static bool warned = false;
 			if (!warned) {
 				warned = true;
@@ -290,7 +301,7 @@ namespace McMobs
 				// Skyrim's own way of placing a person (Papyrus PlaceAtMe), which sets up its AI process and movement. Owner's tests of
 				// 0.87 and 0.88: made with CreateReferenceAtLocation (our way for the terrain boxes), four crashes in the new stand-in's
 				// movement controller while physics updated it, also with its AI off (dev-notes 45).
-				auto*      base = Base((mob.flags & AvatarLink::kMobTalks) != 0);
+				auto*      base = Base(KindOf(mob));
 				RE::Actor* made = TakeSpare(base);
 				const bool reused = made != nullptr;
 				if (!made) {
@@ -333,14 +344,22 @@ namespace McMobs
 			if (!it->second.setUp && actor->Is3DLoaded()) {
 				it->second.setUp = true;
 				actor->SetDisplayName(RE::BSFixedString(mob.name), true);
-				// Sized by its own height at scale 1 (a person and a wolf differ), so it stands as tall as its mob.
+				// Sized to fit inside its mob's Minecraft hitbox (owner's test of 0.98: hits landed from far away), by its own size at
+				// scale 1: as tall as the mob, unless its longest side would then pass the mob's width by more than a quarter (a
+				// wolf is long; Minecraft's hitboxes are square).
 				const float scaleNow = actor->GetScale();
-				it->second.naturalHeight = scaleNow > 0.0f ? actor->GetHeight() / scaleNow : 0.0f;
+				const float k = scaleNow > 0.0f ? 1.0f / scaleNow : 1.0f;
+				const auto  lo = actor->GetBoundMin(), hi = actor->GetBoundMax();
+				it->second.naturalHeight = actor->GetHeight() * k;
+				const float naturalLong = std::max(hi.x - lo.x, hi.y - lo.y) * k;
+				const float units = static_cast<float>(McSpace::kUnitsPerBlock);
 				const float natural = it->second.naturalHeight > 1.0f ? it->second.naturalHeight : 126.0f;  // 126: a person, 1.8 blocks
-				const float scale = std::clamp(mob.height * static_cast<float>(McSpace::kUnitsPerBlock) / natural, 0.1f, 6.0f);
+				float       scale = mob.height * units / natural;
+				if (naturalLong > 1.0f) scale = std::min(scale, mob.width * 1.25f * units / naturalLong);
+				scale = std::clamp(scale, 0.1f, 6.0f);
 				actor->SetScale(scale);
-				SKSE::log::info("Minecraft mobs: {} stand-in for {}: {:.0f} units tall at scale 1, scale {:.2f} for {:.2f} blocks",
-					(mob.flags & AvatarLink::kMobTalks) ? "person" : "creature", mob.name, it->second.naturalHeight, scale, mob.height);
+				SKSE::log::info("Minecraft mobs: {} stand-in for {}: {:.0f} tall and {:.0f} long at scale 1; scale {:.2f} for a {:.2f} x {:.2f} block mob",
+					KindName(KindOf(mob)), mob.name, it->second.naturalHeight, naturalLong, scale, mob.width, mob.height);
 				SetUpHealth(actor);
 			}
 			if (auto* node = actor->Get3D()) node->CullNode(!show);
