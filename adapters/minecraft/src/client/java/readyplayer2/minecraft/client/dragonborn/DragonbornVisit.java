@@ -42,7 +42,7 @@ public final class DragonbornVisit {
 				net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new readyplayer2.minecraft.network.DragonbornVisitPayload(active));
 			LOG.info(active ? "Dragonborn visit: our player now follows Skyrim's movement" : "Dragonborn visit: our player moves by itself again");
 		}
-		if (!active) {
+		if (!active || (v.flags() & DV_DEAD) != 0) {  // step 6d-3: while he is dead, our player moves by itself (death, respawn)
 			lastTick = null;
 			return false;
 		}

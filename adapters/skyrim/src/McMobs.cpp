@@ -16,6 +16,7 @@
 
 #include "McMobs.h"
 
+#include <array>
 #include <mutex>
 #include <unordered_set>
 
@@ -23,6 +24,7 @@
 #include "DragonbornControls.h"
 #include "McBlockCollision.h"
 #include "McSpace.h"
+#include "SteveCombat.h"
 
 namespace McMobs
 {
@@ -244,6 +246,228 @@ namespace McMobs
 			av->SetBaseActorValue(RE::ActorValue::kHealRate, 0.0f);
 			av->SetBaseActorValue(RE::ActorValue::kCombatHealthRegenMultiply, 0.0f);
 		}
+
+		// ---- Step 6d-3: Minecraft's hits on him, and his death -------------------------------------------------------------
+		// Minecraft decides the hit (its mobs' attacks, hurt cooldown and difficulty; DragonbornCombat.java cancels its own damage
+		// before armour and sends the rest here); Skyrim decides what it does to him: the hit comes from the attacker's stand-in
+		// through Skyrim's own hit code (SteveCombat::ProcessHit), so his armour rating, blocking (only facing the attacker), perks,
+		// hit reaction, stagger and sounds are Skyrim's. Damage crosses as a share of standard health (master design 4.12 item 1).
+		// His death is Minecraft's (4.12 item 10, owner, November 22, 2026): Skyrim keeps him alive (essential; a Skyrim death
+		// reloads a save), Minecraft's player dies the normal Minecraft way (death screen, message, respawn at his bed or the world
+		// spawn), and McBlockCollision moves him there once Minecraft's player lives again.
+		constexpr float kSkyrimPerMinecraftDamage = 5.0f;  // 100 / 20, as SteveCombat.cpp and SkyrimCombat.java
+		constexpr float kKillerMemorySeconds = 3.0f;       // a hit this recent is what killed him
+		constexpr float kFallMemorySeconds = 1.5f;         // in the air this recently, and no hit: Skyrim's fall damage killed him
+		constexpr float kDeadTimeoutSeconds = 60.0f;       // no respawn from Minecraft in this long: he gets up anyway
+
+		std::mutex                       gEventLock;
+		std::vector<AvatarLink::McEvent> gEvents;
+		bool                             gEssentialSet = false, gDead = false, gRespawnWaiting = false;
+		float                            gDeadFor = 0.0f, gAirAge = 99.0f;
+		double                           gRespawnX = 0.0, gRespawnY = 0.0, gRespawnZ = 0.0;
+		int                              gHurtsLanded = 0;
+		float                            gHurtDamage = 0.0f;
+		struct LastHurt
+		{
+			std::int32_t  mob = -1;
+			std::uint16_t kind = AvatarLink::kHurtByOther;
+			float         age = 99.0f;
+		};
+		LastHurt gLastHurt;
+
+		const char* HurtName(std::uint32_t a_kind)
+		{
+			switch (a_kind) {
+			case AvatarLink::kHurtByMelee: return "melee";
+			case AvatarLink::kHurtByProjectile: return "projectile";
+			case AvatarLink::kHurtByExplosion: return "explosion";
+			case AvatarLink::kHurtByFire: return "fire";
+			case AvatarLink::kHurtByMagic: return "magic";
+			case AvatarLink::kHurtByFall: return "fall";
+			default: return "other";
+			}
+		}
+
+		void SetEssential(RE::PlayerCharacter* a_player, bool a_on)
+		{
+			if (a_on == gEssentialSet) return;
+			auto& flags = a_player->GetActorRuntimeData().boolFlags;
+			if (a_on) flags.set(RE::Actor::BOOL_FLAGS::kEssential);
+			else flags.reset(RE::Actor::BOOL_FLAGS::kEssential);
+			gEssentialSet = a_on;
+			SKSE::log::info("Minecraft mobs: Skyrim's own death {} (essential {})", a_on ? "off while he visits" : "back", a_on ? "on" : "off");
+		}
+
+		RE::Actor* StandInActor(std::int32_t a_mobId)
+		{
+			const auto it = gStandIns.find(a_mobId);
+			if (it == gStandIns.end() || !it->second.ready) return nullptr;
+			auto ref = it->second.ref.get();
+			return ref ? ref->As<RE::Actor>() : nullptr;
+		}
+
+		std::string MobName(std::int32_t a_mobId)
+		{
+			for (const auto& mob : gMobs)
+				if (mob.id == a_mobId) return mob.name;
+			return a_mobId < 0 ? "nothing" : fmt::format("mob {}", a_mobId);
+		}
+
+		void LandHurt(RE::PlayerCharacter* a_player, const AvatarLink::McEvent& a_ev)
+		{
+			const float want = a_ev.a * kSkyrimPerMinecraftDamage;
+			if (!(want > 0.0f)) return;
+			const auto mobId = static_cast<std::int32_t>(a_ev.formId);
+			const auto kind = a_ev.flags;
+			gLastHurt = { mobId, static_cast<std::uint16_t>(kind), 0.0f };
+			auto*       attacker = a_ev.formId != 0xFFFFFFFFu ? StandInActor(mobId) : nullptr;
+			auto*       av = a_player->AsActorValueOwner();
+			const float before = av->GetActorValue(RE::ActorValue::kHealth);
+			const bool  physical = kind == AvatarLink::kHurtByMelee || kind == AvatarLink::kHurtByProjectile || kind == AvatarLink::kHurtByExplosion;
+			if (attacker && physical && SteveCombat::HitCodeReady()) {
+				// A Skyrim weapon stands in for the mob's attack (the player's own Skyrim.esm; as SteveCombat.cpp), so Skyrim works out
+				// the hit as from a weapon: its armour and block reduction are kept, scaled to Minecraft's damage.
+				const RE::FormID weaponId = kind == AvatarLink::kHurtByProjectile ? 0x00013985 : kind == AvatarLink::kHurtByExplosion ? 0x00013982 : 0x00012EB7;  // Hunting Bow, Iron Mace, Iron Sword
+				auto*            weapon = RE::TESForm::LookupByID<RE::TESObjectWEAP>(weaponId);
+				RE::InventoryEntryData entry(weapon, 1);
+				alignas(16) std::array<std::byte, sizeof(RE::HitData)> storage{};
+				auto* hit = reinterpret_cast<RE::HitData*>(storage.data());
+				SteveCombat::ConstructHitData(hit);
+				hit->Populate(attacker, a_player, weapon ? &entry : nullptr);
+				const float raw = hit->physicalDamage, total = hit->totalDamage, resisted = hit->resistedPhysicalDamage;
+				const float k = raw > 0.01f ? want / raw : 0.0f;
+				if (k > 0.0f) {
+					hit->physicalDamage = want;
+					hit->totalDamage = total * k;
+					hit->resistedPhysicalDamage = resisted * k;
+					hit->reflectedDamage *= k;
+				} else {
+					hit->physicalDamage = hit->totalDamage = want;  // Skyrim worked out nothing to scale: Minecraft's damage as it is
+				}
+				hit->weapon = weapon;
+				hit->sneakAttackBonus = 1.0f;
+				hit->bonusHealthDamageMult = 1.0f;
+				hit->flags.reset(RE::HitData::Flag::kCritical, RE::HitData::Flag::kSneakAttack, RE::HitData::Flag::kPowerAttack);
+				if (kind == AvatarLink::kHurtByExplosion) {  // a blast cannot be blocked; armour still helps (4.12 item 3's example)
+					hit->percentBlocked = 0.0f;
+					hit->flags.reset(RE::HitData::Flag::kBlocked, RE::HitData::Flag::kBlockWithWeapon, RE::HitData::Flag::kBlockCandidate, RE::HitData::Flag::kMeleeAttack);
+					hit->flags.set(RE::HitData::Flag::kExplosion);
+				}
+				const RE::NiPoint3 at = a_player->GetPosition() + RE::NiPoint3{ 0.0f, 0.0f, a_player->GetHeight() * 0.6f };
+				RE::NiPoint3       dir = at - attacker->GetPosition();
+				dir.z = 0.0f;
+				dir = dir.Length() > 1e-3f ? dir / dir.Length() : RE::NiPoint3{ 0.0f, 1.0f, 0.0f };
+				hit->hitPosition = at;
+				hit->hitDirection = dir;
+				const float blocked = hit->percentBlocked, stagger = hit->stagger, after = hit->totalDamage;
+				SteveCombat::ProcessHit(a_player, *hit);
+				SKSE::log::info("Minecraft mobs: {} hit him ({}) for {:.1f} Minecraft = {:.1f} Skyrim; Skyrim's hit code: weapon damage {:.1f}, after armour {:.1f} (scaled {:.1f}), "
+					"blocked {:.0f}%{}, stagger {:.2f}; his health {:.1f} -> {:.1f}",
+					MobName(mobId), HurtName(kind), a_ev.a, want, raw, total, after, blocked * 100.0f, hit->flags.any(RE::HitData::Flag::kBlocked) ? " (blocked)" : "", stagger,
+					before, av->GetActorValue(RE::ActorValue::kHealth));
+			} else {
+				// Fire, lava, magic, or no stand-in for the attacker (out of range, or a creeper already gone): plain damage.
+				// PROPOSED: fire and magic resistance with step 6d-4 (spells).
+				a_player->DoDamage(want, attacker, true);
+				SKSE::log::info("Minecraft mobs: {} hurt him ({}) for {:.1f} Minecraft = {:.1f} Skyrim, plain damage ({}); his health {:.1f} -> {:.1f}", MobName(mobId),
+					HurtName(kind), a_ev.a, want, !physical ? "not a weapon hit" : !attacker ? "no stand-in for the attacker" : "Skyrim's hit code not found", before,
+					av->GetActorValue(RE::ActorValue::kHealth));
+			}
+			++gHurtsLanded;
+			gHurtDamage += want;
+		}
+
+		void Revive(RE::PlayerCharacter* a_player, const char* a_why)
+		{
+			auto*       av = a_player->AsActorValueOwner();
+			const float max = a_player->GetActorValueMax(RE::ActorValue::kHealth);
+			const float cur = av->GetActorValue(RE::ActorValue::kHealth);
+			if (max > cur) av->RestoreActorValue(RE::ActorValue::kHealth, max - cur);
+			SKSE::log::info("Minecraft mobs: he lives again ({}): health {:.1f} -> {:.1f}{}", a_why, cur, av->GetActorValue(RE::ActorValue::kHealth),
+				a_player->AsActorState()->IsBleedingOut() ? "; still kneeling (Skyrim's bleedout) this frame" : "");
+			gDead = false;
+			gDeadFor = 0.0f;
+		}
+
+		void Die(RE::PlayerCharacter* a_player)
+		{
+			std::int32_t  killer = -1;
+			std::uint16_t cause = AvatarLink::kHurtByOther;
+			if (gLastHurt.age < kKillerMemorySeconds) {
+				killer = gLastHurt.mob;
+				cause = gLastHurt.kind;
+			} else if (gAirAge < kFallMemorySeconds) {
+				cause = AvatarLink::kHurtByFall;  // Skyrim's fall damage (DECIDED, owner, November 19, 2026)
+			}
+			gDead = true;
+			gDeadFor = 0.0f;
+			AvatarLink::PushInput(AvatarLink::InputType::kDragonDied, cause, killer);
+			SKSE::log::info("Minecraft mobs: his health ran out ({}, killed by {}): Minecraft's death and respawn run now; he kneels until Minecraft's player lives again{}",
+				HurtName(cause), MobName(killer), a_player->AsActorState()->IsBleedingOut() ? " (Skyrim's bleedout)" : "");
+		}
+
+		// Step 6d-3, each frame of the visit: Minecraft's events, then whether his health has run out.
+		void UpdateHurt(RE::PlayerCharacter* a_player, float a_delta)
+		{
+			SetEssential(a_player, true);
+			gAirAge = a_player->IsInMidair() ? 0.0f : gAirAge + a_delta;
+			gLastHurt.age += a_delta;
+			std::vector<AvatarLink::McEvent> events;
+			{
+				std::lock_guard lock(gEventLock);
+				events.swap(gEvents);
+			}
+			for (const auto& ev : events) {
+				if (ev.type == AvatarLink::kEvDragonHurt) {
+					if (!gDead) LandHurt(a_player, ev);  // Minecraft's dead player is not hurt; nothing should come
+				} else if (ev.type == AvatarLink::kEvDragonRespawned) {
+					if (!gDead) {
+						SKSE::log::info("Minecraft mobs: Minecraft says its player lives again, but he was not dead; ignored");
+						continue;
+					}
+					gRespawnWaiting = true;
+					gRespawnX = ev.a;
+					gRespawnY = ev.b;
+					gRespawnZ = ev.c;
+					Revive(a_player, fmt::format("Minecraft's player respawned at ({:.1f}, {:.1f}, {:.1f})", ev.a, ev.b, ev.c).c_str());
+				}
+			}
+			if (gDead) {
+				gDeadFor += a_delta;
+				if (gDeadFor > kDeadTimeoutSeconds) Revive(a_player, "no respawn from Minecraft in 60 s");
+				return;
+			}
+			const float health = a_player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth);
+			if (health <= 0.0f || a_player->AsActorState()->IsBleedingOut()) Die(a_player);
+		}
+	}
+
+	void QueueEvent(const AvatarLink::McEvent& a_event)
+	{
+		std::lock_guard lock(gEventLock);
+		if (gEvents.size() < 256) gEvents.push_back(a_event);
+	}
+
+	bool Dead() { return gDead; }
+
+	bool TakeRespawn(double& a_x, double& a_y, double& a_z)
+	{
+		if (!gRespawnWaiting) return false;
+		gRespawnWaiting = false;
+		a_x = gRespawnX;
+		a_y = gRespawnY;
+		a_z = gRespawnZ;
+		return true;
+	}
+
+	void EndVisit(RE::PlayerCharacter* a_player)
+	{
+		Clear();
+		if (gDead) Revive(a_player, "the visit ended");
+		gRespawnWaiting = false;
+		SetEssential(a_player, false);
+		std::lock_guard lock(gEventLock);
+		gEvents.clear();
 	}
 
 	void Install()
@@ -279,6 +503,7 @@ namespace McMobs
 			lastAttack = state->GetAttackState();
 		}
 		AvatarLink::ReadMobs(gMobs);  // when nothing new could be read, the last list stays
+		UpdateHurt(a_player, delta);  // step 6d-3: Minecraft's hits on him, his death and respawn
 		if (!Base(Kind::kPerson) || !Base(Kind::kTall) || !Base(Kind::kWide)) {
 			static bool warned = false;
 			if (!warned) {

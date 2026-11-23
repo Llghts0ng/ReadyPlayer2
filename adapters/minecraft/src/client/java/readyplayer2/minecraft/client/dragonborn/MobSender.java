@@ -41,6 +41,10 @@ public final class MobSender {
 				use(code != 0);
 				return;
 			}
+			if (type == AvatarProto.IN_DRAGON_DIED) {  // step 6d-3
+				DragonbornDeath.died(code, a);
+				return;
+			}
 			if (type != AvatarProto.IN_DRAGON_HIT) return;
 			var hit = new readyplayer2.minecraft.combat.DragonbornCombat.Hit(a, code & 15, code >> 4, b / 100.0F);
 			if (net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.canSend(hit.type())) {

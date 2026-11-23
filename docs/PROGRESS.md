@@ -36,8 +36,8 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 0.99 (branch `dragonborn-combat`, from `minecraft-shaders`, from `inventory-3d-item`, from
-  `main`), avatar link 28, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 1.0.0 (branch `dragonborn-combat`, from `minecraft-shaders`, from `inventory-3d-item`, from
+  `main`), avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -88,7 +88,7 @@ Step 5 (avatar rendering):
     plugin 0.97). Polish passed (owner, November 22, plugin 0.99: hitboxes "fixed"): draugr, wolf and person stand-ins fitted
     to the hitboxes, E as Minecraft's Use, the bar empties on death, no "Talk" on mobs. Open, later (owner): the bow is still
     buggy in some other way (drawing and holding work since 0.99, owner; TEMPORARY mouse and attack-state logs stay); stagger in Minecraft (asked the owner, no answer yet).
-    Next: 6d-3.
+    6d-3 built (plugin 1.0.0, link 29): mob hits on him through Skyrim's hit code, his death the Minecraft way; owner's test waiting.
     `docs/research/dragonborn-combat-in-minecraft.md` (branch `dragonborn-combat`).
     (combat recommended). Open: typed text in menus; Skyrim's menu sounds
     wait in its stopped audio engine and all play when Skyrim comes to the front (to settle when its sounds play in
@@ -132,10 +132,12 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6d-3, mob attacks on him:** next to build (plan: `docs/research/dragonborn-combat-in-minecraft.md`, step 3; also
-   gives him his own Skyrim health bar when hit, owner's report of 0.97). Death rule DECIDED (owner, November 22; master
-   design 4.12 item 10): Minecraft's normal death (death screen, message, respawn at his bed or the world spawn); item
-   drops on death in Minecraft come later.
+1. [ ] **6d-3, mob attacks on him and his death (plugin 1.0.0, link 29):** RP2 1, 2, 3; a survival world, J. (a) Let a
+   zombie hit him: his Skyrim health bar drops. (b) Hold block (right click) facing it: less damage; from behind: full.
+   (c) Heavier armour: less damage. (d) A skeleton's arrows; a creeper (`/summon creeper ~3 ~ ~`). (e) Let him die: he
+   kneels, Minecraft's death screen and chat message; click Respawn: he appears at the world spawn after a short hold and
+   moves again. (f) Optional: sleep in a bed (E), die, respawn there. Say what differs. Known: fire and lava are plain
+   damage (no fire resistance yet); Minecraft's own hurt sound plays too; his Skyrim items do not drop yet (later).
 2. [ ] **Shaders, Steve with shaders on.** Y, then `/bridge portal skyrim`: Minecraft's HUD over Skyrim, Steve drawn in Skyrim.
    Owner (November 20): Steve's first-person hand does not show in Skyrim (bug, noted; maybe the shaders).
    Done (owner, November 20): Dragonborn smooth, skin shaded, shadow right ("looks good"). Earlier: 0.86 skin PASSED; his

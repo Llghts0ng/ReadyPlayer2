@@ -40,6 +40,7 @@ public class ReadyPlayer2Client implements ClientModInitializer {
 		BridgeCommands.register();
 		BridgeClient.start();
 		readyplayer2.minecraft.client.visit.SkyrimPeople.init();  // step 5e-2
+		readyplayer2.minecraft.client.dragonborn.DragonbornDeath.init();  // step 6d-3: our hits on the visiting Dragonborn, his death
 		readyplayer2.minecraft.client.dragonborn.DragonbornMode.register();  // step 5d-2 (TEMPORARY /dragonborn test command)
 
 		ClientPlayNetworking.registerGlobalReceiver(BackgroundPayload.TYPE,
@@ -61,6 +62,7 @@ public class ReadyPlayer2Client implements ClientModInitializer {
 			readyplayer2.minecraft.client.visit.SkyrimPeople.endTick(client);  // step 5e-2: Skyrim's people, for Minecraft's combat
 			readyplayer2.minecraft.client.dragonborn.TerrainSender.endTick(client);  // step 5d-7a: our terrain for the Dragonborn in Skyrim
 			readyplayer2.minecraft.client.dragonborn.MobSender.endTick(client);  // step 6d-1: the mobs near him, for Skyrim's stand-ins
+			readyplayer2.minecraft.client.dragonborn.DragonbornDeath.endTick(client);  // step 6d-3: his respawn, for Skyrim
 			while (shoutKey.consumeClick()) {
 				// Clicks are not used; the held state below is what matters.
 			}

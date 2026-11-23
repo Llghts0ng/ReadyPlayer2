@@ -11,7 +11,7 @@ public final class AvatarProto {
 
 	public static final String MAPPING_NAME = "Local\\ReadyPlayer2_Avatar_v1";
 	public static final int MAGIC = 0x41325052;  // "RP2A"
-	public static final int VERSION = 28;  // 28: IN_DRAGON_USE, MOB_TALKS (6d-2 polish); 27: IN_DRAGON_HIT, his hits on our mobs, Skyrim -> us (6d-2); 26: the mob table, us -> Skyrim (6d-1); 25: our mouse buttons and wheel in the drive, DV_MENU (6c-2); 24: the Dragonborn's Skyrim interface picture, Skyrim -> us (6c-1); 23: the visit carries Skyrim's camera position, slot 0x200, drive at +0x100 (camera parity); 22: Skyrim's pose carries its live appearance file (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up, REN_TERRAIN_DROP (5d-7c); 19: our keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for our player (5d-7b); 17: terrain (5d-7a)
+	public static final int VERSION = 29;  // 29: the Dragonborn hurt and killed here: EV_DRAGON_HURT, EV_DRAGON_RESPAWNED, IN_DRAGON_DIED, DV_DEAD (6d-3); 28: IN_DRAGON_USE, MOB_TALKS (6d-2 polish); 27: IN_DRAGON_HIT, his hits on our mobs, Skyrim -> us (6d-2); 26: the mob table, us -> Skyrim (6d-1); 25: our mouse buttons and wheel in the drive, DV_MENU (6c-2); 24: the Dragonborn's Skyrim interface picture, Skyrim -> us (6c-1); 23: the visit carries Skyrim's camera position, slot 0x200, drive at +0x100 (camera parity); 22: Skyrim's pose carries its live appearance file (5d-6a); 21: water boxes after each terrain section's boxes (5d-8b); 20: terrain kept up, REN_TERRAIN_DROP (5d-7c); 19: our keys and mouse for the Dragonborn (5d-7b2); 18: the Dragonborn's place for our player (5d-7b); 17: terrain (5d-7a)
 
 	// Header at 0: magic, version, skyrimPid, mcPid (u32 each), skyrimHeartbeatMs, mcHeartbeatMs (u64),
 	// wantAvatar (u32: 1 while Skyrim shows Steve; Minecraft captures him only then), speed (float: Skyrim units per
@@ -57,6 +57,7 @@ public final class AvatarProto {
 	public static final int IN_OPEN_MENU = 8;     // open Minecraft's pause menu
 	public static final int IN_DRAGON_HIT = 9;    // the visiting Dragonborn hurt a mob (6d-2): code: DRAGON_* kind | DRAGON_FLAG_* << 4; a: mob id; b: Skyrim damage x 100
 	public static final int IN_DRAGON_USE = 10;   // his Activate key as our Use (6d-2 polish, version 28): code: 1 held down, 0 let go
+	public static final int IN_DRAGON_DIED = 11;  // his Skyrim health ran out (6d-3, version 29): code: HURT_BY_* cause; a: killer mob id (-1: none)
 	public static final int DRAGON_MELEE = 0, DRAGON_PROJECTILE = 1, DRAGON_MAGIC = 2, DRAGON_OTHER = 3;
 	public static final int DRAGON_FLAG_POWER_ATTACK = 1, DRAGON_FLAG_SNEAK_ATTACK = 2, DRAGON_FLAG_BASH = 4;
 
@@ -104,6 +105,10 @@ public final class AvatarProto {
 	public static final int EVENT_ENTRIES = 256;
 	public static final int EV_HIT_ACTOR = 1;      // formId; a: Minecraft damage; b, c: push direction x, z; d: push strength; flags, weapon
 	public static final int EV_VISITOR_DIED = 2;   // formId: who killed Steve (0: no one)
+	public static final int EV_DRAGON_HURT = 3;       // 6d-3: something here hurt the visiting Dragonborn: formId: attacker mob id (-1: none); a: our damage; flags: HURT_BY_*
+	public static final int EV_DRAGON_RESPAWNED = 4;  // 6d-3: after his death our player lives again: a, b, c: its feet
+	/** What hurt or killed him (adapters/skyrim/src/AvatarLink.h, DragonHurtKind); FALL only for his death (Skyrim's fall damage). */
+	public static final int HURT_BY_MELEE = 0, HURT_BY_PROJECTILE = 1, HURT_BY_EXPLOSION = 2, HURT_BY_FIRE = 3, HURT_BY_MAGIC = 4, HURT_BY_OTHER = 5, HURT_BY_FALL = 6;
 	// Step 5d-3, pose stream (protocol/avatar-link.md section 6; Skyrim produces, newest only, same sequence rule): u32 seq,
 	// u32 skeletonVersion (changes when the bone list changes), u32 boneCount, u32 frame, f64 time (seconds); bone names
 	// from +0x40 (POSE_NAME_BYTES each, UTF-8, NUL-ended); bones from +0x4040: translation x, y, z, rotation quaternion
@@ -126,7 +131,7 @@ public final class AvatarProto {
 	// since 5d-7b2 camYaw, camPitch (f32: where Skyrim's camera looks; our camera follows) and skyrimKeys (16 x u32: bit per
 	// SDL scancode, the keys Skyrim's own movement controls take from us). Our player follows.
 	public static final long OFF_DRAGON_VISIT = OFF_MC_POSE + POSE_BYTES, DRAGON_VISIT_BYTES = 0x200;  // 0x200 since version 23
-	public static final int DV_ACTIVE = 1, DV_STANDING = 2, DV_SNEAKING = 4, DV_SPRINTING = 8, DV_FIRST_PERSON = 16, DV_CAMERA = 32, DV_MENU = 64;  // 64: a Skyrim menu is open (6c-2): every key and click is Skyrim's
+	public static final int DV_ACTIVE = 1, DV_STANDING = 2, DV_SNEAKING = 4, DV_SPRINTING = 8, DV_FIRST_PERSON = 16, DV_CAMERA = 32, DV_MENU = 64, DV_DEAD = 128;  // 64: a Skyrim menu is open (6c-2): every key and click is Skyrim's; 128 (6d-3): he died, our death and respawn run, our player does not follow him
 	// Version 23 (camera parity): with DV_CAMERA, camX, camY, camZ (f64, Minecraft coordinates) at +120: where Skyrim's camera is.
 
 	// Step 5d-7b2, ours for Skyrim at OFF_DRAGON_DRIVE (same sequence rule, fields from +8): driving (u32, 1 while our window

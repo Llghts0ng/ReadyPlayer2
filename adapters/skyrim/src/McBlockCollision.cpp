@@ -438,6 +438,7 @@ namespace McBlockCollision
 			}
 			DragonbornControls::SkyrimKeys(v.skyrimKeys);
 			if (DragonbornControls::MenuOpen()) v.flags |= AvatarLink::kDragonMenu;  // step 6c-2: every key and click is Skyrim's
+			if (McMobs::Dead()) v.flags |= AvatarLink::kDragonDead;  // step 6d-3: Minecraft runs his death; its player stays where it is
 			// Published at the end of the frame (PublishVisit, from Present, right after the pose), not now: written here, during
 			// the update, Minecraft could draw the new frame's place and facing with the previous frame's pose, which is sent at
 			// Present; while he moved or turned he twitched by one frame (owner's test of 0.67: only after J, only when moving).
@@ -868,11 +869,47 @@ namespace McBlockCollision
 			(void)a_player;
 		}
 
+		// Step 6d-3: after his death, Minecraft's player respawned somewhere else (his bed or the world spawn; master design 4.12
+		// item 10). The visit starts again there without leaving the space cell: the old boxes, water and stand-ins go, he is held
+		// where he is (no ground under him meanwhile), and the new terrain is asked for. Minecraft's player does not follow him
+		// until he stands on the new terrain (kDragonDead in the visit), so the request is answered at the respawn point.
+		bool gRespawning = false;
+
+		void HoldVisit()
+		{
+			std::scoped_lock lock(gVisitLock);
+			gPendingVisit.flags |= AvatarLink::kDragonActive | AvatarLink::kDragonDead;
+			gVisitPending = true;
+		}
+
+		void Respawn(RE::PlayerCharacter* a_player, double a_x, double a_y, double a_z)
+		{
+			RemoveAll();
+			McWater::Clear();
+			McMobs::Clear();  // stand-ins only: Skyrim's own death stays off
+			DragonbornControls::SetVisiting(false);
+			std::vector<AvatarLink::TerrainMessage> stale;
+			AvatarLink::TakeTerrain(stale);
+			gRequest = std::uint32_t(::GetTickCount64()) | 1;
+			gStart = {};
+			gSections.clear();
+			gSectionWater.clear();
+			gRespawning = true;
+			gHolding = false;
+			HoldVisit();
+			AvatarLink::RequestTerrain(gRequest);
+			gState = State::kWaiting;
+			gSince = Clock::now();
+			SKSE::log::info("Minecraft terrain: Minecraft respawned him at ({:.1f}, {:.1f}, {:.1f}); asked for the terrain there (request {})", a_x, a_y, a_z, gRequest);
+			(void)a_player;
+		}
+
 		void End(RE::PlayerCharacter* a_player)
 		{
 			RemoveAll();
 			McWater::Clear();
-			McMobs::Clear();
+			McMobs::EndVisit(a_player);  // step 6d-3: Skyrim's own death rules again
+			gRespawning = false;
 			SetJump(false);
 			FitBody(a_player, false);
 			{
@@ -900,21 +937,30 @@ namespace McBlockCollision
 			const auto waited = Clock::now() - gSince;
 			switch (gState) {
 			case State::kWaiting:
+				if (gRespawning) {  // step 6d-3: in the space with no boxes; held until the new terrain is there
+					a_player->SetPosition(gLast, true);
+					HoldVisit();
+				}
 				if (ReadMessages(a_player, false)) {
 					gTarget = McSpace::McToSky(gStart.feetX - gStart.anchorX, gStart.feetY - gStart.anchorY + 0.02, gStart.feetZ - gStart.anchorZ);
 					gHeading = (gStart.yaw - 180.0f) / 57.2957795f;
-					if (auto* xmarker = RE::TESForm::LookupByID<RE::TESBoundObject>(kXMarker)) {
-						if (auto ref = a_player->PlaceObjectAtMe(xmarker, false)) gReturn = ref->GetHandle();
+					if (!gRespawning) {  // a respawn is already in the space, and the way back to Skyrim is kept
+						if (auto* xmarker = RE::TESForm::LookupByID<RE::TESBoundObject>(kXMarker)) {
+							if (auto ref = a_player->PlaceObjectAtMe(xmarker, false)) gReturn = ref->GetHandle();
+						}
+						auto* marker = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESObjectREFR>(kSpaceMarkerLocalId, kPlugin);
+						if (marker) a_player->MoveTo(marker);
+						else a_player->CenterOnCell(SpaceCell());
 					}
-					auto* marker = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESObjectREFR>(kSpaceMarkerLocalId, kPlugin);
-					if (marker) a_player->MoveTo(marker);
-					else a_player->CenterOnCell(SpaceCell());
 					gState = State::kMoving;
 					gSince = Clock::now();
 					SKSE::log::info("Minecraft terrain: {} sections arrived after {} ms; Minecraft's player at ({:.2f}, {:.2f}, {:.2f}), anchor ({}, {}, {})",
 						gSections.size(), std::chrono::duration_cast<std::chrono::milliseconds>(waited).count(), gStart.feetX, gStart.feetY, gStart.feetZ,
 						gStart.anchorX, gStart.anchorY, gStart.anchorZ);
-				} else if (waited > std::chrono::seconds(5)) {
+				} else if (gRespawning && waited > std::chrono::seconds(10)) {
+					SKSE::log::warn("Minecraft terrain: no terrain from Minecraft's respawn point in 10 s, so the visit ends");
+					End(a_player);
+				} else if (!gRespawning && waited > std::chrono::seconds(5)) {
 					gState = State::kIdle;
 					SKSE::log::warn("Minecraft terrain: no answer from Minecraft in 5 s (is a world open, and the mod version 17?)");
 				}
@@ -936,6 +982,7 @@ namespace McBlockCollision
 				// Held on Minecraft's spot until every box exists (tried again each frame) and has its collision, so he cannot fall
 				// through. If the boxes cannot be made in 10 s, the visit ends rather than dropping him into nothing (0.38).
 				a_player->SetPosition(gTarget, true);
+				if (gRespawning) HoldVisit();
 				if (const auto pending = Maintain(a_player); gUnplaced > 0 && waited > std::chrono::seconds(10)) {
 					SKSE::log::error("Minecraft terrain: {} boxes could not be made in 10 s, so the visit ends", gUnplaced);
 					End(a_player);
@@ -952,6 +999,8 @@ namespace McBlockCollision
 					SetJump(true);
 					FitBody(a_player, true);
 					DragonbornControls::SetVisiting(true);  // step 5d-7b2: Minecraft's window may drive him now
+					if (gRespawning) SKSE::log::info("Minecraft terrain: he stands at Minecraft's respawn point; Minecraft's player follows him again");
+					gRespawning = false;
 					gWasStanding = true;
 					gGroundZ = a_player->GetPosition().z;
 					gPeakRise = 0.0f;
@@ -971,6 +1020,17 @@ namespace McBlockCollision
 					Maintain(a_player);
 					McWater::Update(a_player);
 					McMobs::Update(a_player);  // step 6d-1: stand-ins for the mobs near him
+					// Step 6d-3: Minecraft's player respawned after his death. Far from him (his bed or the world spawn), the visit starts
+					// again there; near (a totem saved him, or the spawn is where he fell), he simply goes on.
+					if (double rx, ry, rz; McMobs::TakeRespawn(rx, ry, rz)) {
+						const auto mc = McSpace::SkyToMc(a_player->GetPosition());
+						const double dx = rx - (mc.x + gStart.anchorX), dy = ry - (mc.y + gStart.anchorY), dz = rz - (mc.z + gStart.anchorZ);
+						if (dx * dx + dy * dy + dz * dz > 3.0 * 3.0) {
+							Respawn(a_player, rx, ry, rz);
+							break;
+						}
+						SKSE::log::info("Minecraft terrain: Minecraft's player lives again where he is; the visit goes on");
+					}
 					// Re-centring: finish a copy that is ready, or start one when he is far from the space's centre.
 					if (gShifting) {
 						if (FinishShift(a_player)) Maintain(a_player);  // the step assist's box list at the new anchor this frame already
@@ -1093,6 +1153,7 @@ namespace McBlockCollision
 			}
 			for (int n = gJPresses.exchange(0); n > 0; --n) {
 				if (gState == State::kIdle) Begin(player);
+				else if (gState == State::kWaiting && gRespawning) End(player);  // step 6d-3: he is in the space; J takes him home
 				else if (gState == State::kWaiting) {
 					gState = State::kIdle;
 					SKSE::log::info("Minecraft terrain: request cancelled");

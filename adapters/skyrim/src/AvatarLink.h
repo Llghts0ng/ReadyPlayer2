@@ -85,7 +85,7 @@ namespace AvatarLink
 
 	// --- Step 5d-7b: the Dragonborn visiting Minecraft. Skyrim's movement moves him over Minecraft's terrain; Minecraft's
 	// player follows (Minecraft coordinates, feet). Written every frame while he is there; flags 0 when he leaves.
-	enum DragonVisitFlag : std::uint32_t { kDragonActive = 1, kDragonStanding = 2, kDragonSneaking = 4, kDragonSprinting = 8, kDragonFirstPerson = 16, kDragonCamera = 32, kDragonMenu = 64 };  // 64: a Skyrim menu is open (6c-2)
+	enum DragonVisitFlag : std::uint32_t { kDragonActive = 1, kDragonStanding = 2, kDragonSneaking = 4, kDragonSprinting = 8, kDragonFirstPerson = 16, kDragonCamera = 32, kDragonMenu = 64, kDragonDead = 128 };  // 64: a Skyrim menu is open (6c-2); 128 (version 29, 6d-3): he died, Minecraft runs its death and respawn, its player must not follow him
 	struct DragonVisit
 	{
 		std::uint32_t flags;    // DragonVisitFlag
@@ -145,13 +145,16 @@ namespace AvatarLink
 	std::uint32_t McFlags();     // what Minecraft shows (0 while it is not driven by Skyrim)
 	std::uint32_t McGuiScale();  // Minecraft's GUI scale (pixels per GUI pixel)
 	// Input for Minecraft (SkyCraft's event types; Minecraft plays them into its own input handlers).
-	enum class InputType : std::uint16_t { kKey = 1, kMouseButton = 2, kScroll = 3, kCursor = 4, kText = 5, kReleaseAll = 6, kHurt = 7, kOpenMenu = 8, kDragonHit = 9, kDragonUse = 10 };
+	enum class InputType : std::uint16_t { kKey = 1, kMouseButton = 2, kScroll = 3, kCursor = 4, kText = 5, kReleaseAll = 6, kHurt = 7, kOpenMenu = 8, kDragonHit = 9, kDragonUse = 10, kDragonDied = 11 };
 	// Version 28: his Activate key (E) as Minecraft's Use (right click): PushInput(kDragonUse, 1 held down / 0 let go).
 	enum McMobFlag : std::uint32_t { kMobHostile = 1, kMobTalks = 2 };  // McMob.flags; 2 (version 28): a villager or trader
 	// Step 6d-2 (version 27): the visiting Dragonborn hurt a Minecraft mob: PushInput(kDragonHit, DragonHitKind | DragonHitFlag << 4,
 	// mob id, Skyrim damage x 100). Minecraft reads these while he visits (the rest of the ring only while Steve is shown).
 	enum DragonHitKind : std::uint16_t { kDragonMelee = 0, kDragonProjectile = 1, kDragonMagic = 2, kDragonOther = 3 };
 	enum DragonHitFlag : std::uint16_t { kDragonPowerAttack = 1, kDragonSneakAttack = 2, kDragonBash = 4 };
+	// Step 6d-3 (version 29): what hurt the visiting Dragonborn in Minecraft (McEvent kEvDragonHurt, in flags) and what killed
+	// him (PushInput(kDragonDied, DragonHurtKind, killer mob id or -1)); kHurtByFall only for his death (Skyrim's fall damage).
+	enum DragonHurtKind : std::uint16_t { kHurtByMelee = 0, kHurtByProjectile = 1, kHurtByExplosion = 2, kHurtByFire = 3, kHurtByMagic = 4, kHurtByOther = 5, kHurtByFall = 6 };
 	void PushInput(InputType a_type, std::uint16_t a_code = 0, std::int32_t a_a = 0, std::int32_t a_b = 0, std::int32_t a_c = 0);
 	// Minecraft's HUD picture: RGBA8, premultiplied alpha, at most kMaxOverlayW x kMaxOverlayH.
 	constexpr std::uint32_t kMaxOverlayW = 3840, kMaxOverlayH = 2160;
@@ -239,6 +242,10 @@ namespace AvatarLink
 		kEvHitActor = 1,     // formId was hit: a = Minecraft damage after all its rules, b, c = push direction x, z (Minecraft),
 		                     // d = push strength, flags = HitFlag, weapon = HitWeapon
 		kEvVisitorDied = 2,  // Steve's Minecraft health ran out while in Skyrim: formId = who killed him (0: no one)
+		// Step 6d-3 (version 29), the visiting Dragonborn in Minecraft:
+		kEvDragonHurt = 3,       // a Minecraft mob or block hurt him: formId = attacker's mob id (0xFFFFFFFF: none), a = Minecraft
+		                         // damage (after Minecraft's cooldown and difficulty, before armour), flags = DragonHurtKind
+		kEvDragonRespawned = 4,  // after his death, Minecraft's player lives again: a, b, c = its feet (Minecraft coordinates)
 	};
 	enum HitFlag : std::uint32_t { kHitCritical = 1, kHitProjectile = 2, kHitSweep = 4, kHitFire = 8 };
 	enum HitWeapon : std::uint32_t { kWeaponUnarmed = 0, kWeaponBlade = 1, kWeaponAxe = 2, kWeaponBlunt = 3, kWeaponPierce = 4, kWeaponArrow = 5 };

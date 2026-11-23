@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import readyplayer2.minecraft.client.avatar.AvatarLink;
 
+import static readyplayer2.minecraft.client.avatar.AvatarProto.DV_DEAD;
 import static readyplayer2.minecraft.client.avatar.AvatarProto.DV_FIRST_PERSON;
 import static readyplayer2.minecraft.client.avatar.AvatarProto.DV_MENU;
 import static readyplayer2.minecraft.client.avatar.AvatarProto.DV_STANDING;
@@ -66,6 +67,7 @@ public final class DragonbornControls {
 			lastViewFlag = -1;
 			return;
 		}
+		if ((visit.flags() & DV_DEAD) != 0) return;  // step 6d-3: our death and respawn run; he is not followed meanwhile
 		follow(minecraft, player, visit);
 		report();
 	}

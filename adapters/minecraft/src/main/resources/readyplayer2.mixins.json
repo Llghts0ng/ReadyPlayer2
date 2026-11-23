@@ -8,7 +8,8 @@
 		"EntityFluidInteractionMixin",
 		"EntitySwimMixin",
 		"ServerPlayerCritMixin",
-		"ServerMoveCheckMixin"
+		"ServerMoveCheckMixin",
+		"PlayerHurtMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

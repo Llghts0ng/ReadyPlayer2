@@ -18,6 +18,7 @@
 
 #include "AvatarLink.h"
 #include "AvatarRender.h"
+#include "McMobs.h"
 #include "McSpace.h"
 #include "StevePuppet.h"
 
@@ -472,6 +473,10 @@ namespace SteveCombat
 		SKSE::log::info("Steve combat ready: on a trip, Minecraft's combat decides Steve's hits and his health");
 	}
 
+	bool HitCodeReady() { return gProcessHit && gHitDataCtor; }
+	void ConstructHitData(RE::HitData* a_out) { gHitDataCtor(a_out); }
+	void ProcessHit(RE::Actor* a_victim, RE::HitData& a_hit) { gProcessHit(a_victim, a_hit); }
+
 	void Update(RE::PlayerCharacter* a_player, float a_delta)
 	{
 		UpdateFlashes(a_delta);
@@ -489,7 +494,9 @@ namespace SteveCombat
 			SetEssential(a_player, false);
 			AvatarLink::WriteActors(nullptr, 0);
 			AvatarLink::McEvent ev;
-			while (AvatarLink::PopEvent(ev)) {}  // stale hits must not land when Minecraft takes over again
+			while (AvatarLink::PopEvent(ev)) {  // stale hits must not land when Minecraft takes over again
+				if (ev.type == AvatarLink::kEvDragonHurt || ev.type == AvatarLink::kEvDragonRespawned) McMobs::QueueEvent(ev);  // step 6d-3: his, not Steve's
+			}
 			return;
 		}
 		// Skyrim cannot kill its player while Minecraft decides: one huge hit knocks him down for a moment instead.
@@ -502,6 +509,8 @@ namespace SteveCombat
 			switch (ev.type) {
 			case AvatarLink::kEvHitActor: ApplyHit(a_player, ev); break;
 			case AvatarLink::kEvVisitorDied: VisitorDied(a_player, ev.formId); break;
+			case AvatarLink::kEvDragonHurt:
+			case AvatarLink::kEvDragonRespawned: McMobs::QueueEvent(ev); break;
 			default: break;
 			}
 		}
