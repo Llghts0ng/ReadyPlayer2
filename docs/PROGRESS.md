@@ -87,7 +87,7 @@ Step 5 (avatar rendering):
     November 22, plugin 0.96: "its working"; visit work on the main thread, stand-ins never deleted). 6d-2 PASSED (owner, November 22,
     plugin 0.97). Polish passed (owner, November 22, plugin 0.99: hitboxes "fixed"): draugr, wolf and person stand-ins fitted
     to the hitboxes, E as Minecraft's Use, the bar empties on death, no "Talk" on mobs. Open, later (owner): the bow is still
-    buggy (TEMPORARY mouse and attack-state logs stay in 0.99 for it); stagger in Minecraft (asked the owner, no answer yet).
+    buggy in some other way (drawing and holding work since 0.99, owner; TEMPORARY mouse and attack-state logs stay); stagger in Minecraft (asked the owner, no answer yet).
     Next: 6d-3.
     `docs/research/dragonborn-combat-in-minecraft.md` (branch `dragonborn-combat`).
     (combat recommended). Open: typed text in menus; Skyrim's menu sounds
