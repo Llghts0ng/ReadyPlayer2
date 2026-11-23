@@ -85,7 +85,10 @@ Step 5 (avatar rendering):
     6c-3b PASSED (owner, November 20: "looks great first pass"; plugin 0.85): spells and shouts in the magic menu. Interface
     plan done. NEXT (owner, November 20): combat before perfecting lighting; plan DECIDED ("go ahead"); 6d-1 PASSED (owner,
     November 22, plugin 0.96: "its working"; visit work on the main thread, stand-ins never deleted). 6d-2 PASSED (owner, November 22,
-    plugin 0.97: "that worked", polishing to do; log: melee and power attacks hurt and killed mobs, no arrow hits logged).
+    plugin 0.97). Polish passed (owner, November 22, plugin 0.99: hitboxes "fixed"): draugr, wolf and person stand-ins fitted
+    to the hitboxes, E as Minecraft's Use, the bar empties on death, no "Talk" on mobs. Open, later (owner): the bow is still
+    buggy (TEMPORARY mouse and attack-state logs stay in 0.99 for it); stagger in Minecraft (asked the owner, no answer yet).
+    Next: 6d-3.
     `docs/research/dragonborn-combat-in-minecraft.md` (branch `dragonborn-combat`).
     (combat recommended). Open: typed text in menus; Skyrim's menu sounds
     wait in its stopped audio engine and all play when Skyrim comes to the front (to settle when its sounds play in
@@ -129,13 +132,8 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6d-2 polish, round 2** (plugin 0.99; the importer already wrote the new stand-in records). Owner's test of 0.98:
-   no "Talk", E and the health bar work; enemies show no name when looked at (as Skyrim's own creatures); melee hit from too
-   far (wolf stand-ins far too long when scaled to a zombie's height); bow fired at once (Minecraft froze 0.3 s loading his
-   new look as he drew an arrow, and Skyrim let go of the button). 0.99: draugr stand-ins for tall mobs, wolves for low ones,
-   each fitted inside its mob's hitbox; his look loads in the background; Skyrim waits 1 s, not 0.25 s, before letting go.
-   Test: RP2 1, 2, 3, J near zombies and animals. Shift+J shows the stand-ins: do they match the mobs' size? Melee from
-   normal distance only? Draw and hold the bow: does it wait for release? Then `scripts\collect-logs.ps1`.
+1. [ ] **6d-3, mob attacks on him:** next to build (plan: `docs/research/dragonborn-combat-in-minecraft.md`, step 3; also
+   gives him his own Skyrim health bar when hit, owner's report of 0.97).
 2. [ ] **Shaders, Steve with shaders on.** Y, then `/bridge portal skyrim`: Minecraft's HUD over Skyrim, Steve drawn in Skyrim.
    Owner (November 20): Steve's first-person hand does not show in Skyrim (bug, noted; maybe the shaders).
    Done (owner, November 20): Dragonborn smooth, skin shaded, shadow right ("looks good"). Earlier: 0.86 skin PASSED; his
