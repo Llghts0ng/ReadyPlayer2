@@ -46,9 +46,11 @@ While the Dragonborn visits Minecraft, he fights the Skyrim way and Minecraft's 
    already Skyrim's), Minecraft cancels its own damage and sends the share and type to Skyrim.
 6. Skyrim lands it on him through its own hit code from that mob's stand-in, so his armour rating, blocking (only when
    facing the attacker), perks and resistances, hit reaction, stagger, blood and sounds work the Skyrim way.
-7. Death (4.12 item 5, the visited world decides): Skyrim keeps him from dying while he visits; when his health runs out,
-   the visit's death rule runs. PROPOSED first rule, as for Steve: health restored, Minecraft's death message, back to
-   where he arrived this visit; nothing dropped (his items are Skyrim items, principle 7).
+7. Death (4.12 items 5 and 10, DECIDED by the owner, November 22, 2026: the visited world's normal rules, no special
+   visitor rule): Skyrim keeps him from dying while he visits (a Skyrim death reloads a save); when his health runs out,
+   Minecraft's player dies the normal Minecraft way: death screen with Respawn, Minecraft's death message, respawn at the
+   bed he set or else the world spawn, and Skyrim follows him there. Items always drop on death in Minecraft (his Skyrim
+   items too), but that is not built yet (owner: later). Skyrim's fall damage stays for now.
 
 Why this method: it uses each game's own rules for its own side (principle 17, sample first, no rebuilt combat maths), and
 the hard parts are already solved once in the other direction (stand-ins, the event ring, landing hits through native hit

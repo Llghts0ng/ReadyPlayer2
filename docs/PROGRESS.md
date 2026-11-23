@@ -133,7 +133,9 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries.
 
 1. [ ] **6d-3, mob attacks on him:** next to build (plan: `docs/research/dragonborn-combat-in-minecraft.md`, step 3; also
-   gives him his own Skyrim health bar when hit, owner's report of 0.97).
+   gives him his own Skyrim health bar when hit, owner's report of 0.97). Death rule DECIDED (owner, November 22; master
+   design 4.12 item 10): Minecraft's normal death (death screen, message, respawn at his bed or the world spawn); item
+   drops on death in Minecraft come later.
 2. [ ] **Shaders, Steve with shaders on.** Y, then `/bridge portal skyrim`: Minecraft's HUD over Skyrim, Steve drawn in Skyrim.
    Owner (November 20): Steve's first-person hand does not show in Skyrim (bug, noted; maybe the shaders).
    Done (owner, November 20): Dragonborn smooth, skin shaded, shadow right ("looks good"). Earlier: 0.86 skin PASSED; his
