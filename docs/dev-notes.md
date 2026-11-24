@@ -309,7 +309,8 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     hooks in DLLs (user32, d3d11) still work. Inside Skyrim's code use a function-table entry (`REL::safe_write`) or call
     sites with SKSE's trampoline (`write_call`), which is set up early. Under STR, Skyrim also reads the REAL keyboard and
     mouse in the background, so keys handed over from Minecraft came twice (toggles undid themselves); DragonbornControls
-    skips Skyrim's own device reads while Minecraft drives (1.0.5).
+    skips Skyrim's own device reads whenever he visits and Skyrim is not in front (1.0.9; 1.0.5 skipped them only while
+    Minecraft drives, so keys typed into Minecraft's chat reached Skyrim).
 
 ## Ways to check work without the owner
 

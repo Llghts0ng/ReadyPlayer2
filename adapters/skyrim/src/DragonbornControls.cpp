@@ -238,7 +238,9 @@ namespace DragonbornControls
 				// 1.0.5: while Minecraft drives, Skyrim's own reading of the real keyboard is skipped. Plain Skyrim reads nothing in
 				// the background, but under Skyrim Together it does, so every key came twice (owner's test of 1.0.4: Tab's menu
 				// closed at once, sneak switched off again, sprint stopped).
-				if (AvatarLink::DragonDrive d{}; !Driving(d)) func(a_this, a_delta);
+				// 1.0.9: and not only while Minecraft drives: with Minecraft's chat open (/ or T) it does not drive, and the typed keys
+				// reached Skyrim too (owner: / opened his skills). In the background during a visit, Skyrim reads no real keys.
+				if (!(gVisiting && !gFront)) func(a_this, a_delta);
 				++gKeyPolls;
 				gMenuOpen = CheckMenuOpen();
 				InjectKeys(a_delta);
@@ -251,7 +253,9 @@ namespace DragonbornControls
 		{
 			static void thunk(RE::BSWin32MouseDevice* a_this, float a_delta)
 			{
-				if (AvatarLink::DragonDrive d{}; !Driving(d)) func(a_this, a_delta);  // 1.0.5: as for the keyboard
+				// 1.0.9: and not only while Minecraft drives: with Minecraft's chat open (/ or T) it does not drive, and the typed keys
+				// reached Skyrim too (owner: / opened his skills). In the background during a visit, Skyrim reads no real keys.
+				if (!(gVisiting && !gFront)) func(a_this, a_delta);  // 1.0.5: as for the keyboard
 				++gMousePolls;
 				InjectMouse(a_delta);
 			}
