@@ -269,7 +269,7 @@ namespace McMobs
 
 		// 1.0.7 (option A, DECIDED, owner, November 23, 2026): during a visit Skyrim's health never reaches 0, so neither Skyrim's
 		// own death or kneel (bleedout) nor Skyrim Together's death system (it reacts to bleedout: fade to black, respawn in Skyrim)
-		// ever starts; Minecraft runs the death. He lies as a ragdoll (owner: "could we play the death ragdoll?") until Minecraft's
+		// ever starts; Minecraft runs the death. He kneels (1.0.8; a ragdoll in 1.0.7 looked "weird", owner) until Minecraft's
 		// player respawns. Both hooks are function-table entries of the player (no Detours: none fit near Skyrim's code under
 		// Skyrim Together). UNVERIFIED: that HandleHealthDamage runs before Skyrim's own check on the new health.
 		struct HealthDamageHook
@@ -291,22 +291,14 @@ namespace McMobs
 			static inline REL::Relocation<decltype(thunk)> func;
 		};
 
-		// While he lies dead in Minecraft, Skyrim does not stand him up; Revive does.
-		struct GetUpHook
+		// 1.0.8 (owner's test of 1.0.7: "ragdoll was weird, go back to the kneel"): only Skyrim's kneel animation, sent to his
+		// behaviour graph, not Skyrim's bleedout state (which Skyrim Together reacts to). UNVERIFIED event names; the log says
+		// whether the graph took them.
+		void Kneel(RE::PlayerCharacter* a_player, bool a_down)
 		{
-			static void thunk(RE::PlayerCharacter* a_this)
-			{
-				if (gDead && gEssentialSet) return;
-				func(a_this);
-			}
-			static inline REL::Relocation<decltype(thunk)> func;
-		};
-
-		void Ragdoll(RE::PlayerCharacter* a_player)
-		{
-			auto* process = a_player->GetActorRuntimeData().currentProcess;
-			if (!process) return;
-			process->KnockExplosion(a_player, a_player->GetPosition(), 0.0f);  // force 0: falls where he stands (as Skyrim Together does)
+			const char* event = a_down ? "BleedOutStart" : "BleedOutStop";
+			const bool  taken = a_player->NotifyAnimationGraph(event);
+			SKSE::log::info("Minecraft mobs: his kneel {} ({}: {})", a_down ? "starts" : "ends", event, taken ? "taken" : "NOT taken by his behaviour graph");
 		}
 		int                              gHurtsLanded = 0;
 		float                            gHurtDamage = 0.0f;
@@ -449,7 +441,7 @@ namespace McMobs
 			gDead = false;
 			gDeadFor = 0.0f;
 			gKillPending = false;
-			if (wasDead && a_player->IsInRagdollState()) GetUpHook::func(a_player);  // 1.0.7: up from his ragdoll
+			if (wasDead) Kneel(a_player, false);  // 1.0.8: up from his kneel
 		}
 
 		void Die(RE::PlayerCharacter* a_player)
@@ -465,12 +457,12 @@ namespace McMobs
 			gDead = true;
 			gDeadFor = 0.0f;
 			gKillPending = false;
-			Ragdoll(a_player);
+			Kneel(a_player, true);
 			AvatarLink::PushInput(AvatarLink::InputType::kDragonDied, cause, killer);
-			SKSE::log::info("Minecraft mobs: his health ran out ({}, killed by {}): Minecraft's death and respawn run now; he lies as a ragdoll until Minecraft's "
-				"player lives again{} (life state {}, essential {}, ragdoll {})",
+			SKSE::log::info("Minecraft mobs: his health ran out ({}, killed by {}): Minecraft's death and respawn run now; he kneels until Minecraft's "
+				"player lives again{} (life state {}, essential {})",
 				HurtName(cause), MobName(killer), a_player->AsActorState()->IsBleedingOut() ? " (Skyrim's bleedout: NOT expected since 1.0.7)" : "",
-				static_cast<int>(a_player->AsActorState()->GetLifeState()), a_player->IsEssential(), a_player->IsInRagdollState());
+				static_cast<int>(a_player->AsActorState()->GetLifeState()), a_player->IsEssential());
 		}
 
 		// Step 6d-3, each frame of the visit: Minecraft's events, then whether his health has run out.
@@ -543,8 +535,7 @@ namespace McMobs
 		if (auto* events = RE::ScriptEventSourceHolder::GetSingleton()) events->AddEventSink<RE::TESHitEvent>(&sink);
 		REL::Relocation<std::uintptr_t> player{ RE::VTABLE_PlayerCharacter[0] };
 		HealthDamageHook::func = player.write_vfunc(0x104, HealthDamageHook::thunk);  // Actor::HandleHealthDamage
-		GetUpHook::func = player.write_vfunc(0xDE, GetUpHook::thunk);                // Actor::InitiateGetUpPackage
-		SKSE::log::info("Minecraft mobs: his health is held above 0 during visits (Minecraft runs his death; he lies as a ragdoll until it respawns him)");
+		SKSE::log::info("Minecraft mobs: his health is held above 0 during visits (Minecraft runs his death; he kneels until it respawns him)");
 	}
 
 	void Update(RE::PlayerCharacter* a_player)
