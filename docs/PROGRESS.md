@@ -61,7 +61,10 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   in DragonbornControls; one "left the space (a save was loaded?)" visit end before the death tests (owner asked, no answer).
   Owner after the pass: keys typed into Minecraft's chat (/) also reached Skyrim (opened his skills): with chat open Minecraft
   does not drive, so 1.0.5's skip was off. 1.0.9 skips Skyrim's real keyboard and mouse reads whenever he visits and Skyrim
-  is not in front: PASSED (owner, November 23: "that fixed it"). Next (PROPOSED): test 2 (cheap SkyMP check) or test 3 (two players on STR; needs a friend or second PC).
+  is not in front: PASSED (owner, November 23: "that fixed it"). Test 3 (two players on STR) waits until the owner has a second player (owner, November 23).
+- **Now: the launcher (owner, November 23: "lets build the single launcher, we will plan before starting anything").** Plan
+  `docs/research/launcher-plan.md` (PROPOSED: Avalonia window on the .NET hub, Prism Launcher for Minecraft accounts,
+  steps L1 to L5). Waiting on the owner's decisions (plan section "Decisions for the owner"); nothing built yet.
 - Current versions: Skyrim plugin 1.0.9, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
