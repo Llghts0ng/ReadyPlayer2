@@ -1,5 +1,5 @@
 # Opens the launcher on one screen, saves a picture of its window, and closes it (a check without the owner).
-#   scripts\launcher-screenshot.ps1 <out.png> [-Show settings|play] [-Hello]
+#   scripts\launcher-screenshot.ps1 <out.png> [-Show settings|characters|play] [-Hello]
 # -Hello connects as a fake "minecraft" adapter first (the games screen should then show Minecraft as connected).
 # Needs a built launcher (scripts\start-launcher.cmd or dotnet build -c Release in hub\ReadyPlayer2.Hub) and no other hub
 # running. The window opens on the desktop for a few seconds; PrintWindow captures it even when covered.

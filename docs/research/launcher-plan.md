@@ -24,6 +24,60 @@ the Dragonborn into Minecraft, Y shows Steve in Skyrim). The launcher replaces a
 5. **Look:** a colorful 8-bit arcade style. Original pixel art only (no game logos or official art), an open-licensed pixel
    font (for example Press Start 2P, SIL Open Font License), small text kept readable.
 
+## Character screen layout (owner's request November 23, 2026; built November 24, hub 0.3.2; PASSED, owner: "looks amazing")
+
+Owner, after the L2a test: "I want the choose your character screen to look different, plan first we will build later.
+Im imagining something more like an mmo character selection screen ... ours will stay our style and not use any 3d. this
+scales better for when we add another game its character can be added as another circle ... when you click on the
+circle of your character then we can display your saves/worlds to choose from in the middle ... each different
+character circle can be represented by a small design inspired by the game it is from." The reference was an MMO's
+race-selection screen (circles in columns on both sides, the chosen one ringed in yellow, Back and the next step at the
+bottom corners).
+
+Owner's correction the same day: "rather than each game gets a group of circles i want each circle to represent its own
+game when you click on it then you see the saves/worlds. I like your circle styles ideas, but no heads just pixil art for
+that part. when you click on it we can show more images like saves and character."
+
+DECIDED (owner): **one circle per game** (not per character); each circle is pixel art in a design inspired by its game,
+with no heads or faces; clicking a circle shows that game's characters and their saves or worlds, with pictures; our
+8-bit style, no 3D; the circle styles below. The rest is PROPOSED.
+
+```
+ CHOOSE YOUR CHARACTER
+                    +---------------------------------------------+
+   ( SKYRIM )       | DRAGONBORNS                                 |      ( MINECRAFT )
+   stone ring       |  [picture] LIGHTSONG   [picture] TEST  [ + ]|      blocky ring
+                    |  ------------------------------------------ |
+   ( game 3 )       |  LIGHTSONG, LEVEL 12, WHITERUN              |      ( game 4 )
+                    |  [save pic] [save pic] [save pic] [save pic] |
+                    |  DRAGONSREACH  WHITERUN   TAMRIEL   ...      |
+                    +---------------------------------------------+
+ [< BACK]                                                               [PLAY >]
+```
+
+1. **Game circles on the two sides,** large (about 160 pixels), one per game, with the game's name under it: the first
+   game on the left, the second on the right, a third under the first, a fourth under the second (the reference's
+   balance). The chosen game's circle gets a thick yellow ring.
+2. **The circle art** (original pixel art drawn in code; no logos, official art, heads or faces):
+   - Skyrim: a carved grey stone ring with small notches and a pale blue glow; inside, a pixel scene in that spirit
+     (for example snowy mountains under a cold sky).
+   - Minecraft: a stepped, blocky ring drawn from square pixels, grass green on top and earth brown below; inside, a
+     blocky pixel landscape.
+   - A later game brings its own circle art and colours with its launcher adapter (`protocol/launcher-adapter.md`).
+3. **Clicking a game's circle** fills the middle with pictures:
+   - Top row: that game's characters as picture cards with their names (Skyrim: each Dragonborn; Minecraft: Steve, one
+     per account), plus a **+ card** to make a new one (replaces NEW DRAGONBORN and NEW WORLD). The last played is picked.
+   - Below: the picked character's facts (level and place, or number of worlds) and their saves or worlds as a row of
+     picture cards, newest first and already picked (Skyrim: the save's own picture, place and date; Minecraft: the
+     world's icon, name and date); it scrolls when there are many.
+4. **Bottom corners:** BACK on the left, PLAY on the right, as now. The screen opens with the last played game chosen.
+5. **The character picture** on a character card (sample first, principle 14; read at runtime from the player's files):
+   Steve: his skin's face, big and pixel sharp (not built yet: his newest world's icon for now; the account's skin comes with Prism Launcher, L4); Dragonborn: their newest save's picture (DECIDED), later perhaps a portrait
+   drawn by the importer from their own model. The no-heads rule is for the game circles.
+
+Dragonborn character picture: their newest save's picture for now (DECIDED, owner, November 23: "we'll do newest
+save for now"); a portrait made by the importer stays a later option.
+
 ## Which games run (DECIDED)
 
 - Only two games ever run: your character's home game and the world you are in now. Everything else closes.
@@ -101,7 +155,12 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
   menu), written to `docs/measurements/launch-times.csv`; the real "ready" (in the world, able to move) needs the adapter
   interface and the start straight into a world, so it comes in L2.
 - **L2. Characters and the launcher adapter.** The character screen (several Dragonborns by save, Steve's worlds), the
-  written adapter interface, trips using the chosen character instead of J and Y.
+  written adapter interface, trips using the chosen character instead of J and Y. Split into three parts (PROPOSED,
+  Claude Code, November 23): **L2a** the character screen (Dragonborns from Skyrim's saves, Steve and his worlds; picking
+  one replaces Settings' home game), `protocol/launcher-adapter.md`, and Minecraft starting straight into the picked
+  world (quick-play); built November 23, waiting for the owner's test. **L2b** Skyrim loading the picked Dragonborn's
+  newest save by itself, and both games saying "ready" (in the world, able to move). **L2c** trips with the picked
+  character instead of J and Y.
 - **L3. Find World: host and join** on one PC, then a home network. Skyrim's automatic connect (see above); the games' own
   multiplayer menus hidden; prototype 3's two-player test when a friend can join.
 - **L4. Minecraft for real players** through Prism Launcher; a Minecraft server with our mod, started on demand.

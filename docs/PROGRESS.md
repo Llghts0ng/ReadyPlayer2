@@ -15,7 +15,17 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   window runs the hub; Play starts the home game set in Settings; shortcut "Ready Player-2" replaced "RP2 1 - Hub". Play to
   connected (main menu): Skyrim with Skyrim Together 16.3 s, Minecraft test client 15.8 s
   (`docs/measurements/launch-times.csv`). The L1 test tools are DECIDED (owner, November 23). Merged into `main`.
-- **Next: L2** (characters and the launcher adapter, with the real "ready" signal: in the world and able to move).
+- **L2a PASSED (owner, November 23: "Test passed"; hub 0.3.1, branch `launcher-l2`; Claude Code working on L2):** Play opens
+  the character screen (Dragonborns from Skyrim's saves, Steve and his worlds); Play As starts that game, Minecraft
+  straight into the picked world. Settings' home game is gone. Adapter interface: `protocol/launcher-adapter.md`
+  (PROPOSED). **Redesign PASSED (owner, November 24: "looks amazing"; hub 0.3.2):** an MMO-style selection screen, one
+  pixel-art circle per game, characters and saves as picture cards (launcher plan, "Character screen layout"). **L2b PASSED (owner, November 24: "It worked"; hub 0.3.3, plugin 1.0.10, mod 0.3.1):** Skyrim's plugin loads the picked save by itself
+  (bridge message `start`); both games send `ready` when the player can move, and the launcher shows READY and records
+  Play to ready (Skyrim with Skyrim Together: 42.8 s to connected, 51.0 s to ready). **L2c TESTED (owner, November 24; hub 0.3.4, plugin 1.0.11, mod 0.3.2):** trips
+  carry the picked character; Skyrim does J (Dragonborn leaving) or Y (Steve arriving) by itself; the other game's START
+  opens a world straight away. Fixed after the test: Minecraft takes the mouse itself when a trip arrives (it needed a
+  click; mod 0.3.2; PASSED, owner: "fixed"). The Dragonborn's body now goes on in Minecraft by itself before "ready"
+  (bridge message `traveller`; launcher 0.3.5, mod 0.3.3; PASSED, owner, November 24). **L2 is finished.** **Next after it:** merge `launcher-l2`, then L3 (Find World).
 
 Where the rest stands:
 - **Step 5, avatar rendering:** Steve in Skyrim and the Dragonborn in Minecraft both work on the shared method (DECIDED,
@@ -28,7 +38,7 @@ Where the rest stands:
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session;
   many Dragonborns and Steves, each a separate character. J and Y are test tools only.
 - **Checking (owner, November 20):** build only the part that changed; run `scripts\check-all.ps1` only with a reason.
-- Current versions: launcher and hub 0.3.0, Skyrim plugin 1.0.9, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test
+- Current versions: launcher and hub 0.3.5 (branch `launcher-l2`; 0.3.0 on main), Skyrim plugin 1.0.11 (branch; 1.0.9 on main), avatar link 29, Minecraft mod 0.3.3 (branch; 0.3.0 on main) (Minecraft 26.3; test
   client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done earlier (details in `docs/history/2026-11.md`): Phase 0, Phase 1 (tagged `prototype-1`), Phase 1b, steps 1 to 4a, and
@@ -37,7 +47,10 @@ step 5's passed parts (5b to 5e, 5d-0 to 5d-8, 6c interface, 6d combat). Test ke
 ## Open tasks
 
 Launcher:
-- [ ] L2 to L6 (plan).
+- [ ] L3 to L6 (plan).
+- [ ] Minecraft opens in a window: its own setting (`fullscreen:false` in `adapters\minecraft\run\options.txt`; F11 is
+  true fullscreen). Minecraft has no borderless mode; our mod making it borderless and screen-sized is planned with the
+  travel overlay (L5; master design 11.4 item 14, PROPOSED).
 
 Prototype 3 leftovers (plugin 1.0.9):
 - [ ] "BleedOutStop" is not taken by his behaviour graph (he stands up on respawn anyway).
@@ -59,6 +72,11 @@ Step 5 (avatar rendering):
   stopped audio engine and all play when Skyrim comes to the front; TEMPORARY raw-data dump still written (5d-6a).
   6d-3 polish: (b) block, (c) armour, (f) bed (test 1). Spell crash (J with a spell readied): dropped unless it happens
   again; Crash Logger stays in the test copy (`third_party/crashlogger.md`).
+- [ ] **The Dragonborn looks low frame rate in Minecraft (owner, November 24).** Minecraft log: drawn at about 120 fps, but
+  only about 21 new poses a second from Skyrim; Skyrim's log: 211 poses in 10 s, so Skyrim itself runs about 21 fps behind
+  Minecraft's window (its own 10 fps cap is already lifted while Minecraft wants his pose). Proposed: (1) find what slows
+  Skyrim behind a window (Windows 11 power throttling of background processes is the first suspect, UNVERIFIED) and opt
+  out during a visit; (2) Minecraft blends between Skyrim's last two poses and places, so he stays smooth at any Skyrim rate.
 - [ ] **Shaders (branch `minecraft-shaders`; `third_party/iris-sodium.md`):** he is smooth, shaded and has a shadow
   (passed). Next: make him lit realistically (check for a darkness bug, then his Skyrim normal and shine maps as labPBR;
   PROPOSED). Steve's first-person hand does not show in Skyrim with shaders (bug, noted).

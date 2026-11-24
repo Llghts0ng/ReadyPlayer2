@@ -12,4 +12,7 @@ namespace McBlockCollision
 	// the test boxes are shown (Shift+J): the mob stand-ins are shown with them.
 	bool McToSpace(double a_x, double a_y, double a_z, RE::NiPoint3& a_out);
 	bool BoxesVisible();
+	// Launcher L2c: trips with the Dragonborn take him onto Minecraft's terrain and back (as J does); main thread.
+	void SetVisiting(bool a_visiting);
+	bool Visiting();
 }

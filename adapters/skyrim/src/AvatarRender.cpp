@@ -567,6 +567,15 @@ float4 PSMain(VSOut i) : SV_Target0
 
 	bool SteveShown() { return gShowSteve; }
 
+	void SetSteveShown(bool a_shown)
+	{
+		if (a_shown == gShowSteve) return;
+		gShowSteve = a_shown;
+		HideBody(gShowSteve);
+		AvatarLink::SetWanted(gShowSteve);
+		SKSE::log::info("Avatar drawing: {} (trip with Steve, launcher L2c)", gShowSteve ? "Steve's body shown in place of the player's" : "the player's own body is back");
+	}
+
 	void Install()
 	{
 		if (!REL::Module::IsAE()) {

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Ready Player-2 launcher and hub, version 0.3 (launcher step L1, docs/research/launcher-plan.md).
+  <!-- Ready Player-2 launcher and hub, version 0.3.5 (launcher steps L1 and L2, docs/research/launcher-plan.md).
        One program: the launcher window (Avalonia UI, MIT licence; master design 4.1) and, inside it, the bridge between
        the game adapters on this PC and trips between games (protocol/bridge.md). The bridge uses ASP.NET Core, which
        comes with .NET; bringing game windows to the front uses Windows' own functions (GameWindows.cs).
@@ -12,7 +12,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ReadyPlayer2</AssemblyName>
     <RootNamespace>ReadyPlayer2.Launcher</RootNamespace>
-    <Version>0.3.0</Version>
+    <Version>0.3.5</Version>
     <Authors>Ready Player-2 contributors</Authors>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>

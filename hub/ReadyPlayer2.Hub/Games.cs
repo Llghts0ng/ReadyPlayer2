@@ -3,15 +3,15 @@
 // Development only: Skyrim starts as the "RP2 3" and "RP2 3T" shortcuts do (scripts/start-skyrim-test.cmd, which
 // handles Steam, copies the newest plugin, and starts Skyrim Together's local server), and Minecraft as "RP2 2" does
 // (Fabric's test client through Gradle). Both games connect to the hub as soon as their mod or plugin has loaded, which
-// is at the main menu, so the time measured here is "Play pressed -> game loaded and connected". The real "ready" (in
-// the world and able to move) comes with the launcher adapter interface in step L2.
+// is at the main menu (time "Play pressed -> loaded and connected"); since L2b each game also says "ready" when the player is
+// in the world and can move (time "Play pressed -> ready"), which is what a player waits for.
 
 using System.Diagnostics;
 using System.Globalization;
 
 namespace ReadyPlayer2.Launcher;
 
-enum GameState { NotRunning, Starting, Connected, Failed }
+enum GameState { NotRunning, Starting, Connected, Ready, Failed }
 
 sealed class Game(string id, string title, Log log)
 {
@@ -22,6 +22,8 @@ sealed class Game(string id, string title, Log log)
     public string Detail { get; private set; } = "";
     public DateTime? StartedAt { get; private set; }
     public TimeSpan? LoadTime { get; private set; }
+    public TimeSpan? ReadyTime { get; private set; }
+    private string adapterVersion = "?";
     private string how = "";
     private Process? starter;
 
@@ -45,9 +47,9 @@ sealed class Game(string id, string title, Log log)
     };
 
     /// <summary>Starts the game unless it is already running or starting.</summary>
-    public void Start(Settings settings)
+    public void Start(Settings settings, string? world = null)
     {
-        if (State is GameState.Starting or GameState.Connected)
+        if (State is GameState.Starting or GameState.Connected or GameState.Ready)
         {
             log.Write($"{Title} is already {(State == GameState.Starting ? "starting" : "running")}.");
             return;
@@ -66,9 +68,10 @@ sealed class Game(string id, string title, Log log)
         try
         {
             if (Id == "skyrim") StartSkyrim(settings.SkyrimTogether);
-            else StartMinecraft();
+            else StartMinecraft(world);
             StartedAt = DateTime.Now;
             LoadTime = null;
+            ReadyTime = null;
             Set(GameState.Starting, "");
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
@@ -115,7 +118,8 @@ sealed class Game(string id, string title, Log log)
         starter = null;  // Skyrim itself is a separate process; the script ends once it has started it
     }
 
-    private void StartMinecraft()
+    /// <param name="world">A world folder to open straight away (Minecraft's own quick-play option), or null for the title screen.</param>
+    private void StartMinecraft(string? world)
     {
         var folder = Path.Combine(RepoRoot!, "adapters", "minecraft");
         var jdk = Directory.Exists(Path.Combine(RepoRoot!, "Tools"))
@@ -124,8 +128,18 @@ sealed class Game(string id, string title, Log log)
         if (jdk == null) throw new IOException(@"no portable JDK in Tools\ (docs\setup.md)");
         var outPath = Path.Combine(Settings.Folder, "minecraft-start.log");
         how = "minecraft test client (gradle)";
-        log.Write($"Starting Minecraft's test client (Gradle builds the mod first if it changed). Its output: {outPath}");
-        var info = new ProcessStartInfo("cmd.exe", $"/s /c \"\"{Path.Combine(folder, "gradlew.bat")}\" runClient\"")
+        // Gradle's --args splits on spaces but keeps single-quoted text together; cmd.exe needs the whole option in double
+        // quotes. A name with either quote mark cannot be passed this way, so that world opens at the title screen instead.
+        var quickPlay = "";
+        if (world is { Length: > 0 } && world.IndexOfAny(['\'', '"']) < 0)
+        {
+            quickPlay = $" \"--args=--quickPlaySingleplayer '{world}'\"";
+            how += " straight into a world";
+        }
+        else if (world is { Length: > 0 })
+            log.Write($"The world name \"{world}\" has a quote mark, which cannot be passed on; Minecraft opens at its title screen.");
+        log.Write($"Starting Minecraft's test client{(quickPlay.Length > 0 ? $" in the world \"{world}\"" : "")} (Gradle builds the mod first if it changed). Its output: {outPath}");
+        var info = new ProcessStartInfo("cmd.exe", $"/s /c \"\"{Path.Combine(folder, "gradlew.bat")}\" runClient{quickPlay}\"")
         {
             WorkingDirectory = folder,
             UseShellExecute = false,
@@ -148,7 +162,7 @@ sealed class Game(string id, string title, Log log)
         {
             log.Write($"Minecraft's test client ended (code {p.ExitCode}).");
             if (State == GameState.Starting) Set(GameState.Failed, $"stopped before it loaded; see {outPath}");
-            else if (State != GameState.Connected) Set(GameState.NotRunning, "");
+            else if (State is not (GameState.Connected or GameState.Ready)) Set(GameState.NotRunning, "");
         };
         p.Start();
         p.BeginOutputReadLine();
@@ -156,16 +170,29 @@ sealed class Game(string id, string title, Log log)
         starter = p;
     }
 
-    /// <summary>The game said hello to the hub.</summary>
+    /// <summary>The game said hello to the hub (it has loaded, at its main menu or title screen).</summary>
     public void OnConnected(string adapterVersion)
     {
+        this.adapterVersion = adapterVersion;
         if (State == GameState.Starting && StartedAt is { } t)
         {
             LoadTime = DateTime.Now - t;
-            log.Write($"{Title} loaded and connected {LoadTime.Value.TotalSeconds:0.0} s after Play.");
-            RecordLoadTime(adapterVersion);
+            log.Write($"{Title} loaded and connected {LoadTime.Value.TotalSeconds:0.0} s after Play; waiting for it to be ready.");
         }
         Set(GameState.Connected, $"adapter {adapterVersion}");
+    }
+
+    /// <summary>The game said ready: the player is in the world and can move (launcher L2b).</summary>
+    public void OnReady()
+    {
+        if (StartedAt is { } t && ReadyTime == null)
+        {
+            ReadyTime = DateTime.Now - t;
+            log.Write($"{Title} is READY (in the world, able to move) {ReadyTime.Value.TotalSeconds:0.0} s after Play.");
+            RecordTimes();
+        }
+        else log.Write($"{Title} is ready (in the world, able to move).");
+        Set(GameState.Ready, $"adapter {adapterVersion}");
     }
 
     public void OnDisconnected()
@@ -181,19 +208,33 @@ sealed class Game(string id, string title, Log log)
         Changed?.Invoke();
     }
 
-    /// <summary>Appends one line to docs/measurements/launch-times.csv (launcher plan: measure real trip times early).</summary>
-    private void RecordLoadTime(string adapterVersion)
+    /// <summary>
+    /// Appends one line to docs/measurements/launch-times.csv (launcher plan: measure real trip times early): Play to
+    /// connected (L1) and Play to ready (L2b). Older lines, from before L2b, have no ready time.
+    /// </summary>
+    private void RecordTimes()
     {
-        if (RepoRoot == null || LoadTime == null) return;
+        if (RepoRoot == null || ReadyTime == null) return;
         try
         {
             var path = Path.Combine(RepoRoot, "docs", "measurements", "launch-times.csv");
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            if (!File.Exists(path))
-                File.WriteAllText(path, "date,game,how,adapter,seconds_play_to_connected\n");
+            const string header = "date,game,how,adapter,seconds_play_to_connected,seconds_play_to_ready";
+            if (!File.Exists(path)) File.WriteAllText(path, header + "\n");
+            else
+            {
+                var lines = File.ReadAllLines(path);
+                if (lines.Length > 0 && lines[0] != header)
+                {
+                    lines[0] = header;
+                    for (var i = 1; i < lines.Length; i++) if (lines[i].Length > 0 && lines[i].Count(c => c == ',') == 4) lines[i] += ",";
+                    File.WriteAllLines(path, lines);
+                }
+            }
+            string Seconds(TimeSpan? s) => s?.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture) ?? "";
             File.AppendAllText(path, string.Join(',', DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
-                Id, how, adapterVersion, LoadTime.Value.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)) + "\n");
+                Id, how, adapterVersion, Seconds(LoadTime), Seconds(ReadyTime)) + "\n");
         }
-        catch (IOException e) { log.Write($"Could not record the load time: {e.Message}"); }
+        catch (IOException e) { log.Write($"Could not record the start times: {e.Message}"); }
     }
 }

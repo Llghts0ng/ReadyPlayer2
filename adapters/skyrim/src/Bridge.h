@@ -6,5 +6,6 @@ namespace Bridge
 {
 	void Start();  // after game data loads
 	void ReportTravelState(bool away);  // tells the other games; safe to call from any thread
+	void ReportReady();  // launcher L2b: the player is in the world and can move; any thread
 	void Portal(const std::string& destination);  // the player walked into a portal (main thread)
 }
