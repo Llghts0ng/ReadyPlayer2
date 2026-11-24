@@ -1,5 +1,6 @@
-date,game,how,adapter,seconds_play_to_connected
-2026-11-23 21:20,skyrim,skyrim together,1-0-9-0,16.3
-2026-11-23 21:21,minecraft,minecraft test client (gradle),0.3.0,15.8
-2026-11-23 21:37,minecraft,minecraft test client (gradle), straight into a world,0.3.0,7.1
-2026-11-23 21:38,skyrim,skyrim together,1-0-9-0,14.0
+date,game,how,adapter,seconds_play_to_connected,seconds_play_to_ready
+2026-11-23 21:20,skyrim,skyrim together,1-0-9-0,16.3,
+2026-11-23 21:21,minecraft,minecraft test client (gradle),0.3.0,15.8,
+2026-11-23 21:37,minecraft,minecraft test client (gradle) straight into a world,0.3.0,7.1
+2026-11-23 21:38,skyrim,skyrim together,1-0-9-0,14.0,
+2026-11-24 12:59,skyrim,skyrim together,1-0-10-0,42.8,51.0

@@ -19,9 +19,9 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   the character screen (Dragonborns from Skyrim's saves, Steve and his worlds); Play As starts that game, Minecraft
   straight into the picked world. Settings' home game is gone. Adapter interface: `protocol/launcher-adapter.md`
   (PROPOSED). **Redesign PASSED (owner, November 24: "looks amazing"; hub 0.3.2):** an MMO-style selection screen, one
-  pixel-art circle per game, characters and saves as picture cards (launcher plan, "Character screen layout"). **L2b BUILT (hub 0.3.3, plugin 1.0.10, mod 0.3.1):** Skyrim's plugin loads the picked save by itself
+  pixel-art circle per game, characters and saves as picture cards (launcher plan, "Character screen layout"). **L2b PASSED (owner, November 24: "It worked"; hub 0.3.3, plugin 1.0.10, mod 0.3.1):** Skyrim's plugin loads the picked save by itself
   (bridge message `start`); both games send `ready` when the player can move, and the launcher shows READY and records
-  Play to ready. Minecraft's ready checked by Claude; Skyrim's waits for the owner. **Next: L2c** (trips with the picked character instead of J and Y).
+  Play to ready (Skyrim with Skyrim Together: 42.8 s to connected, 51.0 s to ready). **Next: L2c** (trips with the picked character instead of J and Y).
 
 Where the rest stands:
 - **Step 5, avatar rendering:** Steve in Skyrim and the Dragonborn in Minecraft both work on the shared method (DECIDED,
@@ -96,10 +96,6 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries. Start a test with the **Ready Player-2** shortcut and Play (it runs the hub); the
 other game starts from its card or its RP2 shortcut.
 
-0. [ ] **L2b, Skyrim loads your save by itself (hub 0.3.3, plugin 1.0.10, branch `launcher-l2`).** Ready Player-2
-   shortcut, PLAY, Skyrim circle, pick a Dragonborn and a save (try one that is not the newest), PLAY AS. Expected:
-   Skyrim's main menu shows briefly, then that save loads by itself; the launcher's Skyrim card turns green READY with
-   a time once you can move. Then the same with Steve (PLAY AS STEVE: READY once in the world). Send the times.
 1. [ ] **6d-3 polish (plugin 1.0.2 or later), later (owner):** a survival world, J. (b) Hold block (right click) facing a
    zombie: less damage; from behind: full. (c) Heavier armour: less damage. (f) Optional: sleep in a bed (E), die, respawn
    there. Known: fire and lava are plain damage; Minecraft's own hurt sound plays too; his Skyrim items do not drop yet.

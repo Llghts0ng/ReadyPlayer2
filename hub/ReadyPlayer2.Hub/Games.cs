@@ -134,7 +134,7 @@ sealed class Game(string id, string title, Log log)
         if (world is { Length: > 0 } && world.IndexOfAny(['\'', '"']) < 0)
         {
             quickPlay = $" \"--args=--quickPlaySingleplayer '{world}'\"";
-            how += ", straight into a world";
+            how += " straight into a world";
         }
         else if (world is { Length: > 0 })
             log.Write($"The world name \"{world}\" has a quote mark, which cannot be passed on; Minecraft opens at its title screen.");
