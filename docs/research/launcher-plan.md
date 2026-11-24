@@ -30,8 +30,13 @@ the Dragonborn into Minecraft, Y shows Steve in Skyrim). The launcher replaces a
 - Playing at home (the Dragonborn in Skyrim) runs only Skyrim. Another game starts only when you travel to a world in it,
   behind our own 8-bit loading screen. No pre-starting near portals, no keeping a world running after a trip.
 - When hosting, each world's server starts only when someone travels there.
-- Measure real trip times early, so the loading screen's length is known (PROPOSED: in L1, from Play to playable, for each
-  game).
+- **The loading screen has no set length (DECIDED, owner, November 23, 2026):** it lasts until the next game has finished
+  loading and is ready to swap over, and when it ends you are in the next world, able to move around: no main menu, no
+  title screen, no "press any key". Each game must therefore start straight into the world (Minecraft: open the world or
+  join the server directly, as its quick-play start allows; Skyrim: our plugin loads the character's save itself instead
+  of showing the main menu, then Skyrim Together connects) and say "ready" only when the player is in the world and
+  controllable (world loaded, the player's body in place, the ground around him ready, no loading menu open).
+- Measure real trip times early (PROPOSED: in L1, from Play to "ready", for each game), to know how long players wait.
 
 ## How it is built
 
@@ -48,11 +53,21 @@ the Dragonborn into Minecraft, Y shows Steve in Skyrim). The launcher replaces a
   asks its interface to connect. Decided at L3.
 - **Launcher adapter per game (DECIDED that it exists; contents PROPOSED):** a written interface each game implements, so
   a third game plugs straight in: list characters, create a character, how the game stores a character, launch as the
-  world you are in, launch in background mode, start a server, join a server, hide its own multiplayer menu, and report
-  ready (for the loading screen). Written as `protocol/launcher-adapter.md` in L2.
+  world you are in, launch in background mode, start a server, join a server, hide its own multiplayer menu, start straight into a
+  world without menus, and report "ready" only when the player can move (which ends the loading screen). Written as `protocol/launcher-adapter.md` in L2.
 - **Settings and characters:** small JSON files in `%LOCALAPPDATA%\ReadyPlayer2\`.
 
-## The travel overlay: does a floating window work over both games?
+## The travel overlay: drawn inside the games (owner's idea, November 23, 2026; Claude Code recommends it; awaiting the owner's yes)
+
+The launcher draws its menu and the loading screen into a picture and the game in front lays it over its own frame, as
+Skyrim already does with Minecraft's HUD and Minecraft with Skyrim's menus (game criterion 11.4 item 11). Keys and mouse
+reach the menu through the game. This keeps true fullscreen possible, and the game stays the front window (no background
+mode, no released mouse). On travel, the game being left shows the loading screen until the next game is ready; on the
+first Play, before any game runs, the launcher's own window shows it. Caveat: trips still switch between two game windows,
+and in true fullscreen each switch changes the screen mode (a second or two of black; Skyrim is fragile when it loses
+fullscreen), so borderless stays the recommended default and true fullscreen is a Settings option to test first.
+
+### Earlier option: a floating window over the game
 
 Proposed build: one launcher-owned window placed over the game, which also shows the loading screen. Answer to the
 owner's question ("tell me if a floating window won't work with either game"): **it works with both, with four
