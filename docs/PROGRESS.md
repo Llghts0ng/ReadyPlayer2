@@ -53,11 +53,11 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   to be working"): menus, sprint, sneak work; the magic menu's 3D spell shows, inventory items do not (the 3D item was
   caught at 2 call sites only); 1.0.6 also takes jumps to it and logs each place. Death during a visit: STR's death system
   (bleedout -> fade to black, Skyrim respawn after 5 s, knockdown, 10 s god mode) fights our Minecraft death; owner wants
-  to work out the multiplayer death rules. DECIDED (owner): option A with a ragdoll (master design 4.12 item 11). 1.0.7:
-  HandleHealthDamage holds his health at 1 during visits (1.0.7 test: works, life state stays 0; inventory 3D items work,\r
-  7 call sites). Owner: ragdoll "weird", back to the kneel: 1.0.8 sends only the kneel animation (BleedOutStart/Stop) to\r
+  to work out the multiplayer death rules. DECIDED (owner): option A, with the kneel (master design 4.12 item 11). 1.0.7:
+  HandleHealthDamage holds his health at 1 during visits (1.0.7 test: works, life state stays 0; inventory 3D items work,
+  7 call sites). Owner: ragdoll "weird", back to the kneel: 1.0.8 sends only the kneel animation (BleedOutStart/Stop) to
   his behaviour graph, not Skyrim's bleedout state. Retest of 1.0.8 waiting (the kneel).
-- Current versions: Skyrim plugin 1.0.2, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
+- Current versions: Skyrim plugin 1.0.8, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
