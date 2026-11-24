@@ -19,8 +19,8 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   the character screen (Dragonborns from Skyrim's saves, Steve and his worlds); Play As starts that game, Minecraft
   straight into the picked world. Settings' home game is gone. Adapter interface: `protocol/launcher-adapter.md`
   (PROPOSED). **Redesign planned (owner, November 23: "plan first we will build later"):** an MMO-style
-  selection screen with a circle per character; plan in `docs/research/launcher-plan.md`, "Character screen layout",
-  waiting for the owner's answers. **Next: L2b** (Skyrim loads the picked save by itself; both games say "ready" when the player can move),
+  selection screen, one pixel-art circle per game; plan in `docs/research/launcher-plan.md`, "Character screen layout",
+  layout agreed, one small question left for building. **Next: L2b** (Skyrim loads the picked save by itself; both games say "ready" when the player can move),
   then **L2c** (trips with the picked character instead of J and Y).
 
 Where the rest stands:

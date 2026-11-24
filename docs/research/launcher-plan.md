@@ -32,49 +32,51 @@ scales better for when we add another game its character can be added as another
 circle of your character then we can display your saves/worlds to choose from in the middle ... each different
 character circle can be represented by a small design inspired by the game it is from." The reference was an MMO's
 race-selection screen (circles in columns on both sides, the chosen one ringed in yellow, Back and the next step at the
-bottom corners). DECIDED (owner): circles per character, saves or worlds shown after clicking one, our 8-bit style, no
-3D. The rest below is PROPOSED.
+bottom corners).
+
+Owner's correction the same day: "rather than each game gets a group of circles i want each circle to represent its own
+game when you click on it then you see the saves/worlds. I like your circle styles ideas, but no heads just pixil art for
+that part. when you click on it we can show more images like saves and character."
+
+DECIDED (owner): **one circle per game** (not per character); each circle is pixel art in a design inspired by its game,
+with no heads or faces; clicking a circle shows that game's characters and their saves or worlds, with pictures; our
+8-bit style, no 3D; the circle styles below. The rest is PROPOSED.
 
 ```
  CHOOSE YOUR CHARACTER
- [emblem] SKYRIM                    LIGHTSONG                       MINECRAFT [emblem]
-  (O) (O)                        DRAGONBORN, LEVEL 12                      (O)
-  (O) (O)              +-------------------------------------+            ( + )
-  (O) ( + )            | [pic] WHITERUN, DRAGONSREACH  NOV 8 |
-                       | [pic] WHITERUN                NOV 8 |
-                       | [pic] TAMRIEL                 NOV 8 |
-                       |             ... scrolls ...          |
-                       +-------------------------------------+
- [< BACK]                                                              [PLAY >]
+                    +---------------------------------------------+
+   ( SKYRIM )       | DRAGONBORNS                                 |      ( MINECRAFT )
+   stone ring       |  [picture] LIGHTSONG   [picture] TEST  [ + ]|      blocky ring
+                    |  ------------------------------------------ |
+   ( game 3 )       |  LIGHTSONG, LEVEL 12, WHITERUN              |      ( game 4 )
+                    |  [save pic] [save pic] [save pic] [save pic] |
+                    |  DRAGONSREACH  WHITERUN   TAMRIEL   ...      |
+                    +---------------------------------------------+
+ [< BACK]                                                               [PLAY >]
 ```
 
-1. **Games on the two sides.** Each game is a group: a small header (its emblem and name) and its characters as circles,
-   two per row, as in the reference. The first game is on the left, the second on the right; a third goes under the
-   first on the left, a fourth under the second on the right, and each side scrolls if it fills. A **+ circle** at the
-   end of each group makes a new character (replaces NEW DRAGONBORN and NEW WORLD).
-2. **Click a circle:** it gets the thick yellow ring; the middle shows that character: name, game and short facts
-   (Dragonborn: level, where they are; Steve: account, number of worlds), and below them their saves or worlds as a
-   list (Skyrim: newest first, with the save's picture, place and date; Minecraft: worlds with their icon and date). The
-   newest is picked already; click another to pick it. Hover a circle to see its name.
-3. **Bottom corners:** BACK on the left, PLAY on the right (as now). Nothing picked: the middle says "Pick a character".
-4. **Each game's circle style** (original pixel art drawn in code, no logos or official art, launcher plan item 5):
-   - Skyrim: a cold grey stone ring with small notches and a pale blue glow, like carved stone. 
-   - Minecraft: a stepped, blocky ring (a circle drawn from square pixels), grass green on top and earth brown below.
-   - A later game brings its own ring style, a header colour and an emblem, as part of its launcher adapter
-     (`protocol/launcher-adapter.md`, Characters).
-5. **The face inside each circle** (sample first, principle 14; read at runtime from the player's own files):
-   - Steve: his real skin's face (the 8 by 8 face and hat layer from the account's skin), shown big and pixel sharp. It
-     fits the 8-bit style exactly. Development: the test client's default skin.
-   - Dragonborn: recommended, a portrait picture of their own face drawn once by our importer from their model (the same
-     model Minecraft already shows; a flat picture, so the launcher has no 3D), redrawn when the character changes.
-     Until then, a cut from their newest save's picture, which is a scene rather than a face.
-6. **Sizes:** circles about 80 pixels, the chosen ring 8 pixels thick, on the 8-pixel grid the pixel font uses.
+1. **Game circles on the two sides,** large (about 160 pixels), one per game, with the game's name under it: the first
+   game on the left, the second on the right, a third under the first, a fourth under the second (the reference's
+   balance). The chosen game's circle gets a thick yellow ring.
+2. **The circle art** (original pixel art drawn in code; no logos, official art, heads or faces):
+   - Skyrim: a carved grey stone ring with small notches and a pale blue glow; inside, a pixel scene in that spirit
+     (for example snowy mountains under a cold sky).
+   - Minecraft: a stepped, blocky ring drawn from square pixels, grass green on top and earth brown below; inside, a
+     blocky pixel landscape.
+   - A later game brings its own circle art and colours with its launcher adapter (`protocol/launcher-adapter.md`).
+3. **Clicking a game's circle** fills the middle with pictures:
+   - Top row: that game's characters as picture cards with their names (Skyrim: each Dragonborn; Minecraft: Steve, one
+     per account), plus a **+ card** to make a new one (replaces NEW DRAGONBORN and NEW WORLD). The last played is picked.
+   - Below: the picked character's facts (level and place, or number of worlds) and their saves or worlds as a row of
+     picture cards, newest first and already picked (Skyrim: the save's own picture, place and date; Minecraft: the
+     world's icon, name and date); it scrolls when there are many.
+4. **Bottom corners:** BACK on the left, PLAY on the right, as now. The screen opens with the last played game chosen.
+5. **The character picture** on a character card (sample first, principle 14; read at runtime from the player's files):
+   Steve: his skin's face, big and pixel sharp; Dragonborn: their newest save's picture for now, later perhaps a portrait
+   drawn by the importer from their own model (question below). The no-heads rule is for the game circles.
 
-Questions for the owner before building:
-- A. Dragonborn faces: the portrait from their own model (recommended) or the save picture cut to a circle?
-- B. The middle: a list of saves (recommended, as above), or big cards of the newest few with a "more" button?
-- C. A new game's place: alternate left and right (recommended, keeps the reference's balance), or all games on the
-  left and the chosen character's details on the right?
+Question for the owner (can wait until building): the Dragonborn's character picture: their newest save's picture
+(simple; a scene), or a portrait of their face made by our importer from their model (a flat picture, more work)?
 
 ## Which games run (DECIDED)
 
