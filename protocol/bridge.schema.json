@@ -6,7 +6,7 @@
   "type": "object",
   "required": ["type"],
   "properties": {
-    "type": { "enum": ["hello", "welcome", "peer", "notice", "travel", "travel_state", "background", "error", "portal", "trip"] },
+    "type": { "enum": ["hello", "welcome", "peer", "notice", "travel", "travel_state", "background", "error", "portal", "trip", "start", "ready"] },
     "to": { "$ref": "#/$defs/target" },
     "from": { "$ref": "#/$defs/game" }
   },

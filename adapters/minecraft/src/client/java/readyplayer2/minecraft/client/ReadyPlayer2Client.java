@@ -58,6 +58,7 @@ public class ReadyPlayer2Client implements ClientModInitializer {
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			readyplayer2.minecraft.client.bridge.ReadySignal.endTick(client);  // launcher L2b: "ready" once the player can move
 			readyplayer2.minecraft.client.visit.SteveVisit.endTick(client);  // step 5e-4: Minecraft movement for Steve in Skyrim
 			readyplayer2.minecraft.client.visit.SkyrimPeople.endTick(client);  // step 5e-2: Skyrim's people, for Minecraft's combat
 			readyplayer2.minecraft.client.dragonborn.TerrainSender.endTick(client);  // step 5d-7a: our terrain for the Dragonborn in Skyrim

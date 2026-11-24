@@ -328,6 +328,11 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     (`ServerLevel[New World]` for the folder `New World (1)`): check which folder's `level.dat` changed, not the log.
     Through Gradle, pass it as one cmd argument with the world in single quotes: `runClient "--args=--quickPlaySingleplayer
     'New World (1)'"` (checked November 23: the test client went straight into that world in about 10 seconds).
+55. **Checking "ready" (launcher L2b):** the launcher **rewrites** `%LOCALAPPDATA%\ReadyPlayer2\hub.log` each time it
+    starts, so search the whole file (for "is ready"), never "the part after the old length" (a check on November 24
+    waited 5 minutes for a line it could not see). Start Gradle from PowerShell with `Start-Process gradlew.bat
+    -WorkingDirectory ...`; `cmd /c "cd /d ... && gradlew.bat"` inside `Start-Process` lost the folder and failed. Tell
+    the owner before launching games for a check, cap waits at 2 minutes, and close what was opened.
 
 ## Ways to check work without the owner
 

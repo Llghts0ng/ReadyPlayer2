@@ -26,22 +26,25 @@ Characters are fixed for the session (master design 4.4 item 1e): they change on
 - Minecraft: a new world. L2a starts Minecraft at its title screen; later the launcher asks for a name and seed and the
   mod creates the world (Minecraft's quick-play cannot create one).
 
-## 3. Start straight into the world (L2a for Minecraft, L2b for Skyrim)
+## 3. Start straight into the world (L2a for Minecraft, L2b for Skyrim; built)
 
 No main menu, title screen or "press any key" (launcher plan, loading screen DECIDED).
 - Minecraft: Minecraft's own quick-play option, `--quickPlaySingleplayer <world folder>` (a server later:
   `--quickPlayMultiplayer <address>`). Development passes it through Gradle: `runClient "--args=--quickPlaySingleplayer
   '<world>'"`. With Prism Launcher (L4) its own options for starting an instance in a world (to be confirmed).
-- Skyrim (L2b, PROPOSED): the launcher tells the plugin which save to load (in the bridge's welcome, or a start file in
-  `%LOCALAPPDATA%\ReadyPlayer2`); the plugin loads it as soon as the main menu is up, before it is shown.
+- Skyrim (L2b): the hub sends `start` with the save name right after `welcome` (`bridge.md`); the plugin keeps it and,
+  1.5 seconds after the main menu opens, loads it with Skyrim's save manager (`src/LauncherStart.cpp`). The main menu
+  still shows for a moment; hiding it belongs to the loading screen (L5).
 
-## 4. Ready (L2b)
+## 4. Ready (L2b; built)
 
 The game says `ready` over the bridge only when the player is in the world and can move: the world loaded, the player's
 body in place, the ground around them loaded, no loading screen or menu open. This ends the loading screen (L5) and is
 what the launcher's trip-time measurement ends on.
-- Minecraft (PROPOSED): a player and level exist, no screen is open, and the chunk under the player is loaded.
-- Skyrim (PROPOSED): a game is loaded (not the main menu), the player's 3D is loaded, and no loading menu is open.
+- Minecraft (`bridge/ReadySignal.java`): a player and level exist, no screen is open, and the chunk under the player is
+  loaded. Checked November 24: ready 3 seconds after joining the world.
+- Skyrim (`LauncherStart.cpp`): after a load or a new game, no loading or main menu is open, the player's 3D is loaded,
+  and their cell is attached.
 
 ## 5. Launch as the world you are in, or in background mode (L2c and L5)
 

@@ -18,9 +18,10 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **L2a PASSED (owner, November 23: "Test passed"; hub 0.3.1, branch `launcher-l2`; Claude Code working on L2):** Play opens
   the character screen (Dragonborns from Skyrim's saves, Steve and his worlds); Play As starts that game, Minecraft
   straight into the picked world. Settings' home game is gone. Adapter interface: `protocol/launcher-adapter.md`
-  (PROPOSED). **Redesign BUILT, waiting for the owner's test (hub 0.3.2):** an MMO-style selection screen, one
-  pixel-art circle per game, characters and saves as picture cards (launcher plan, "Character screen layout"). **Next: L2b** (Skyrim loads the picked save by itself; both games say "ready" when the player can move),
-  then **L2c** (trips with the picked character instead of J and Y).
+  (PROPOSED). **Redesign PASSED (owner, November 24: "looks amazing"; hub 0.3.2):** an MMO-style selection screen, one
+  pixel-art circle per game, characters and saves as picture cards (launcher plan, "Character screen layout"). **L2b BUILT (hub 0.3.3, plugin 1.0.10, mod 0.3.1):** Skyrim's plugin loads the picked save by itself
+  (bridge message `start`); both games send `ready` when the player can move, and the launcher shows READY and records
+  Play to ready. Minecraft's ready checked by Claude; Skyrim's waits for the owner. **Next: L2c** (trips with the picked character instead of J and Y).
 
 Where the rest stands:
 - **Step 5, avatar rendering:** Steve in Skyrim and the Dragonborn in Minecraft both work on the shared method (DECIDED,
@@ -33,7 +34,7 @@ Where the rest stands:
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session;
   many Dragonborns and Steves, each a separate character. J and Y are test tools only.
 - **Checking (owner, November 20):** build only the part that changed; run `scripts\check-all.ps1` only with a reason.
-- Current versions: launcher and hub 0.3.2 (branch `launcher-l2`; 0.3.0 on main), Skyrim plugin 1.0.9, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test
+- Current versions: launcher and hub 0.3.3 (branch `launcher-l2`; 0.3.0 on main), Skyrim plugin 1.0.10 (branch; 1.0.9 on main), avatar link 29, Minecraft mod 0.3.1 (branch; 0.3.0 on main) (Minecraft 26.3; test
   client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done earlier (details in `docs/history/2026-11.md`): Phase 0, Phase 1 (tagged `prototype-1`), Phase 1b, steps 1 to 4a, and
@@ -95,10 +96,10 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries. Start a test with the **Ready Player-2** shortcut and Play (it runs the hub); the
 other game starts from its card or its RP2 shortcut.
 
-0. [ ] **New character screen (hub 0.3.2, branch `launcher-l2`).** Ready Player-2 shortcut, PLAY. Expected: a pixel-art
-   circle per game on each side (Skyrim left, Minecraft right; the chosen one ringed yellow); the middle shows that
-   game's characters and the picked one's saves or worlds with pictures. Click both circles, a few characters and saves;
-   PLAY AS STEVE opens the picked world. Say what you think of the look.
+0. [ ] **L2b, Skyrim loads your save by itself (hub 0.3.3, plugin 1.0.10, branch `launcher-l2`).** Ready Player-2
+   shortcut, PLAY, Skyrim circle, pick a Dragonborn and a save (try one that is not the newest), PLAY AS. Expected:
+   Skyrim's main menu shows briefly, then that save loads by itself; the launcher's Skyrim card turns green READY with
+   a time once you can move. Then the same with Steve (PLAY AS STEVE: READY once in the world). Send the times.
 1. [ ] **6d-3 polish (plugin 1.0.2 or later), later (owner):** a survival world, J. (b) Hold block (right click) facing a
    zombie: less damage; from behind: full. (c) Heavier armour: less damage. (f) Optional: sleep in a bed (E), die, respawn
    there. Known: fire and lava are plain damage; Minecraft's own hurt sound plays too; his Skyrim items do not drop yet.

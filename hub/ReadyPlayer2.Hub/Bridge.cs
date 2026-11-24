@@ -81,13 +81,35 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
     private readonly ConcurrentDictionary<string, Connection> games = new();
     private readonly ConcurrentDictionary<string, int> processIds = new();  // from hello, to find each game's window
     private readonly SemaphoreSlim tripGate = new(1, 1);  // one trip at a time
+    private readonly ConcurrentDictionary<string, JsonObject> pendingStarts = new();  // launcher L2b: sent once the game connects
 
     /// <summary>A game said hello (its name, adapter version). Raised on a background thread.</summary>
     public event Action<string, string>? GameConnected;
     /// <summary>A game's connection ended. Raised on a background thread.</summary>
     public event Action<string>? GameDisconnected;
+    /// <summary>A game said it is ready: the player is in the world and can move (launcher L2b). Raised on a background thread.</summary>
+    public event Action<string>? GameReady;
 
     public bool IsConnected(string game) => games.ContainsKey(game);
+
+    /// <summary>
+    /// How a game should start (launcher L2b; protocol/launcher-adapter.md, section 3), for example Skyrim's
+    /// {"type":"start","save":"..."}: sent as soon as the game connects, or now if it already is. Null forgets it.
+    /// </summary>
+    public async Task SetStart(string game, JsonObject? start)
+    {
+        if (start == null)
+        {
+            pendingStarts.TryRemove(game, out _);
+            return;
+        }
+        if (games.TryGetValue(game, out var connection))
+        {
+            log.Write($"Telling {game} how to start: {start.ToJsonString()}");
+            await connection.Send(start);
+        }
+        else pendingStarts[game] = start;
+    }
 
     public async Task Serve(WebSocket socket, CancellationToken stop)
     {
@@ -122,6 +144,11 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
             log.Write($"CONNECTED: {game} (adapter {adapterVersion}). Games connected: {Names()}");
             GameConnected?.Invoke(game, adapterVersion);
             await connection.Send(new JsonObject { ["type"] = "welcome", ["hub_version"] = hubVersion, ["peers"] = peers });
+            if (pendingStarts.TryRemove(game, out var start))
+            {
+                log.Write($"Telling {game} how to start: {start.ToJsonString()}");
+                await connection.Send(start);
+            }
             await SendToOthers(game, new JsonObject { ["type"] = "peer", ["game"] = game, ["connected"] = true });
 
             while (await connection.Receive(stop) is { } message)
@@ -151,6 +178,11 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
         var type = message["type"]?.GetValue<string>();
         var to = message["to"]?.GetValue<string>();
         if (type == "hello") return;
+        if (type == "ready")
+        {
+            GameReady?.Invoke(from);
+            return;
+        }
         if (type == "portal")
         {
             if (message["destination"]?.GetValue<string>() is { Length: > 0 } destination) await Trip(from, destination);

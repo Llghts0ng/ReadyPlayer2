@@ -24,7 +24,7 @@ the Dragonborn into Minecraft, Y shows Steve in Skyrim). The launcher replaces a
 5. **Look:** a colorful 8-bit arcade style. Original pixel art only (no game logos or official art), an open-licensed pixel
    font (for example Press Start 2P, SIL Open Font License), small text kept readable.
 
-## Character screen layout (owner's request November 23, 2026; built November 24, hub 0.3.2, waiting for the owner's test)
+## Character screen layout (owner's request November 23, 2026; built November 24, hub 0.3.2; PASSED, owner: "looks amazing")
 
 Owner, after the L2a test: "I want the choose your character screen to look different, plan first we will build later.
 Im imagining something more like an mmo character selection screen ... ours will stay our style and not use any 3d. this

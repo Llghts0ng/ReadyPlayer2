@@ -1,4 +1,4 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -43,6 +43,7 @@ public partial class MainWindow : Window
         foreach (var game in games.Values) game.Changed += () => Dispatcher.UIThread.Post(RefreshGames);
         bridge.Hub.GameConnected += (name, version) => { if (games.TryGetValue(name, out var g)) g.OnConnected(version); };
         bridge.Hub.GameDisconnected += name => { if (games.TryGetValue(name, out var g)) g.OnDisconnected(); };
+        bridge.Hub.GameReady += name => { if (games.TryGetValue(name, out var g)) g.OnReady(); };
 
         PlayButton.Click += (_, _) => ShowCharacters();
         SettingsButton.Click += (_, _) => ShowScreen(SettingsScreen);
@@ -175,7 +176,7 @@ public partial class MainWindow : Window
         PlayAsButton.IsEnabled = save != null;
         PlayAsButton.Content = picked == null ? "PLAY >" : $"PLAY AS {picked.Name.ToUpperInvariant()} >";
         CharacterHint.Text = picked == null || save == null ? "CLICK A GAME'S CIRCLE, THEN PICK A CHARACTER AND A SAVE OR WORLD."
-            : picked.Game == "skyrim" ? $"SKYRIM STARTS AT ITS MENU: LOAD THE SAVE IN {save.Name} THERE (AUTOMATIC IN L2B)."
+            : picked.Game == "skyrim" ? $"SKYRIM LOADS THE SAVE IN {save.Name} BY ITSELF."
             : $"MINECRAFT OPENS THE WORLD {save.Name} STRAIGHT AWAY.";
     }
 
@@ -229,7 +230,9 @@ public partial class MainWindow : Window
         if (character.Game == "skyrim")
         {
             log.Write($"Playing as the Dragonborn {character.Name}; picked save: {save.Start} ({save.Name}, {save.Detail}).");
-            log.Write("Until step L2b, load that save yourself from Skyrim's menu (Load, not Continue, if it is not the newest save).");
+            log.Write("Skyrim's plugin loads that save itself once Skyrim's main menu is up (launcher L2b).");
+            // Sent when Skyrim connects (at "data loaded"), or now if it is already running at its menu.
+            _ = bridge.Hub.SetStart("skyrim", new System.Text.Json.Nodes.JsonObject { ["type"] = "start", ["save"] = save.Start });
             games["skyrim"].Start(settings);
         }
         else
@@ -243,6 +246,7 @@ public partial class MainWindow : Window
     private void StartNew(string game)
     {
         ShowScreen(PlayScreen);
+        _ = bridge.Hub.SetStart(game, null);  // no save to load: the game stays at its menu
         log.Write(game == "skyrim"
             ? "New Dragonborn: Skyrim starts at its menu; pick New there. Back on the character screen they show up after their first save."
             : "New world: Minecraft starts at its title screen; make the world under Singleplayer. It shows up under Steve afterwards.");
@@ -301,7 +305,11 @@ public partial class MainWindow : Window
                 colour = "Yellow";
                 break;
             case GameState.Connected:
-                word = game.LoadTime is { } load ? $"READY ({load.TotalSeconds:0.0}S)" : "CONNECTED";
+                word = $"LOADING WORLD{(tick % 2 == 0 ? "..." : "   ")}";
+                colour = "Cyan";
+                break;
+            case GameState.Ready:
+                word = game.ReadyTime is { } ready ? $"READY ({ready.TotalSeconds:0.0}S)" : "READY";
                 colour = "Green";
                 break;
             case GameState.Failed:
@@ -315,9 +323,16 @@ public partial class MainWindow : Window
         }
         state.Text = word;
         state.Foreground = (IBrush)this.FindResource(colour)!;
-        detail.Text = game.State == GameState.Connected && game.LoadTime != null
-            ? $"Loaded and connected to the hub ({game.Detail}). Time from START to here, recorded in docs/measurements/launch-times.csv."
-            : game.Detail;
+        detail.Text = game.State switch
+        {
+            GameState.Connected when game.LoadTime is { } load =>
+                $"Loaded and connected to the hub after {load.TotalSeconds:0.0} s ({game.Detail}); waiting until you are in the world and can move.",
+            GameState.Connected => $"Connected to the hub ({game.Detail}). At its menu, or loading a world.",
+            GameState.Ready when game.ReadyTime != null =>
+                $"In the world and able to move ({game.Detail}). Time from START to here, recorded in docs/measurements/launch-times.csv.",
+            GameState.Ready => $"In the world and able to move ({game.Detail}).",
+            _ => game.Detail,
+        };
         start.IsEnabled = game.State is GameState.NotRunning or GameState.Failed;
     }
 

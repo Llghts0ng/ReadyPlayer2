@@ -11,6 +11,7 @@
 #include <nlohmann/json.hpp>
 
 #include "Bridge.h"
+#include "LauncherStart.h"
 #include "Travel.h"
 
 namespace Bridge
@@ -110,6 +111,9 @@ namespace Bridge
 				// Skyrim's background mode follows the window on its own in version 0.1 (bridge.md).
 				SKSE::log::info("Bridge: {} asked for background {}; Skyrim follows its window instead", from,
 					message.value("on", false) ? "on" : "off");
+			} else if (type == "start") {
+				// Launcher step L2b: load the save picked on the character screen (LauncherStart.cpp).
+				LauncherStart::LoadWhenReady(message.value("save", ""));
 			} else if (type == "error") {
 				Notify("Hub: " + message.value("text", ""));
 			} else {
@@ -170,6 +174,11 @@ namespace Bridge
 	void ReportTravelState(bool away)
 	{
 		SendTravelState(away);
+	}
+
+	void ReportReady()
+	{
+		Send({ { "type", "ready" } });
 	}
 
 	void Portal(const std::string& destination)

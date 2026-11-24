@@ -1,4 +1,4 @@
-﻿<!-- The launcher window (steps L1, L2a): the main screen (Play, Settings), Settings, the character screen, and the play
+<!-- The launcher window (steps L1, L2a): the main screen (Play, Settings), Settings, the character screen, and the play
      screen with each game's state and the hub's log. Find World (step L3) comes later. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"

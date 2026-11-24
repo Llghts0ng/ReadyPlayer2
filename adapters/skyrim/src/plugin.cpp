@@ -20,6 +20,7 @@
 #include "BlockTest.h"
 #include "Overlay.h"
 #include "Bridge.h"
+#include "LauncherStart.h"
 #include "PoseTest.h"
 #include "PoseSender.h"
 #include "GltfAvatar.h"
@@ -167,6 +168,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 			BlockTest::Install();
 			Travel::Install();
 			PoseTest::Install();
+			LauncherStart::Install();  // launcher L2b: load the picked save from the main menu; say "ready"
 			Bridge::Start();
 			AvatarLink::Start();
 			AvatarRender::Install();
@@ -182,6 +184,8 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 			DragonbornControls::Install();  // step 5d-7b2: Minecraft's window drives the Dragonborn on its terrain
 			SKSE::log::info("Game data loaded; background mode switches on whenever Skyrim is not the front window");
 			WatchFocus();
+		} else if (message->type == SKSE::MessagingInterface::kPostLoadGame || message->type == SKSE::MessagingInterface::kNewGame) {
+			LauncherStart::OnGameLoaded();
 		}
 	});
 	return true;
