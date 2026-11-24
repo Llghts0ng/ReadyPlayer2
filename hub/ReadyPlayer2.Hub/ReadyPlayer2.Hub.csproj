@@ -1,15 +1,28 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Ready Player-2 hub, version 0.2: the bridge between the game adapters on this PC and trips
-       between games (master design section 12, steps 3 and 4; protocol/bridge.md).
-       Uses only ASP.NET Core, which comes with .NET, and Windows' own window functions (GameWindows.cs). -->
+  <!-- Ready Player-2 launcher and hub, version 0.3 (launcher step L1, docs/research/launcher-plan.md).
+       One program: the launcher window (Avalonia UI, MIT licence; master design 4.1) and, inside it, the bridge between
+       the game adapters on this PC and trips between games (protocol/bridge.md). The bridge uses ASP.NET Core, which
+       comes with .NET; bringing game windows to the front uses Windows' own functions (GameWindows.cs).
+       The pixel font is Press Start 2P (SIL Open Font License; Assets/Fonts/OFL.txt, third_party/launcher.md). -->
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.2.0</Version>
+    <AssemblyName>ReadyPlayer2</AssemblyName>
+    <RootNamespace>ReadyPlayer2.Launcher</RootNamespace>
+    <Version>0.3.0</Version>
     <Authors>Ready Player-2 contributors</Authors>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Avalonia" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.0" />
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
 
 </Project>

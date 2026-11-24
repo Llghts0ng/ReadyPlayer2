@@ -9,6 +9,7 @@ rem worked, and the plugin wrote no log). So this script starts Steam itself whe
 rem With the argument "together" (prototype 3, test 1): Skyrim Together Reborn's plugins on, its local server started,
 rem and Skyrim started through SkyrimTogether.exe (which loads SKSE and our plugin). Without it: its plugins off, as
 rem before. third_party/skyrim-together.md.
+rem The launcher (hub/ReadyPlayer2.Hub) runs this script in a hidden window with RP2_NOPAUSE=1: then it never waits for a key.
 
 rem Windows' own find (Git's Unix find can come first on the path in some shells).
 set "FIND=%SystemRoot%\System32\find.exe"
@@ -23,7 +24,7 @@ if exist "%BUILT%" (
   copy /y "%BUILT%" "C:\Games\Skyrim RP2\Data\SKSE\Plugins\ReadyPlayer2.dll" >nul
   if errorlevel 1 (
     echo Could not update the plugin. Is Skyrim already running? Close it and try again.
-    pause
+    if not defined RP2_NOPAUSE pause
     exit /b 1
   )
   rem Its symbols too, so Crash Logger's reports name our own functions (third_party/crashlogger.md).
@@ -36,7 +37,7 @@ echo Starting Steam first, then Skyrim. Sign in to Steam if it asks.
 for /f "tokens=2*" %%a in ('reg query "HKCU\Software\Valve\Steam" /v SteamExe 2^>nul ^| "%FIND%" "SteamExe"') do set "STEAMEXE=%%b"
 if not defined STEAMEXE (
   echo Steam was not found. Start Steam yourself, then run this again.
-  pause
+  if not defined RP2_NOPAUSE pause
   exit /b 1
 )
 start "" "%STEAMEXE%" -silent
@@ -46,7 +47,7 @@ for /l %%i in (1,1,90) do (
   timeout /t 2 /nobreak >nul
 )
 echo Steam did not finish signing in within 3 minutes. Start Steam yourself, then run this again.
-pause
+if not defined RP2_NOPAUSE pause
 exit /b 1
 
 :steamReady

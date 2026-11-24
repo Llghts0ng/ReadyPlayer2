@@ -29,6 +29,7 @@ design says what was decided. Add to this file whenever something non-obvious is
 
 | Part | Build | Check without the owner |
 | --- | --- | --- |
+| Launcher and hub (C#) | `cd hub\ReadyPlayer2.Hub; dotnet build -c Release` (or `scripts\start-launcher.cmd`, which builds and opens it) | `scripts\launcher-screenshot.ps1 <out.png> [-Show settings or play] [-Hello]`, then look at the picture; `-Hello` also checks the bridge (a fake Minecraft adapter must show as connected) |
 | Importer (C#) | `cd importer\ReadyPlayer2.Importer; dotnet build -c Release` | `dotnet run -c Release --no-build -- --only body` (Dragonborn), `--only steve`, or `--only blocks` (our plugin: blocks, cells, terrain boxes); without `--only` it samples shouts too (slow). `run-importer.cmd` passes its arguments on |
 | Avatar files (.glb) | made by the importer into `cache\` | `scripts\gltf-check.cmd <file.glb> <out.png> [bone degrees]...`: validates, lists bones and size, draws front and side views; bend bones to check pivots and weights. Then look at the picture |
 | Minecraft mod | `cd adapters\minecraft`, `JAVA_HOME` set, `.\gradlew build` | Startup check: `.\gradlew runClient` in the background, wait for "Sound engine started" in `run\logs\latest.log`, search it for mixin errors, then stop only the `KnotClient` process. Mixins are `defaultRequire 1`, so a wrong target crashes at load |
@@ -311,6 +312,15 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     mouse in the background, so keys handed over from Minecraft came twice (toggles undid themselves); DragonbornControls
     skips Skyrim's own device reads whenever he visits and Skyrim is not in front (1.0.9; 1.0.5 skipped them only while
     Minecraft drives, so keys typed into Minecraft's chat reached Skyrim).
+
+53. **The launcher (hub/ReadyPlayer2.Hub, L1):** it runs the hub, so the old console hub and the launcher cannot run at
+    once (port 47682; the launcher shows "HUB NOT RUNNING" in red). It starts batch scripts in a hidden window with only
+    stdout and stderr redirected: redirecting stdin breaks `timeout /t` ("Input redirection is not supported"), and a
+    `pause` in a hidden window waits forever, so scripts skip `pause` when `RP2_NOPAUSE` is set. Quote a script path for
+    `cmd.exe` as `/s /c ""path" arg"`. The class `Hub` lives in namespace `ReadyPlayer2.Launcher` (a namespace
+    `ReadyPlayer2.Hub` would clash with it). Avalonia 12: TextBox hints are `PlaceholderText`; Press Start 2P is drawn on
+    an 8-pixel grid, so keep its sizes at 8, 16, 24 or 48 (12 only for long detail lines); stars behind small text made
+    it hard to read, so text-heavy screens sit on the `backdrop` panel.
 
 ## Ways to check work without the owner
 

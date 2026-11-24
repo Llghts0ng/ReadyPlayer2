@@ -7,7 +7,7 @@ replace them later. Keep this file open while testing.
 
 | Shortcut on the Desktop | What it starts |
 | --- | --- |
-| RP2 1 - Hub | The hub (the bridge between the games). Only needed for trips (O key, `/bridge`) |
+| Ready Player-2 | The launcher, which runs the hub (the bridge between the games; needed for trips, O key, `/bridge`). Play starts the home game set in Settings; each game's card has a Start button. Replaces "RP2 1 - Hub" |
 | RP2 2 - Minecraft test | The Minecraft test copy with the mod (`adapters\minecraft\run\`) |
 | RP2 3 - Skyrim test | The Skyrim test copy with the plugin. Opens Steam first and waits until you are signed in |
 

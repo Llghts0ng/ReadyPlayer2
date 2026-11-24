@@ -65,8 +65,11 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **Now: the launcher (owner, November 23: "lets build the single launcher, we will plan before starting anything").** Plan
   `docs/research/launcher-plan.md`: decisions recorded (owner, November 23, through a claude.ai discussion: Play and Settings,
   character screen, Find World, all connecting from the launcher, only two games and start on travel, travel overlay,
-  8-bit look, Avalonia, Prism Launcher; O24 resolved). Next: L1 (window and Play) on a new branch, in a fresh session.
-- Current versions: Skyrim plugin 1.0.9, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
+  8-bit look, Avalonia, Prism Launcher; O24 resolved). **L1 built (hub 0.3.0, branch `launcher-l1`), waiting for the
+  owner's test (test 0 below).** The launcher window (Avalonia 12.2, Press Start 2P font) runs the hub; Play starts the
+  home game set in Settings; the "RP2 1 - Hub" shortcut and `start-hub.cmd` are replaced by "Ready Player-2". Next: L2
+  (characters and the launcher adapter, with the real "ready" signal).
+- Current versions: launcher and hub 0.3.0, Skyrim plugin 1.0.9, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
@@ -164,10 +167,15 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-0. [x] PASSED November 23 (1.0.8); move to the history file. **Prototype 3, test 1: Skyrim Together with our plugin (one PC).** RP2 1, RP2 2, then "RP2 3T" (not RP2 3): a
-   server window and Skyrim Together's launcher open, then Skyrim. Load a save; Right Ctrl (or F2) opens its menu; connect
-   to 127.0.0.1. Then J: inventory (I) shows the turning 3D item in Minecraft; let mobs kill him: he kneels and stays down, no
-   black screen; Respawn: he gets up at the spawn and moves. Say what breaks.
+"RP2 1" in the lines below now means the **Ready Player-2** shortcut (the launcher runs the hub).
+
+0. [ ] **Launcher L1 (hub 0.3.0).** Double-click **Ready Player-2** on the Desktop (a small window flashes while it
+   builds). (a) Main screen, then SETTINGS and BACK: is all the text readable? (b) In Settings: SKYRIM, Skyrim Together
+   ON. BACK, then PLAY: the games screen opens, Skyrim's card says STARTING with a clock, the Skyrim Together server and
+   Skyrim open; at Skyrim's main menu the card turns green, READY (seconds). (c) START on the Minecraft card: the test
+   client opens (slow the first time, Gradle builds); its card turns green at the title screen. (d) A normal short test:
+   load a save, connect (Right Ctrl, 127.0.0.1), J into Minecraft and back. (e) Type `list` in the HUB box, Enter.
+   (f) Close the games, then the launcher. Send a screenshot of the games screen and say anything that felt wrong or slow.
 1. [ ] **6d-3, mob attacks on him and his death (plugin 1.0.2, link 29):** (a), (d), (e) PASSED (owner,
    November 23, 1.0.2). (b) block, (c) armour, (f) bed: polish later (owner); test lines kept below. RP2 1, 2, 3; a survival world, J. (a) Let a
    zombie hit him: his Skyrim health bar drops. (b) Hold block (right click) facing it: less damage; from behind: full.

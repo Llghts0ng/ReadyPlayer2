@@ -1,0 +1,108 @@
+<!-- The launcher window (step L1): the main screen (Play, Settings), Settings, and the play screen with each game's
+     state and the hub's log. Characters (step L2) and Find World (step L3) come later. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:rp="clr-namespace:ReadyPlayer2.Launcher"
+        x:Class="ReadyPlayer2.Launcher.MainWindow"
+        Title="Ready Player-2"
+        Width="1040" Height="720" MinWidth="880" MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Night}"
+        FontFamily="{StaticResource PixelFont}">
+  <Panel>
+    <rp:Starfield />
+
+    <!-- Main screen -->
+    <Grid Name="MainScreen" RowDefinitions="*,Auto,*,Auto" Margin="32">
+      <StackPanel Grid.Row="1" HorizontalAlignment="Center" Spacing="16">
+        <rp:PortalSprite PixelSize="6" HorizontalAlignment="Center" />
+        <Grid HorizontalAlignment="Center">
+          <TextBlock Classes="pixel" FontSize="48" LineHeight="56" Foreground="{StaticResource Pink}"
+                     Margin="6,6,0,0" TextAlignment="Center" Text="READY&#x0a;PLAYER-2" />
+          <TextBlock Classes="pixel" FontSize="48" LineHeight="56" Foreground="{StaticResource Yellow}"
+                     Margin="0,0,6,6" TextAlignment="Center" Text="READY&#x0a;PLAYER-2" />
+        </Grid>
+        <TextBlock Classes="pixel" Foreground="{StaticResource Cyan}" HorizontalAlignment="Center"
+                   Text="ONE AVATAR. MANY WORLDS." Margin="0,0,0,24" />
+        <Button Name="PlayButton" Classes="arcade" Background="{StaticResource Green}" FontSize="24"
+                HorizontalAlignment="Center" MinWidth="320" Content="PLAY" />
+        <Button Name="SettingsButton" Classes="arcade" Background="{StaticResource Blue}"
+                HorizontalAlignment="Center" MinWidth="320" Content="SETTINGS" />
+        <Button Name="QuitButton" Classes="arcade" Background="{StaticResource Red}"
+                HorizontalAlignment="Center" MinWidth="320" Content="QUIT" />
+      </StackPanel>
+      <Border Grid.Row="3" HorizontalAlignment="Center" Background="#E60B0B1E" Padding="16,8">
+      <StackPanel Spacing="8">
+        <TextBlock Name="PlayHint" Classes="pixel small" HorizontalAlignment="Center" TextAlignment="Center" />
+        <TextBlock Name="HubStatus" Classes="pixel small" HorizontalAlignment="Center" TextAlignment="Center" />
+      </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Settings -->
+    <Border Name="SettingsScreen" IsVisible="False" Classes="backdrop">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <TextBlock Classes="pixel heading" Text="SETTINGS" />
+      <StackPanel Grid.Row="1" Spacing="16" Margin="0,40,0,0">
+        <TextBlock Classes="pixel" Text="HOME GAME (FOR TESTING)" />
+        <TextBlock Classes="pixel small" TextWrapping="Wrap"
+                   Text="Until the character screen arrives (step L2), this picks the game PLAY starts: where your character lives." />
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <Button Name="HomeSkyrim" Classes="arcade" Background="{StaticResource Cyan}" MinWidth="240" Content="SKYRIM" />
+          <Button Name="HomeMinecraft" Classes="arcade" Background="{StaticResource Green}" MinWidth="240" Content="MINECRAFT" />
+        </StackPanel>
+        <TextBlock Classes="pixel" Text="SKYRIM TOGETHER" Margin="0,24,0,0" />
+        <TextBlock Classes="pixel small" TextWrapping="Wrap"
+                   Text="On: Skyrim starts through Skyrim Together with a local server (like RP2 3T). Off: plain SKSE (like RP2 3)." />
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <Button Name="TogetherOn" Classes="arcade" Background="{StaticResource Yellow}" MinWidth="240" Content="ON" />
+          <Button Name="TogetherOff" Classes="arcade" Background="{StaticResource Pink}" MinWidth="240" Content="OFF" />
+        </StackPanel>
+        <TextBlock Classes="pixel small" TextWrapping="Wrap" Margin="0,24,0,0"
+                   Text="More settings (the travel overlay key, screen mode) come with the steps that need them." />
+      </StackPanel>
+      <Button Grid.Row="2" Name="SettingsBack" Classes="arcade" Background="{StaticResource Blue}" Content="BACK" />
+    </Grid>
+
+    </Border>
+    <!-- Play screen -->
+    <Border Name="PlayScreen" IsVisible="False" Classes="backdrop">
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
+      <TextBlock Classes="pixel heading" Text="GAMES" />
+      <Grid Grid.Row="1" ColumnDefinitions="*,24,*" Margin="0,24,0,16">
+        <Border Grid.Column="0" Background="{StaticResource Panel}" BorderBrush="{StaticResource Cyan}" BorderThickness="4" Padding="16">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="pixel" Foreground="{StaticResource Cyan}" Text="SKYRIM" />
+            <TextBlock Name="SkyrimState" Classes="pixel" Text="OFFLINE" />
+            <TextBlock Name="SkyrimDetail" Classes="pixel small" TextWrapping="Wrap" MinHeight="40" />
+            <Button Name="StartSkyrim" Classes="arcade" Background="{StaticResource Cyan}" Padding="16,12" Content="START" HorizontalAlignment="Left" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="2" Background="{StaticResource Panel}" BorderBrush="{StaticResource Green}" BorderThickness="4" Padding="16">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="pixel" Foreground="{StaticResource Green}" Text="MINECRAFT" />
+            <TextBlock Name="MinecraftState" Classes="pixel" Text="OFFLINE" />
+            <TextBlock Name="MinecraftDetail" Classes="pixel small" TextWrapping="Wrap" MinHeight="40" />
+            <Button Name="StartMinecraft" Classes="arcade" Background="{StaticResource Green}" Padding="16,12" Content="START" HorizontalAlignment="Left" />
+          </StackPanel>
+        </Border>
+      </Grid>
+      <Border Grid.Row="2" Background="#000000" BorderBrush="{StaticResource Dim}" BorderThickness="4">
+        <TextBox Name="LogBox" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" Background="Transparent"
+                 BorderThickness="0" FontFamily="Consolas,Cascadia Mono,monospace" FontSize="13"
+                 Foreground="#C8C4E8" />
+      </Border>
+      <Grid Grid.Row="3" ColumnDefinitions="Auto,*" Margin="0,8,0,16">
+        <TextBlock Classes="pixel small" VerticalAlignment="Center" Text="HUB &gt; " />
+        <TextBox Grid.Column="1" Name="CommandBox" FontFamily="Consolas,Cascadia Mono,monospace" FontSize="13"
+                 PlaceholderText="test command, Enter to send (help lists them)" />
+      </Grid>
+      <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="16">
+        <Button Name="PlayBack" Classes="arcade" Background="{StaticResource Blue}" Content="MENU" />
+        <TextBlock Classes="pixel small" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="700"
+                   Text="START on the other card is a test tool: today a trip needs both games running." />
+      </StackPanel>
+    </Grid>
+    </Border>
+  </Panel>
+</Window>
