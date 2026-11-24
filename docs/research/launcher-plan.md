@@ -93,7 +93,7 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
 - **L1. Window and Play (development setup).** The Avalonia window around today's hub, in the arcade style; Settings;
   Play starts only the home game (development: the test copy or the test client), with Skyrim Together's server where
   needed; game status; one "Ready Player-2" Desktop shortcut; trip-time measurement.
-  **Built November 23, 2026 (hub 0.3.0, branch `launcher-l1`), waiting for the owner's test.** Choices made while
+  **Built and PASSED November 23, 2026 (hub 0.3.0, branch `launcher-l1`; owner: "I launched both games no problems").** Choices made while
   building (PROPOSED): until L2's character screen, Settings picks the home game (Skyrim or Minecraft) and Skyrim Together
   on or off; each game's card on the games screen has a Start button, as a test tool while trips still need both games
   running; the hub's log and test-command box sit on the games screen (the console hub and its "RP2 1" shortcut are
