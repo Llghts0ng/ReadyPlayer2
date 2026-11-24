@@ -15,10 +15,12 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   window runs the hub; Play starts the home game set in Settings; shortcut "Ready Player-2" replaced "RP2 1 - Hub". Play to
   connected (main menu): Skyrim with Skyrim Together 16.3 s, Minecraft test client 15.8 s
   (`docs/measurements/launch-times.csv`). The L1 test tools are DECIDED (owner, November 23). Merged into `main`.
-- **L2a BUILT, waiting for the owner's test (hub 0.3.1, branch `launcher-l2`; Claude Code working on L2):** Play opens
+- **L2a PASSED (owner, November 23: "Test passed"; hub 0.3.1, branch `launcher-l2`; Claude Code working on L2):** Play opens
   the character screen (Dragonborns from Skyrim's saves, Steve and his worlds); Play As starts that game, Minecraft
   straight into the picked world. Settings' home game is gone. Adapter interface: `protocol/launcher-adapter.md`
-  (PROPOSED). **Next: L2b** (Skyrim loads the picked save by itself; both games say "ready" when the player can move),
+  (PROPOSED). **Redesign planned (owner, November 23: "plan first we will build later"):** an MMO-style
+  selection screen with a circle per character; plan in `docs/research/launcher-plan.md`, "Character screen layout",
+  waiting for the owner's answers. **Next: L2b** (Skyrim loads the picked save by itself; both games say "ready" when the player can move),
   then **L2c** (trips with the picked character instead of J and Y).
 
 Where the rest stands:
@@ -94,10 +96,6 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries. Start a test with the **Ready Player-2** shortcut and Play (it runs the hub); the
 other game starts from its card or its RP2 shortcut.
 
-0. [ ] **L2a, the character screen (hub 0.3.1, branch `launcher-l2`).** Ready Player-2 shortcut, PLAY. Expected: your
-   Dragonborns on the left (name, level, place, the save's picture), Steve and his worlds on the right. (a) Pick Steve,
-   then a world, PLAY AS STEVE: Minecraft opens that world with no title screen. (b) Close it, PLAY, pick a Dragonborn,
-   PLAY AS: Skyrim starts at its menu (loading the save is L2b). Say if a character is missing or wrong.
 1. [ ] **6d-3 polish (plugin 1.0.2 or later), later (owner):** a survival world, J. (b) Hold block (right click) facing a
    zombie: less damage; from behind: full. (c) Heavier armour: less damage. (f) Optional: sleep in a bed (E), die, respawn
    there. Known: fire and lava are plain damage; Minecraft's own hurt sound plays too; his Skyrim items do not drop yet.

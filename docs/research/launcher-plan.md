@@ -24,6 +24,58 @@ the Dragonborn into Minecraft, Y shows Steve in Skyrim). The launcher replaces a
 5. **Look:** a colorful 8-bit arcade style. Original pixel art only (no game logos or official art), an open-licensed pixel
    font (for example Press Start 2P, SIL Open Font License), small text kept readable.
 
+## Character screen layout (owner's request November 23, 2026; plan, not built)
+
+Owner, after the L2a test: "I want the choose your character screen to look different, plan first we will build later.
+Im imagining something more like an mmo character selection screen ... ours will stay our style and not use any 3d. this
+scales better for when we add another game its character can be added as another circle ... when you click on the
+circle of your character then we can display your saves/worlds to choose from in the middle ... each different
+character circle can be represented by a small design inspired by the game it is from." The reference was an MMO's
+race-selection screen (circles in columns on both sides, the chosen one ringed in yellow, Back and the next step at the
+bottom corners). DECIDED (owner): circles per character, saves or worlds shown after clicking one, our 8-bit style, no
+3D. The rest below is PROPOSED.
+
+```
+ CHOOSE YOUR CHARACTER
+ [emblem] SKYRIM                    LIGHTSONG                       MINECRAFT [emblem]
+  (O) (O)                        DRAGONBORN, LEVEL 12                      (O)
+  (O) (O)              +-------------------------------------+            ( + )
+  (O) ( + )            | [pic] WHITERUN, DRAGONSREACH  NOV 8 |
+                       | [pic] WHITERUN                NOV 8 |
+                       | [pic] TAMRIEL                 NOV 8 |
+                       |             ... scrolls ...          |
+                       +-------------------------------------+
+ [< BACK]                                                              [PLAY >]
+```
+
+1. **Games on the two sides.** Each game is a group: a small header (its emblem and name) and its characters as circles,
+   two per row, as in the reference. The first game is on the left, the second on the right; a third goes under the
+   first on the left, a fourth under the second on the right, and each side scrolls if it fills. A **+ circle** at the
+   end of each group makes a new character (replaces NEW DRAGONBORN and NEW WORLD).
+2. **Click a circle:** it gets the thick yellow ring; the middle shows that character: name, game and short facts
+   (Dragonborn: level, where they are; Steve: account, number of worlds), and below them their saves or worlds as a
+   list (Skyrim: newest first, with the save's picture, place and date; Minecraft: worlds with their icon and date). The
+   newest is picked already; click another to pick it. Hover a circle to see its name.
+3. **Bottom corners:** BACK on the left, PLAY on the right (as now). Nothing picked: the middle says "Pick a character".
+4. **Each game's circle style** (original pixel art drawn in code, no logos or official art, launcher plan item 5):
+   - Skyrim: a cold grey stone ring with small notches and a pale blue glow, like carved stone. 
+   - Minecraft: a stepped, blocky ring (a circle drawn from square pixels), grass green on top and earth brown below.
+   - A later game brings its own ring style, a header colour and an emblem, as part of its launcher adapter
+     (`protocol/launcher-adapter.md`, Characters).
+5. **The face inside each circle** (sample first, principle 14; read at runtime from the player's own files):
+   - Steve: his real skin's face (the 8 by 8 face and hat layer from the account's skin), shown big and pixel sharp. It
+     fits the 8-bit style exactly. Development: the test client's default skin.
+   - Dragonborn: recommended, a portrait picture of their own face drawn once by our importer from their model (the same
+     model Minecraft already shows; a flat picture, so the launcher has no 3D), redrawn when the character changes.
+     Until then, a cut from their newest save's picture, which is a scene rather than a face.
+6. **Sizes:** circles about 80 pixels, the chosen ring 8 pixels thick, on the 8-pixel grid the pixel font uses.
+
+Questions for the owner before building:
+- A. Dragonborn faces: the portrait from their own model (recommended) or the save picture cut to a circle?
+- B. The middle: a list of saves (recommended, as above), or big cards of the newest few with a "more" button?
+- C. A new game's place: alternate left and right (recommended, keeps the reference's balance), or all games on the
+  left and the chosen character's details on the right?
+
 ## Which games run (DECIDED)
 
 - Only two games ever run: your character's home game and the world you are in now. Everything else closes.
