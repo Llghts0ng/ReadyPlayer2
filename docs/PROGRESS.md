@@ -56,7 +56,10 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   to work out the multiplayer death rules. DECIDED (owner): option A, with the kneel (master design 4.12 item 11). 1.0.7:
   HandleHealthDamage holds his health at 1 during visits (1.0.7 test: works, life state stays 0; inventory 3D items work,
   7 call sites). Owner: ragdoll "weird", back to the kneel: 1.0.8 sends only the kneel animation (BleedOutStart/Stop) to
-  his behaviour graph, not Skyrim's bleedout state. Retest of 1.0.8 waiting (the kneel).
+  his behaviour graph, not Skyrim's bleedout state. **Test 1 PASSED (owner, November 23, 1.0.8: "looks like its working").**
+  Small leftovers: "BleedOutStop" is not taken by his graph (he still stands up on respawn); the TEMPORARY key-press log
+  in DragonbornControls; one "left the space (a save was loaded?)" visit end before the death tests (owner asked, no answer).
+  Next (PROPOSED): test 2 (cheap SkyMP check) or test 3 (two players on STR; needs a friend or second PC).
 - Current versions: Skyrim plugin 1.0.8, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
@@ -155,7 +158,7 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-0. [ ] **Prototype 3, test 1: Skyrim Together with our plugin (one PC).** RP2 1, RP2 2, then "RP2 3T" (not RP2 3): a
+0. [x] PASSED November 23 (1.0.8); move to the history file. **Prototype 3, test 1: Skyrim Together with our plugin (one PC).** RP2 1, RP2 2, then "RP2 3T" (not RP2 3): a
    server window and Skyrim Together's launcher open, then Skyrim. Load a save; Right Ctrl (or F2) opens its menu; connect
    to 127.0.0.1. Then J: inventory (I) shows the turning 3D item in Minecraft; let mobs kill him: he kneels and stays down, no
    black screen; Respawn: he gets up at the spawn and moves. Say what breaks.
