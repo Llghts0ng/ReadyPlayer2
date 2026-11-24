@@ -135,8 +135,8 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6d-3, mob attacks on him and his death (plugin 1.0.2, link 29):** (e) death and respawn PASSED (owner,
-   November 23, 1.0.2). Still to report: (a) to (d) and (f). RP2 1, 2, 3; a survival world, J. (a) Let a
+1. [ ] **6d-3, mob attacks on him and his death (plugin 1.0.2, link 29):** (a), (d), (e) PASSED (owner,
+   November 23, 1.0.2). (b) block, (c) armour, (f) bed: polish later (owner); test lines kept below. RP2 1, 2, 3; a survival world, J. (a) Let a
    zombie hit him: his Skyrim health bar drops. (b) Hold block (right click) facing it: less damage; from behind: full.
    (c) Heavier armour: less damage. (d) A skeleton's arrows; a creeper (`/summon creeper ~3 ~ ~`). (e) Let him die: he
    kneels, Minecraft's death screen and chat message; click Respawn: he appears at the world spawn after a short hold and
