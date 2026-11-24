@@ -25,7 +25,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   carry the picked character; Skyrim does J (Dragonborn leaving) or Y (Steve arriving) by itself; the other game's START
   opens a world straight away. Fixed after the test: Minecraft takes the mouse itself when a trip arrives (it needed a
   click; mod 0.3.2; PASSED, owner: "fixed"). The Dragonborn's body now goes on in Minecraft by itself before "ready"
-  (bridge message `traveller`; launcher 0.3.5, mod 0.3.3; waiting for the owner's test). **Next after it:** merge `launcher-l2`, then L3 (Find World).
+  (bridge message `traveller`; launcher 0.3.5, mod 0.3.3; PASSED, owner, November 24). **L2 is finished.** **Next after it:** merge `launcher-l2`, then L3 (Find World).
 
 Where the rest stands:
 - **Step 5, avatar rendering:** Steve in Skyrim and the Dragonborn in Minecraft both work on the shared method (DECIDED,
@@ -72,6 +72,11 @@ Step 5 (avatar rendering):
   stopped audio engine and all play when Skyrim comes to the front; TEMPORARY raw-data dump still written (5d-6a).
   6d-3 polish: (b) block, (c) armour, (f) bed (test 1). Spell crash (J with a spell readied): dropped unless it happens
   again; Crash Logger stays in the test copy (`third_party/crashlogger.md`).
+- [ ] **The Dragonborn looks low frame rate in Minecraft (owner, November 24).** Minecraft log: drawn at about 120 fps, but
+  only about 21 new poses a second from Skyrim; Skyrim's log: 211 poses in 10 s, so Skyrim itself runs about 21 fps behind
+  Minecraft's window (its own 10 fps cap is already lifted while Minecraft wants his pose). Proposed: (1) find what slows
+  Skyrim behind a window (Windows 11 power throttling of background processes is the first suspect, UNVERIFIED) and opt
+  out during a visit; (2) Minecraft blends between Skyrim's last two poses and places, so he stays smooth at any Skyrim rate.
 - [ ] **Shaders (branch `minecraft-shaders`; `third_party/iris-sodium.md`):** he is smooth, shaded and has a shadow
   (passed). Next: make him lit realistically (check for a darkness bug, then his Skyrim normal and shine maps as labPBR;
   PROPOSED). Steve's first-person hand does not show in Skyrim with shaders (bug, noted).
@@ -103,10 +108,6 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries. Start a test with the **Ready Player-2** shortcut and Play (it runs the hub); the
 other game starts from its card or its RP2 shortcut.
 
-0. [ ] **The Dragonborn's body in Minecraft by itself (launcher 0.3.5, mod 0.3.3, branch `launcher-l2`).** PLAY, pick a
-   Dragonborn, PLAY AS; then START on the Minecraft card. Expected: Minecraft opens the world with its player already
-   the Dragonborn (F5 to look), no `/dragonborn`, and the card says READY only after that. Then O in Skyrim: on his
-   terrain in Minecraft as before.
 1. [ ] **6d-3 polish (plugin 1.0.2 or later), later (owner):** a survival world, J. (b) Hold block (right click) facing a
    zombie: less damage; from behind: full. (c) Heavier armour: less damage. (f) Optional: sleep in a bed (E), die, respawn
    there. Known: fire and lava are plain damage; Minecraft's own hurt sound plays too; his Skyrim items do not drop yet.
