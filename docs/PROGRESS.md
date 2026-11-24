@@ -15,7 +15,11 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   window runs the hub; Play starts the home game set in Settings; shortcut "Ready Player-2" replaced "RP2 1 - Hub". Play to
   connected (main menu): Skyrim with Skyrim Together 16.3 s, Minecraft test client 15.8 s
   (`docs/measurements/launch-times.csv`). The L1 test tools are DECIDED (owner, November 23). Merged into `main`.
-- **Next: L2** (characters and the launcher adapter, with the real "ready" signal: in the world and able to move).
+- **L2a BUILT, waiting for the owner's test (hub 0.3.1, branch `launcher-l2`; Claude Code working on L2):** Play opens
+  the character screen (Dragonborns from Skyrim's saves, Steve and his worlds); Play As starts that game, Minecraft
+  straight into the picked world. Settings' home game is gone. Adapter interface: `protocol/launcher-adapter.md`
+  (PROPOSED). **Next: L2b** (Skyrim loads the picked save by itself; both games say "ready" when the player can move),
+  then **L2c** (trips with the picked character instead of J and Y).
 
 Where the rest stands:
 - **Step 5, avatar rendering:** Steve in Skyrim and the Dragonborn in Minecraft both work on the shared method (DECIDED,
@@ -28,7 +32,7 @@ Where the rest stands:
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session;
   many Dragonborns and Steves, each a separate character. J and Y are test tools only.
 - **Checking (owner, November 20):** build only the part that changed; run `scripts\check-all.ps1` only with a reason.
-- Current versions: launcher and hub 0.3.0, Skyrim plugin 1.0.9, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test
+- Current versions: launcher and hub 0.3.1 (branch `launcher-l2`; 0.3.0 on main), Skyrim plugin 1.0.9, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test
   client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done earlier (details in `docs/history/2026-11.md`): Phase 0, Phase 1 (tagged `prototype-1`), Phase 1b, steps 1 to 4a, and
@@ -37,7 +41,7 @@ step 5's passed parts (5b to 5e, 5d-0 to 5d-8, 6c interface, 6d combat). Test ke
 ## Open tasks
 
 Launcher:
-- [ ] L2 to L6 (plan).
+- [ ] L2b, L2c, then L3 to L6 (plan).
 
 Prototype 3 leftovers (plugin 1.0.9):
 - [ ] "BleedOutStop" is not taken by his behaviour graph (he stands up on respawn anyway).
@@ -90,6 +94,10 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries. Start a test with the **Ready Player-2** shortcut and Play (it runs the hub); the
 other game starts from its card or its RP2 shortcut.
 
+0. [ ] **L2a, the character screen (hub 0.3.1, branch `launcher-l2`).** Ready Player-2 shortcut, PLAY. Expected: your
+   Dragonborns on the left (name, level, place, the save's picture), Steve and his worlds on the right. (a) Pick Steve,
+   then a world, PLAY AS STEVE: Minecraft opens that world with no title screen. (b) Close it, PLAY, pick a Dragonborn,
+   PLAY AS: Skyrim starts at its menu (loading the save is L2b). Say if a character is missing or wrong.
 1. [ ] **6d-3 polish (plugin 1.0.2 or later), later (owner):** a survival world, J. (b) Hold block (right click) facing a
    zombie: less damage; from behind: full. (c) Heavier armour: less damage. (f) Optional: sleep in a bed (E), die, respawn
    there. Known: fire and lava are plain damage; Minecraft's own hurt sound plays too; his Skyrim items do not drop yet.

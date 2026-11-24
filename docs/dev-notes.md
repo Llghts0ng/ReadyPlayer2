@@ -321,6 +321,13 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     `ReadyPlayer2.Hub` would clash with it). Avalonia 12: TextBox hints are `PlaceholderText`; Press Start 2P is drawn on
     an 8-pixel grid, so keep its sizes at 8, 16, 24 or 48 (12 only for long detail lines); stars behind small text made
     it hard to read, so text-heavy screens sit on the `backdrop` panel.
+54. **Characters and quick-play (launcher L2a):** Skyrim's save file names carry the character id in the second field,
+    but several characters can share id `00000000` (seen on this PC), so the launcher groups by id and hex name
+    together. The save header's screenshot is RGBA with alpha 0: set alpha to 255 or the picture is invisible. Minecraft's
+    `--quickPlaySingleplayer` takes the world's **folder** name, and its log then prints the world's own name
+    (`ServerLevel[New World]` for the folder `New World (1)`): check which folder's `level.dat` changed, not the log.
+    Through Gradle, pass it as one cmd argument with the world in single quotes: `runClient "--args=--quickPlaySingleplayer
+    'New World (1)'"` (checked November 23: the test client went straight into that world in about 10 seconds).
 
 ## Ways to check work without the owner
 

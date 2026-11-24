@@ -1,5 +1,5 @@
-<!-- The launcher window (step L1): the main screen (Play, Settings), Settings, and the play screen with each game's
-     state and the hub's log. Characters (step L2) and Find World (step L3) come later. -->
+<!-- The launcher window (steps L1, L2a): the main screen (Play, Settings), Settings, the character screen, and the play
+     screen with each game's state and the hub's log. Find World (step L3) comes later. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:rp="clr-namespace:ReadyPlayer2.Launcher"
@@ -44,14 +44,7 @@
     <Grid RowDefinitions="Auto,*,Auto">
       <TextBlock Classes="pixel heading" Text="SETTINGS" />
       <StackPanel Grid.Row="1" Spacing="16" Margin="0,40,0,0">
-        <TextBlock Classes="pixel" Text="HOME GAME (FOR TESTING)" />
-        <TextBlock Classes="pixel small" TextWrapping="Wrap"
-                   Text="Until the character screen arrives (step L2), this picks the game PLAY starts: where your character lives." />
-        <StackPanel Orientation="Horizontal" Spacing="16">
-          <Button Name="HomeSkyrim" Classes="arcade" Background="{StaticResource Cyan}" MinWidth="240" Content="SKYRIM" />
-          <Button Name="HomeMinecraft" Classes="arcade" Background="{StaticResource Green}" MinWidth="240" Content="MINECRAFT" />
-        </StackPanel>
-        <TextBlock Classes="pixel" Text="SKYRIM TOGETHER" Margin="0,24,0,0" />
+        <TextBlock Classes="pixel" Text="SKYRIM TOGETHER" />
         <TextBlock Classes="pixel small" TextWrapping="Wrap"
                    Text="On: Skyrim starts through Skyrim Together with a local server (like RP2 3T). Off: plain SKSE (like RP2 3)." />
         <StackPanel Orientation="Horizontal" Spacing="16">
@@ -65,6 +58,33 @@
     </Grid>
 
     </Border>
+
+    <!-- Character screen (step L2a): Dragonborns from Skyrim's saves, Steve and his worlds. Cards are built in code. -->
+    <Border Name="CharacterScreen" IsVisible="False" Classes="backdrop">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <TextBlock Classes="pixel heading" Text="CHOOSE YOUR CHARACTER" />
+      <Grid Grid.Row="1" ColumnDefinitions="*,24,*" Margin="0,24,0,16">
+        <DockPanel Grid.Column="0">
+          <TextBlock DockPanel.Dock="Top" Classes="pixel" Foreground="{StaticResource Cyan}" Text="SKYRIM: DRAGONBORNS" Margin="0,0,0,12" />
+          <Button DockPanel.Dock="Bottom" Name="NewDragonborn" Classes="arcade" Background="{StaticResource Cyan}"
+                  Padding="16,12" Margin="0,16,0,0" HorizontalAlignment="Left" Content="NEW DRAGONBORN" />
+          <ScrollViewer><StackPanel Name="DragonbornList" Spacing="12" Margin="0,0,12,0" /></ScrollViewer>
+        </DockPanel>
+        <DockPanel Grid.Column="2">
+          <TextBlock DockPanel.Dock="Top" Classes="pixel" Foreground="{StaticResource Green}" Text="MINECRAFT: STEVE" Margin="0,0,0,12" />
+          <Button DockPanel.Dock="Bottom" Name="NewWorld" Classes="arcade" Background="{StaticResource Green}"
+                  Padding="16,12" Margin="0,16,0,0" HorizontalAlignment="Left" Content="NEW WORLD" />
+          <ScrollViewer><StackPanel Name="SteveList" Spacing="12" Margin="0,0,12,0" /></ScrollViewer>
+        </DockPanel>
+      </Grid>
+      <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
+        <Button Name="CharacterBack" Classes="arcade" Background="{StaticResource Blue}" Content="BACK" />
+        <TextBlock Grid.Column="1" Name="CharacterHint" Classes="pixel small" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16,0" />
+        <Button Grid.Column="2" Name="PlayAsButton" Classes="arcade" Background="{StaticResource Green}" Content="PLAY" />
+      </Grid>
+    </Grid>
+    </Border>
+
     <!-- Play screen -->
     <Border Name="PlayScreen" IsVisible="False" Classes="backdrop">
     <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">

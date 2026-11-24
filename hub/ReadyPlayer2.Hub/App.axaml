@@ -61,6 +61,31 @@
       <Setter Property="Opacity" Value="0.35" />
     </Style>
 
+    <!-- A character or world card on the character screen: a dark block with a thick outline, yellow when picked. -->
+    <Style Selector="Button.card">
+      <Setter Property="Background" Value="{StaticResource Panel}" />
+      <Setter Property="BorderBrush" Value="#2B2560" />
+      <Setter Property="Padding" Value="12" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="4" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              HorizontalContentAlignment="Stretch" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.card:pointerover /template/ Border#face">
+      <Setter Property="BorderBrush" Value="#8C86B8" />
+    </Style>
+    <Style Selector="Button.card.picked /template/ Border#face">
+      <Setter Property="BorderBrush" Value="#FFE14D" />
+    </Style>
+
     <!-- A dark panel over the stars, behind screens with a lot of text, so the stars never cross the letters. -->
     <Style Selector="Border.backdrop">
       <Setter Property="Margin" Value="24" />

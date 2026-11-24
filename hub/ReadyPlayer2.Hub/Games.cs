@@ -45,7 +45,7 @@ sealed class Game(string id, string title, Log log)
     };
 
     /// <summary>Starts the game unless it is already running or starting.</summary>
-    public void Start(Settings settings)
+    public void Start(Settings settings, string? world = null)
     {
         if (State is GameState.Starting or GameState.Connected)
         {
@@ -66,7 +66,7 @@ sealed class Game(string id, string title, Log log)
         try
         {
             if (Id == "skyrim") StartSkyrim(settings.SkyrimTogether);
-            else StartMinecraft();
+            else StartMinecraft(world);
             StartedAt = DateTime.Now;
             LoadTime = null;
             Set(GameState.Starting, "");
@@ -115,7 +115,8 @@ sealed class Game(string id, string title, Log log)
         starter = null;  // Skyrim itself is a separate process; the script ends once it has started it
     }
 
-    private void StartMinecraft()
+    /// <param name="world">A world folder to open straight away (Minecraft's own quick-play option), or null for the title screen.</param>
+    private void StartMinecraft(string? world)
     {
         var folder = Path.Combine(RepoRoot!, "adapters", "minecraft");
         var jdk = Directory.Exists(Path.Combine(RepoRoot!, "Tools"))
@@ -124,8 +125,18 @@ sealed class Game(string id, string title, Log log)
         if (jdk == null) throw new IOException(@"no portable JDK in Tools\ (docs\setup.md)");
         var outPath = Path.Combine(Settings.Folder, "minecraft-start.log");
         how = "minecraft test client (gradle)";
-        log.Write($"Starting Minecraft's test client (Gradle builds the mod first if it changed). Its output: {outPath}");
-        var info = new ProcessStartInfo("cmd.exe", $"/s /c \"\"{Path.Combine(folder, "gradlew.bat")}\" runClient\"")
+        // Gradle's --args splits on spaces but keeps single-quoted text together; cmd.exe needs the whole option in double
+        // quotes. A name with either quote mark cannot be passed this way, so that world opens at the title screen instead.
+        var quickPlay = "";
+        if (world is { Length: > 0 } && world.IndexOfAny(['\'', '"']) < 0)
+        {
+            quickPlay = $" \"--args=--quickPlaySingleplayer '{world}'\"";
+            how += ", straight into a world";
+        }
+        else if (world is { Length: > 0 })
+            log.Write($"The world name \"{world}\" has a quote mark, which cannot be passed on; Minecraft opens at its title screen.");
+        log.Write($"Starting Minecraft's test client{(quickPlay.Length > 0 ? $" in the world \"{world}\"" : "")} (Gradle builds the mod first if it changed). Its output: {outPath}");
+        var info = new ProcessStartInfo("cmd.exe", $"/s /c \"\"{Path.Combine(folder, "gradlew.bat")}\" runClient{quickPlay}\"")
         {
             WorkingDirectory = folder,
             UseShellExecute = false,

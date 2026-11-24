@@ -101,7 +101,12 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
   menu), written to `docs/measurements/launch-times.csv`; the real "ready" (in the world, able to move) needs the adapter
   interface and the start straight into a world, so it comes in L2.
 - **L2. Characters and the launcher adapter.** The character screen (several Dragonborns by save, Steve's worlds), the
-  written adapter interface, trips using the chosen character instead of J and Y.
+  written adapter interface, trips using the chosen character instead of J and Y. Split into three parts (PROPOSED,
+  Claude Code, November 23): **L2a** the character screen (Dragonborns from Skyrim's saves, Steve and his worlds; picking
+  one replaces Settings' home game), `protocol/launcher-adapter.md`, and Minecraft starting straight into the picked
+  world (quick-play); built November 23, waiting for the owner's test. **L2b** Skyrim loading the picked Dragonborn's
+  newest save by itself, and both games saying "ready" (in the world, able to move). **L2c** trips with the picked
+  character instead of J and Y.
 - **L3. Find World: host and join** on one PC, then a home network. Skyrim's automatic connect (see above); the games' own
   multiplayer menus hidden; prototype 3's two-player test when a friend can join.
 - **L4. Minecraft for real players** through Prism Launcher; a Minecraft server with our mod, started on demand.

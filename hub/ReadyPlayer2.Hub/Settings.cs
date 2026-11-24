@@ -1,5 +1,5 @@
 // The launcher's settings, a small JSON file in %LOCALAPPDATA%\ReadyPlayer2\settings.json (launcher plan, "How it is
-// built"). Until the character screen (step L2) the home game is picked here; it is a development stand-in.
+// built"). It remembers the character picked on the character screen (step L2a), so the next Play offers it first.
 
 using System.Text.Json;
 
@@ -7,8 +7,14 @@ namespace ReadyPlayer2.Launcher;
 
 sealed class Settings
 {
-    /// <summary>"skyrim" or "minecraft": the game Play starts (development stand-in for the character screen).</summary>
-    public string HomeGame { get; set; } = "skyrim";
+    /// <summary>The picked character's game, "skyrim" or "minecraft" (empty: none picked yet).</summary>
+    public string CharacterGame { get; set; } = "";
+
+    /// <summary>The picked character's id within its game (Characters.cs).</summary>
+    public string CharacterId { get; set; } = "";
+
+    /// <summary>The world folder Steve plays in, picked on his card (empty: his newest world).</summary>
+    public string MinecraftWorld { get; set; } = "";
 
     /// <summary>Start Skyrim through Skyrim Together, with its local server (prototype 3).</summary>
     public bool SkyrimTogether { get; set; } = true;
