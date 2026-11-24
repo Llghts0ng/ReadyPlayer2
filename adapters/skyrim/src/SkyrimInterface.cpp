@@ -670,19 +670,27 @@ float4 PSMain(float4 pos : SV_Position) : SV_Target {
 				const auto text = REL::Module::get().segment(REL::Segment::textx);
 				const auto base = text.address();
 				const auto* code = reinterpret_cast<const std::uint8_t*>(base);
-				std::vector<std::uintptr_t> sites;
+				// Calls (E8) and jumps (E9, a call at the end of another function). 1.0.5 took only calls: the magic menu's 3D spell
+				// showed, the inventory's items did not (owner's test), so the inventory reaches it another way (UNVERIFIED: a jump).
+				std::vector<std::pair<std::uintptr_t, bool>> sites;  // place, is a jump
 				for (std::size_t i = 0; i + 5 <= text.size(); ++i) {
-					if (code[i] != 0xE8) continue;
+					if (code[i] != 0xE8 && code[i] != 0xE9) continue;
 					std::int32_t rel;
 					std::memcpy(&rel, code + i + 1, 4);
-					if (base + i + 5 + static_cast<std::intptr_t>(rel) == target) sites.push_back(base + i);
+					if (base + i + 5 + static_cast<std::intptr_t>(rel) == target) sites.emplace_back(base + i, code[i] == 0xE9);
 				}
-				if (sites.empty() || sites.size() > 6) {
-					SKSE::log::error("Skyrim interface: found {} calls to the item menus' 3D item (expected 1 to 6); the 3D item is not caught", sites.size());
+				if (sites.empty() || sites.size() > 8) {
+					SKSE::log::error("Skyrim interface: found {} calls and jumps to the item menus' 3D item (expected 1 to 8); the 3D item is not caught", sites.size());
 					ok = false;
 				} else {
-					for (const auto site : sites) SKSE::GetTrampoline().write_call<5>(site, &HookedRenderItem);  // gRenderItem stays the real function
-					SKSE::log::info("Skyrim interface: the item menus' 3D item taken at its {} call sites instead", sites.size());
+					std::string where;
+					for (const auto& [site, jump] : sites) {
+						// gRenderItem stays the real function.
+						if (jump) SKSE::GetTrampoline().write_branch<5>(site, &HookedRenderItem);
+						else SKSE::GetTrampoline().write_call<5>(site, &HookedRenderItem);
+						where += fmt::format(" {} at +{:X}", jump ? "jump" : "call", site - REL::Module::get().base());
+					}
+					SKSE::log::info("Skyrim interface: the item menus' 3D item taken at its {} call sites instead:{}", sites.size(), where);
 				}
 			}
 			gDrawIndexed = reinterpret_cast<DrawIndexedFn>(contextTable[12]);  // ID3D11DeviceContext::DrawIndexed (6c-3 diagnostics)

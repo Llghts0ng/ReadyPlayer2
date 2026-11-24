@@ -49,7 +49,11 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   the movies' function table, the 3D item at its call sites (SKSE trampoline), only when Detours fails; TEMPORARY log of
   each key press with its Skyrim action. 1.0.4 test: HUD shows; Tab's menu closes at once, sprint and sneak stop after a
   moment. Cause: under STR, Skyrim also reads the real keyboard in the background, so each key came twice. 1.0.5 skips
-  Skyrim's own keyboard and mouse reading while Minecraft drives. Retest waiting.
+  Skyrim's own keyboard and mouse reading while Minecraft drives. 1.0.5 test (owner: "looks great almost everything seems
+  to be working"): menus, sprint, sneak work; the magic menu's 3D spell shows, inventory items do not (the 3D item was
+  caught at 2 call sites only); 1.0.6 also takes jumps to it and logs each place. Death during a visit: STR's death system
+  (bleedout -> fade to black, Skyrim respawn after 5 s, knockdown, 10 s god mode) fights our Minecraft death; owner wants
+  to work out the multiplayer death rules (options in the session notes, history 119). Retest of 1.0.6 waiting.
 - Current versions: Skyrim plugin 1.0.2, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
