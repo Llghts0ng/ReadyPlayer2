@@ -13,6 +13,12 @@ sealed class Settings
     /// <summary>The picked character's id within its game (Characters.cs).</summary>
     public string CharacterId { get; set; } = "";
 
+    /// <summary>The Dragonborn last picked, so the Skyrim circle opens on them (empty: the newest).</summary>
+    public string SkyrimCharacter { get; set; } = "";
+
+    /// <summary>The Dragonborn's save picked on the character screen (empty: their newest).</summary>
+    public string SkyrimSave { get; set; } = "";
+
     /// <summary>The world folder Steve plays in, picked on his card (empty: his newest world).</summary>
     public string MinecraftWorld { get; set; } = "";
 

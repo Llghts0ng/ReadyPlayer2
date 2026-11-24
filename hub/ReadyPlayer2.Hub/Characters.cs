@@ -18,7 +18,7 @@ using Avalonia.Platform;
 namespace ReadyPlayer2.Launcher;
 
 /// <summary>Where a character's game starts: a Skyrim save file, or a Minecraft world folder name.</summary>
-sealed record CharacterSave(string Name, string Detail, DateTime LastPlayed, string Start);
+sealed record CharacterSave(string Name, string Detail, DateTime LastPlayed, string Start, Bitmap? Picture);
 
 sealed record Character(string Game, string Id, string Name, string Detail, DateTime LastPlayed,
     IReadOnlyList<CharacterSave> Saves, Bitmap? Picture);
@@ -65,11 +65,11 @@ static class Characters
             SaveHeader? newest = null;
             foreach (var file in files)
             {
-                var header = SaveHeader.Read(file.FullName, withPicture: newest == null);
+                var header = SaveHeader.Read(file.FullName, withPicture: true);
                 if (header == null) continue;
                 newest ??= header;
-                saves.Add(new CharacterSave(file.Name, $"LEVEL {header.Level}, {header.Location.ToUpperInvariant()}",
-                    file.LastWriteTime, Path.GetFileNameWithoutExtension(file.Name)));
+                saves.Add(new CharacterSave(header.Location.ToUpperInvariant(), $"LEVEL {header.Level}, {Day(file.LastWriteTime)}",
+                    file.LastWriteTime, Path.GetFileNameWithoutExtension(file.Name), header.Picture));
             }
             if (newest == null) { log.Write($"No readable save for the Skyrim character {key}."); continue; }
             found.Add(new Character("skyrim", key, newest.Name, $"LEVEL {newest.Level}, {newest.Location.ToUpperInvariant()}",
@@ -138,17 +138,19 @@ static class Characters
                 var level = new FileInfo(Path.Combine(dir.FullName, "level.dat"));
                 if (!level.Exists) continue;
                 worlds.Add(new CharacterSave(dir.Name.ToUpperInvariant(),
-                    $"LAST PLAYED {level.LastWriteTime.ToString("MMM d", CultureInfo.InvariantCulture).ToUpperInvariant()}",
-                    level.LastWriteTime, dir.Name));
+                    $"LAST PLAYED {Day(level.LastWriteTime)}",
+                    level.LastWriteTime, dir.Name, WorldIcon(Path.Combine(dir.FullName, "icon.png"))));
             }
             worlds.Sort((a, b) => b.LastPlayed.CompareTo(a.LastPlayed));
-            if (worlds.Count > 0) picture = WorldIcon(Path.Combine(folder, worlds[0].Start, "icon.png"));
+            if (worlds.Count > 0) picture = worlds[0].Picture;
         }
         // Development: the test client's offline account. With Prism Launcher (step L4), one Steve per signed-in account.
         return new Character("minecraft", "test-client", "STEVE",
             worlds.Count == 1 ? "1 WORLD" : $"{worlds.Count} WORLDS",
             worlds.Count > 0 ? worlds[0].LastPlayed : DateTime.MinValue, worlds, picture);
     }
+
+    public static string Day(DateTime when) => when.ToString("MMM d", CultureInfo.InvariantCulture).ToUpperInvariant();
 
     private static Bitmap? WorldIcon(string path)
     {

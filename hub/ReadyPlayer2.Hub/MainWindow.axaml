@@ -1,11 +1,11 @@
-<!-- The launcher window (steps L1, L2a): the main screen (Play, Settings), Settings, the character screen, and the play
+﻿<!-- The launcher window (steps L1, L2a): the main screen (Play, Settings), Settings, the character screen, and the play
      screen with each game's state and the hub's log. Find World (step L3) comes later. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:rp="clr-namespace:ReadyPlayer2.Launcher"
         x:Class="ReadyPlayer2.Launcher.MainWindow"
         Title="Ready Player-2"
-        Width="1040" Height="720" MinWidth="880" MinHeight="620"
+        Width="1200" Height="760" MinWidth="1040" MinHeight="680"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource Night}"
         FontFamily="{StaticResource PixelFont}">
@@ -59,31 +59,37 @@
 
     </Border>
 
-    <!-- Character screen (step L2a): Dragonborns from Skyrim's saves, Steve and his worlds. Cards are built in code. -->
-    <Border Name="CharacterScreen" IsVisible="False" Classes="backdrop">
-    <Grid RowDefinitions="Auto,*,Auto">
-      <TextBlock Classes="pixel heading" Text="CHOOSE YOUR CHARACTER" />
-      <Grid Grid.Row="1" ColumnDefinitions="*,24,*" Margin="0,24,0,16">
-        <DockPanel Grid.Column="0">
-          <TextBlock DockPanel.Dock="Top" Classes="pixel" Foreground="{StaticResource Cyan}" Text="SKYRIM: DRAGONBORNS" Margin="0,0,0,12" />
-          <Button DockPanel.Dock="Bottom" Name="NewDragonborn" Classes="arcade" Background="{StaticResource Cyan}"
-                  Padding="16,12" Margin="0,16,0,0" HorizontalAlignment="Left" Content="NEW DRAGONBORN" />
-          <ScrollViewer><StackPanel Name="DragonbornList" Spacing="12" Margin="0,0,12,0" /></ScrollViewer>
-        </DockPanel>
-        <DockPanel Grid.Column="2">
-          <TextBlock DockPanel.Dock="Top" Classes="pixel" Foreground="{StaticResource Green}" Text="MINECRAFT: STEVE" Margin="0,0,0,12" />
-          <Button DockPanel.Dock="Bottom" Name="NewWorld" Classes="arcade" Background="{StaticResource Green}"
-                  Padding="16,12" Margin="0,16,0,0" HorizontalAlignment="Left" Content="NEW WORLD" />
-          <ScrollViewer><StackPanel Name="SteveList" Spacing="12" Margin="0,0,12,0" /></ScrollViewer>
-        </DockPanel>
+    <!-- Character screen (launcher plan, "Character screen layout"): one pixel-art circle per game on the sides; the
+         middle shows the chosen game's characters and their saves or worlds as picture cards (built in code). -->
+    <Grid Name="CharacterScreen" IsVisible="False" Margin="24" RowDefinitions="Auto,*,Auto">
+      <Border Background="#E60B0B1E" Padding="16,8" HorizontalAlignment="Center">
+        <TextBlock Classes="pixel heading" Text="CHOOSE YOUR CHARACTER" />
+      </Border>
+      <Grid Grid.Row="1" ColumnDefinitions="216,*,216" Margin="0,16">
+        <StackPanel Name="GamesLeft" Spacing="32" VerticalAlignment="Center" HorizontalAlignment="Center" />
+        <Border Grid.Column="1" Classes="backdrop" Margin="16,0">
+          <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+            <TextBlock Name="CharactersHeading" Classes="pixel" />
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,12,0,0">
+              <StackPanel Name="CharacterList" Orientation="Horizontal" Spacing="12" Margin="0,0,0,12" />
+            </ScrollViewer>
+            <Border Grid.Row="2" Height="4" Background="#2B2560" Margin="0,8,0,12" />
+            <TextBlock Grid.Row="3" Name="CharacterFacts" Classes="pixel" TextWrapping="Wrap" />
+            <ScrollViewer Grid.Row="4" Margin="0,12,0,0">
+              <WrapPanel Name="SaveList" ItemSpacing="12" LineSpacing="12" Margin="0,0,12,0" />
+            </ScrollViewer>
+          </Grid>
+        </Border>
+        <StackPanel Grid.Column="2" Name="GamesRight" Spacing="32" VerticalAlignment="Center" HorizontalAlignment="Center" />
       </Grid>
       <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
-        <Button Name="CharacterBack" Classes="arcade" Background="{StaticResource Blue}" Content="BACK" />
-        <TextBlock Grid.Column="1" Name="CharacterHint" Classes="pixel small" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16,0" />
-        <Button Grid.Column="2" Name="PlayAsButton" Classes="arcade" Background="{StaticResource Green}" Content="PLAY" />
+        <Button Name="CharacterBack" Classes="arcade" Background="{StaticResource Blue}" Content="&lt; BACK" />
+        <Border Grid.Column="1" Background="#E60B0B1E" Margin="16,0" Padding="12,8" VerticalAlignment="Center">
+          <TextBlock Name="CharacterHint" Classes="pixel small" TextWrapping="Wrap" />
+        </Border>
+        <Button Grid.Column="2" Name="PlayAsButton" Classes="arcade" Background="{StaticResource Green}" Content="PLAY &gt;" />
       </Grid>
     </Grid>
-    </Border>
 
     <!-- Play screen -->
     <Border Name="PlayScreen" IsVisible="False" Classes="backdrop">

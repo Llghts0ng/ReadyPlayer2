@@ -24,7 +24,7 @@ the Dragonborn into Minecraft, Y shows Steve in Skyrim). The launcher replaces a
 5. **Look:** a colorful 8-bit arcade style. Original pixel art only (no game logos or official art), an open-licensed pixel
    font (for example Press Start 2P, SIL Open Font License), small text kept readable.
 
-## Character screen layout (owner's request November 23, 2026; plan, not built)
+## Character screen layout (owner's request November 23, 2026; built November 24, hub 0.3.2, waiting for the owner's test)
 
 Owner, after the L2a test: "I want the choose your character screen to look different, plan first we will build later.
 Im imagining something more like an mmo character selection screen ... ours will stay our style and not use any 3d. this
@@ -72,7 +72,7 @@ with no heads or faces; clicking a circle shows that game's characters and their
      world's icon, name and date); it scrolls when there are many.
 4. **Bottom corners:** BACK on the left, PLAY on the right, as now. The screen opens with the last played game chosen.
 5. **The character picture** on a character card (sample first, principle 14; read at runtime from the player's files):
-   Steve: his skin's face, big and pixel sharp; Dragonborn: their newest save's picture (DECIDED), later perhaps a portrait
+   Steve: his skin's face, big and pixel sharp (not built yet: his newest world's icon for now; the account's skin comes with Prism Launcher, L4); Dragonborn: their newest save's picture (DECIDED), later perhaps a portrait
    drawn by the importer from their own model. The no-heads rule is for the game circles.
 
 Dragonborn character picture: their newest save's picture for now (DECIDED, owner, November 23: "we'll do newest

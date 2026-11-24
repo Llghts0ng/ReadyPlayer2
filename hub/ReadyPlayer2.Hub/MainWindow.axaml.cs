@@ -1,4 +1,4 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -51,8 +51,6 @@ public partial class MainWindow : Window
         PlayBack.Click += (_, _) => ShowScreen(MainScreen);
         CharacterBack.Click += (_, _) => ShowScreen(MainScreen);
         PlayAsButton.Click += (_, _) => PlayAsPicked();
-        NewDragonborn.Click += (_, _) => StartNew("skyrim");
-        NewWorld.Click += (_, _) => StartNew("minecraft");
         TogetherOn.Click += (_, _) => ChangeSettings(() => settings.SkyrimTogether = true);
         TogetherOff.Click += (_, _) => ChangeSettings(() => settings.SkyrimTogether = false);
         StartSkyrim.Click += (_, _) => games["skyrim"].Start(settings);
@@ -89,124 +87,165 @@ public partial class MainWindow : Window
         };
     }
 
-    // ---- Character screen (step L2a) ----
+    // ---- Character screen (launcher plan, "Character screen layout") ----
+
+    /// <summary>The games on the character screen, in order: the first on the left, the second on the right, and so on.</summary>
+    private static readonly (string Id, string Title, string People, string NewOne)[] GameList =
+    [
+        ("skyrim", "SKYRIM", "DRAGONBORNS", "NEW DRAGONBORN"),
+        ("minecraft", "MINECRAFT", "STEVE", "NEW WORLD"),
+    ];
+    private string viewGame = "";
 
     private void ShowCharacters()
     {
         characters = Characters.FindAll(log);
-        BuildCharacterCards();
+        Choose(GameList.Any(g => g.Id == settings.CharacterGame) ? settings.CharacterGame : GameList[0].Id);
         ShowScreen(CharacterScreen);
     }
 
+    /// <summary>The picked character, if they belong to the game whose circle is chosen.</summary>
     private Character? Picked() =>
-        characters.FirstOrDefault(c => c.Game == settings.CharacterGame && c.Id == settings.CharacterId);
+        characters.FirstOrDefault(c => c.Game == viewGame && c.Game == settings.CharacterGame && c.Id == settings.CharacterId);
 
-    /// <summary>The world Steve plays in: the one picked on his card if it still exists, else his newest.</summary>
-    private static CharacterSave? WorldOf(Character steve, string picked) =>
-        steve.Saves.FirstOrDefault(w => w.Start == picked) ?? steve.Saves.FirstOrDefault();
+    /// <summary>The save or world Play continues: the one picked on the screen if it still exists, else the newest.</summary>
+    private CharacterSave? SaveOf(Character character)
+    {
+        var picked = character.Game == "skyrim" ? settings.SkyrimSave : settings.MinecraftWorld;
+        return character.Saves.FirstOrDefault(s => s.Start == picked) ?? character.Saves.FirstOrDefault();
+    }
 
-    private void Pick(Character character, string? world = null)
+    /// <summary>A click on a game's circle: show its characters and pick the one last picked there, or the newest.</summary>
+    private void Choose(string game)
+    {
+        viewGame = game;
+        var inGame = characters.Where(c => c.Game == game).ToList();
+        var remembered = game == "skyrim" ? settings.SkyrimCharacter : settings.CharacterGame == game ? settings.CharacterId : "";
+        if ((inGame.FirstOrDefault(c => c.Id == remembered) ?? inGame.FirstOrDefault()) is { } character) Pick(character);
+        else BuildCharacterScreen();
+    }
+
+    private void Pick(Character character, CharacterSave? save = null)
     {
         settings.CharacterGame = character.Game;
         settings.CharacterId = character.Id;
-        if (world != null) settings.MinecraftWorld = world;
+        if (character.Game == "skyrim")
+        {
+            if (settings.SkyrimCharacter != character.Id) settings.SkyrimSave = "";  // another Dragonborn: their newest save
+            settings.SkyrimCharacter = character.Id;
+            if (save != null) settings.SkyrimSave = save.Start;
+        }
+        else if (save != null) settings.MinecraftWorld = save.Start;
         settings.Save();
-        BuildCharacterCards();
+        BuildCharacterScreen();
         RefreshSettings();
     }
 
-    private void BuildCharacterCards()
+    private void BuildCharacterScreen()
     {
+        var game = GameList.First(g => g.Id == viewGame);
         var picked = Picked();
-        DragonbornList.Children.Clear();
-        SteveList.Children.Clear();
-        foreach (var dragonborn in characters.Where(c => c.Game == "skyrim"))
-        {
-            var last = dragonborn.Saves.Count == 1 ? "1 SAVE" : $"{dragonborn.Saves.Count} SAVES";
-            DragonbornList.Children.Add(Card(dragonborn.Name.ToUpperInvariant(), dragonborn.Detail,
-                $"{last}, LAST PLAYED {Day(dragonborn.LastPlayed)}", dragonborn.Picture, dragonborn == picked,
-                () => Pick(dragonborn)));
-        }
-        if (DragonbornList.Children.Count == 0)
-            DragonbornList.Children.Add(Note($"No Skyrim saves found in {Characters.SkyrimSaves}. NEW DRAGONBORN starts a new game."));
+        var save = picked != null ? SaveOf(picked) : null;
 
-        if (characters.FirstOrDefault(c => c.Game == "minecraft") is { } steve)
-        {
-            var world = WorldOf(steve, settings.MinecraftWorld);
-            SteveList.Children.Add(Card(steve.Name, "TEST CLIENT ACCOUNT", steve.Detail, steve.Picture, steve == picked,
-                () => Pick(steve)));
-            foreach (var w in steve.Saves)
-            {
-                var card = Card(w.Name, w.Detail, null, null, steve == picked && w == world, () => Pick(steve, w.Start));
-                card.Margin = new Avalonia.Thickness(32, 0, 0, 0);
-                SteveList.Children.Add(card);
-            }
-            if (steve.Saves.Count == 0)
-                SteveList.Children.Add(Note("Steve has no worlds yet. NEW WORLD opens Minecraft's title screen to make one."));
-        }
+        GamesLeft.Children.Clear();
+        GamesRight.Children.Clear();
+        for (var i = 0; i < GameList.Length; i++)
+            (i % 2 == 0 ? GamesLeft : GamesRight).Children.Add(GameButton(GameList[i].Id, GameList[i].Title, GameList[i].Id == viewGame));
 
-        PlayAsButton.IsEnabled = picked != null && (picked.Game == "skyrim" || picked.Saves.Count > 0);
-        PlayAsButton.Content = picked == null ? "PLAY" : $"PLAY AS {picked.Name.ToUpperInvariant()}";
-        CharacterHint.Text = picked switch
+        CharactersHeading.Text = game.People;
+        CharacterList.Children.Clear();
+        foreach (var c in characters.Where(c => c.Game == viewGame))
         {
-            null => "PICK A CHARACTER. YOU KEEP THEM UNTIL YOU COME BACK HERE.",
-            { Game: "skyrim" } => "SKYRIM STARTS AT ITS MENU: LOAD THIS DRAGONBORN'S NEWEST SAVE THERE (AUTOMATIC IN L2B).",
-            _ when WorldOf(picked, settings.MinecraftWorld) is { } w => $"MINECRAFT OPENS THE WORLD {w.Name} STRAIGHT AWAY.",
-            _ => "",
+            var line = c.Game == "skyrim" ? $"PLAYED {Characters.Day(c.LastPlayed)}" : "TEST CLIENT";
+            CharacterList.Children.Add(PictureCard(c.Name.ToUpperInvariant(), line, c.Picture, c == picked, () => Pick(c)));
+        }
+        CharacterList.Children.Add(PictureCard(game.NewOne, null, null, false, () => StartNew(viewGame), bigText: "+"));
+
+        CharacterFacts.Text = picked switch
+        {
+            null => "NO CHARACTER YET. PRESS + TO MAKE ONE.",
+            { Game: "skyrim" } => $"{picked.Name.ToUpperInvariant()}: {picked.Detail}. {picked.Saves.Count} SAVES",
+            _ => picked.Saves.Count == 0 ? "STEVE HAS NO WORLDS YET. PRESS + TO MAKE ONE." : $"STEVE'S WORLDS: {picked.Saves.Count}",
         };
+        SaveList.Children.Clear();
+        if (picked != null)
+            foreach (var s in picked.Saves)
+                SaveList.Children.Add(PictureCard(s.Name, s.Detail, s.Picture, s == save, () => Pick(picked, s)));
+
+        PlayAsButton.IsEnabled = save != null;
+        PlayAsButton.Content = picked == null ? "PLAY >" : $"PLAY AS {picked.Name.ToUpperInvariant()} >";
+        CharacterHint.Text = picked == null || save == null ? "CLICK A GAME'S CIRCLE, THEN PICK A CHARACTER AND A SAVE OR WORLD."
+            : picked.Game == "skyrim" ? $"SKYRIM STARTS AT ITS MENU: LOAD THE SAVE IN {save.Name} THERE (AUTOMATIC IN L2B)."
+            : $"MINECRAFT OPENS THE WORLD {save.Name} STRAIGHT AWAY.";
     }
 
-    private static string Day(DateTime when) =>
-        when.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant();
+    private IBrush Brush(string key) => (IBrush)this.FindResource(key)!;
 
-    private Button Card(string title, string line1, string? line2, Avalonia.Media.Imaging.Bitmap? picture, bool picked, Action onClick)
+    /// <summary>A game's circle with its name on a dark plate underneath.</summary>
+    private Button GameButton(string game, string title, bool picked)
     {
-        var text = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = title, Classes = { "pixel" }, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(new TextBlock { Text = line1, Classes = { "pixel", "small" }, TextWrapping = TextWrapping.Wrap });
-        if (line2 != null) text.Children.Add(new TextBlock { Text = line2, Classes = { "pixel", "small" }, TextWrapping = TextWrapping.Wrap });
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
-        if (picture != null)
+        var stack = new StackPanel { Spacing = 12 };
+        stack.Children.Add(new GameCircle { Game = game, Picked = picked, PixelSize = 4, HorizontalAlignment = HorizontalAlignment.Center });
+        stack.Children.Add(new Border
         {
-            var image = new Image { Source = picture, Width = 128, Height = 80, Stretch = Stretch.UniformToFill, Margin = new Avalonia.Thickness(0, 0, 12, 0) };
-            row.Children.Add(new Border { Child = image, ClipToBounds = true, Width = 140 });
-        }
-        Grid.SetColumn(text, 1);
-        row.Children.Add(text);
-        var card = new Button { Content = row, Classes = { "card" } };
+            Background = new SolidColorBrush(Color.Parse("#E60B0B1E")),
+            Padding = new Avalonia.Thickness(12, 8),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Child = new TextBlock { Text = title, Classes = { "pixel" }, Foreground = Brush(picked ? "Yellow" : "Ink") },
+        });
+        var button = new Button { Content = stack, Classes = { "plain" } };
+        button.Click += (_, _) => Choose(game);
+        return button;
+    }
+
+    /// <summary>A picture card: a character, a save or world, or the + card (bigText instead of a picture).</summary>
+    private Button PictureCard(string title, string? line, Avalonia.Media.Imaging.Bitmap? picture, bool picked, Action onClick, string? bigText = null)
+    {
+        var stack = new StackPanel { Spacing = 8, Width = 136 };
+        Control inside = picture != null
+            ? new Image { Source = picture, Stretch = Stretch.UniformToFill }
+            : new TextBlock
+            {
+                Text = bigText ?? "?", Classes = { "pixel" }, FontSize = 48, LineHeight = 56, Foreground = Brush("Dim"),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            };
+        stack.Children.Add(new Border { Child = inside, Width = 136, Height = 80, ClipToBounds = true, Background = Brush("Night") });
+        stack.Children.Add(new TextBlock
+        {
+            Text = title, Classes = { "pixel", "small" }, Foreground = Brush("Ink"), TextWrapping = TextWrapping.Wrap, MaxLines = 2,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        if (line != null) stack.Children.Add(new TextBlock { Text = line, Classes = { "pixel", "small" }, TextWrapping = TextWrapping.Wrap });
+        var card = new Button { Content = stack, Classes = { "card" }, Padding = new Avalonia.Thickness(8) };
         card.Classes.Set("picked", picked);
         card.Click += (_, _) => onClick();
         return card;
     }
 
-    private static TextBlock Note(string text) =>
-        new() { Text = text, Classes = { "pixel", "small" }, TextWrapping = TextWrapping.Wrap };
-
     private void PlayAsPicked()
     {
-        if (Picked() is not { } character) return;
+        if (Picked() is not { } character || SaveOf(character) is not { } save) return;
         ShowScreen(PlayScreen);
         if (character.Game == "skyrim")
         {
-            log.Write($"Playing as the Dragonborn {character.Name} ({character.Detail}). Their newest save: {character.Saves[0].Start}.");
-            log.Write("Until step L2b, load that save yourself from Skyrim's menu (Load, not Continue, if another character saved more recently).");
+            log.Write($"Playing as the Dragonborn {character.Name}; picked save: {save.Start} ({save.Name}, {save.Detail}).");
+            log.Write("Until step L2b, load that save yourself from Skyrim's menu (Load, not Continue, if it is not the newest save).");
             games["skyrim"].Start(settings);
         }
         else
         {
-            var world = WorldOf(character, settings.MinecraftWorld);
-            log.Write($"Playing as Steve in the world {world?.Start}.");
-            games["minecraft"].Start(settings, world?.Start);
+            log.Write($"Playing as Steve in the world {save.Start}.");
+            games["minecraft"].Start(settings, save.Start);
         }
     }
 
-    /// <summary>NEW DRAGONBORN or NEW WORLD: the game starts at its own menu, where a new game or world is made (for now).</summary>
+    /// <summary>The + card: the game starts at its own menu, where a new character or world is made (for now).</summary>
     private void StartNew(string game)
     {
         ShowScreen(PlayScreen);
         log.Write(game == "skyrim"
             ? "New Dragonborn: Skyrim starts at its menu; pick New there. Back on the character screen they show up after their first save."
-            : "New world: Minecraft starts at its title screen; make the world under Singleplayer. It shows up on Steve's card afterwards.");
+            : "New world: Minecraft starts at its title screen; make the world under Singleplayer. It shows up under Steve afterwards.");
         games[game].Start(settings);
     }
 

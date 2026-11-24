@@ -61,6 +61,16 @@
       <Setter Property="Opacity" Value="0.35" />
     </Style>
 
+    <!-- A button that is only its content (a game circle and its name plate): no face or outline of its own. -->
+    <Style Selector="Button.plain">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" Background="Transparent" />
+        </ControlTemplate>
+      </Setter>
+    </Style>
+
     <!-- A character or world card on the character screen: a dark block with a thick outline, yellow when picked. -->
     <Style Selector="Button.card">
       <Setter Property="Background" Value="{StaticResource Panel}" />
