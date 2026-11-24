@@ -333,6 +333,10 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     waited 5 minutes for a line it could not see). Start Gradle from PowerShell with `Start-Process gradlew.bat
     -WorkingDirectory ...`; `cmd /c "cd /d ... && gradlew.bat"` inside `Start-Process` lost the folder and failed. Tell
     the owner before launching games for a check, cap waits at 2 minutes, and close what was opened.
+56. **Skyrim behind another window (Dragonborn visits):** with vsync on, Present took 30 ms of each 47 ms frame while
+    Skyrim's window was hidden behind Minecraft's (~21 fps); presenting with sync interval 0 while visiting and behind
+    gave ~57 fps (plugin 1.0.13). Opting out of Windows' power and timer throttling (1.0.12) did not help by itself but
+    stays. The "Visit speed" line in Skyrim's log (every 10 s during a visit) shows fps and time in Present.
 
 ## Ways to check work without the owner
 

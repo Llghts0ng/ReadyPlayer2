@@ -20,7 +20,7 @@ public abstract class CameraParityMixin {
 
 	@Inject(method = "alignWithEntity", at = @At("TAIL"))
 	private void readyplayer2$skyrimCamera(float partialTicks, CallbackInfo ci) {
-		AvatarLink.DragonVisit v = DragonbornControls.currentVisit();
+		AvatarLink.DragonVisit v = DragonbornControls.shownVisit();  // blended place (VisitSmoothing), as his body
 		if (v != null && v.hasCamera()) setPosition(v.camX(), v.camY(), v.camZ());
 	}
 }

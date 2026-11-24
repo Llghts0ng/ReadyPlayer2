@@ -65,10 +65,13 @@ public final class DragonbornControls {
 		}
 		if (visit == null) {
 			lastViewFlag = -1;
+			shown = VisitSmoothing.smooth(null);
 			return;
 		}
 		if ((visit.flags() & DV_DEAD) != 0) return;  // step 6d-3: our death and respawn run; he is not followed meanwhile
-		follow(minecraft, player, visit);
+		// His place and Skyrim's camera place blended between Skyrim's last two frames (VisitSmoothing), so a fast fall is smooth.
+		shown = VisitSmoothing.smooth(visit);
+		follow(minecraft, player, shown);
 		report();
 	}
 
@@ -171,6 +174,13 @@ public final class DragonbornControls {
 	/** Skyrim's latest visit while he visits (this frame's), else null. */
 	public static AvatarLink.@org.jspecify.annotations.Nullable DragonVisit currentVisit() {
 		return visit;
+	}
+
+	private static AvatarLink.@org.jspecify.annotations.Nullable DragonVisit shown;
+
+	/** The visit as shown this frame: places blended between Skyrim's last two frames (VisitSmoothing); null when none. */
+	public static AvatarLink.@org.jspecify.annotations.Nullable DragonVisit shownVisit() {
+		return visit == null ? null : shown;
 	}
 
 	/** His body's facing to draw: Skyrim's heading while he visits, else {@code fallback} (Minecraft's own body turn). */
