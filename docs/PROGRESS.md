@@ -38,7 +38,7 @@ Where the rest stands:
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session;
   many Dragonborns and Steves, each a separate character. J and Y are test tools only.
 - **Checking (owner, November 20):** build only the part that changed; run `scripts\check-all.ps1` only with a reason.
-- Current versions: launcher and hub 0.3.5, Skyrim plugin 1.0.11 (1.0.12 on branch `dragonborn-smooth-visit`), avatar link 29, Minecraft mod 0.3.3 (Minecraft 26.3; test
+- Current versions: launcher and hub 0.3.5, Skyrim plugin 1.0.11 (1.0.13 on branch `dragonborn-smooth-visit`), avatar link 29, Minecraft mod 0.3.3 (Minecraft 26.3; test
   client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done earlier (details in `docs/history/2026-11.md`): Phase 0, Phase 1 (tagged `prototype-1`), Phase 1b, steps 1 to 4a, and
@@ -72,7 +72,7 @@ Step 5 (avatar rendering):
   stopped audio engine and all play when Skyrim comes to the front; TEMPORARY raw-data dump still written (5d-6a).
   6d-3 polish: (b) block, (c) armour, (f) bed (test 1). Spell crash (J with a spell readied): dropped unless it happens
   again; Crash Logger stays in the test copy (`third_party/crashlogger.md`).
-- [ ] **The Dragonborn looks low frame rate in Minecraft (owner, November 24; Claude Code working on this, branch `dragonborn-smooth-visit`).** Plugin 1.0.12 turns off Windows' background throttling during a visit and logs Skyrim's speed ("Visit speed:") every 10 s; waiting for the owner's test. Minecraft log: drawn at about 120 fps, but
+- [ ] **The Dragonborn looks low frame rate in Minecraft (owner, November 24; Claude Code working on this, branch `dragonborn-smooth-visit`).** Plugin 1.0.12 (Windows' background throttling off during a visit): still choppy; its log: behind Minecraft ~21 fps with 30 ms of each 47 ms frame in Present (even in front only ~35 fps). Plugin 1.0.13: vsync off during a visit while Skyrim is behind; waiting for the owner's test. If still slow, the graphics card is shared (both games draw full 3D): Skyrim or Minecraft draws less during a visit, and Minecraft blends his poses. Minecraft log: drawn at about 120 fps, but
   only about 21 new poses a second from Skyrim; Skyrim's log: 211 poses in 10 s, so Skyrim itself runs about 21 fps behind
   Minecraft's window (its own 10 fps cap is already lifted while Minecraft wants his pose). Proposed: (1) find what slows
   Skyrim behind a window (Windows 11 power throttling of background processes is the first suspect, UNVERIFIED) and opt
@@ -108,7 +108,7 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries. Start a test with the **Ready Player-2** shortcut and Play (it runs the hub); the
 other game starts from its card or its RP2 shortcut.
 
-0. [ ] **The Dragonborn's frame rate in Minecraft (plugin 1.0.12, branch `dragonborn-smooth-visit`).** PLAY as a Dragonborn,
+0. [ ] **The Dragonborn's frame rate in Minecraft (plugin 1.0.13, branch `dragonborn-smooth-visit`).** PLAY as a Dragonborn,
    START on the Minecraft card, O in Skyrim. Walk and look around in Minecraft for about 30 seconds. Smoother than before?
    Then say "tested": Claude reads Skyrim's "Visit speed" lines.
 1. [ ] **6d-3 polish (plugin 1.0.2 or later), later (owner):** a survival world, J. (b) Hold block (right click) facing a

@@ -114,8 +114,8 @@ namespace
 		const auto now = std::chrono::steady_clock::now();
 		const double seconds = std::chrono::duration<double>(now - t.since).count();
 		if (seconds < 10.0) return;
-		SKSE::log::info("Visit speed: {:.1f} fps over {:.0f} s ({}), {:.1f} ms per frame in Present, slowest frame {:.0f} ms",
-			t.frames / seconds, seconds, gBackground ? "Skyrim behind" : "Skyrim in front", t.presentMs / (std::max)(1u, t.frames), t.maxFrameMs);
+		SKSE::log::info("Visit speed: {:.1f} fps over {:.0f} s ({}, vsync {}), {:.1f} ms per frame in Present, slowest frame {:.0f} ms",
+			t.frames / seconds, seconds, gBackground ? "Skyrim behind" : "Skyrim in front", gBackground ? "off" : "as set", t.presentMs / (std::max)(1u, t.frames), t.maxFrameMs);
 		t = VisitTiming{};
 	}
 
@@ -148,7 +148,11 @@ namespace
 		const auto presentStart = std::chrono::steady_clock::now();
 		const double frameMs = std::chrono::duration<double, std::milli>(presentStart - lastFrame).count();
 		lastFrame = presentStart;
-		const long result = gPresent(swapChain, syncInterval, flags);
+		// 1.0.12's log (owner's test, November 24): behind Minecraft, 30 ms of each 47 ms frame was spent in Present. While
+		// Minecraft draws him and Skyrim's picture is hidden, Skyrim does not wait for the screen's refresh (vsync off);
+		// the "Visit speed" log shows whether that wait was the cause.
+		const unsigned int interval = (visiting && gBackground) ? 0 : syncInterval;
+		const long result = gPresent(swapChain, interval, flags);
 		if (visiting)
 			NoteVisitFrame(frameMs, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - presentStart).count());
 		return result;
