@@ -53,7 +53,7 @@ First supported games: **Skyrim Special Edition** and **Minecraft Java Edition**
 
 ### 4.1 Components (PROPOSED)
 
-- **Hub app (launcher):** scans libraries, installs and pins the needed mod frameworks, launches games, hosts the avatar picker, manages sessions, and stores the player's avatar profile and item ledger. It also runs the asset importer that samples the player's own game installs (4.10). Suggested stack: Tauri.
+- **Hub app (launcher):** scans libraries, installs and pins the needed mod frameworks, launches games, hosts the avatar picker, manages sessions, lets a player host a server for their friends (each game's server, for example Skyrim Together's and Minecraft's, started from the hub; owner's wish, November 23, 2026), and stores the player's avatar profile and item ledger. It also runs the asset importer that samples the player's own game installs (4.10). Suggested stack: Tauri.
 - **Nexus:** lightweight coordinator for sessions and portal routing between instances. It never simulates any game. It runs embedded in a host's hub, or standalone (section 5).
 - **World instances:** each instance is one world in one game. A Minecraft instance is a Minecraft server (or the game's own host mode for small groups). A Skyrim instance is the server program of the chosen Skyrim multiplayer layer.
 - **Adapters:** one per game, running inside the game. Minecraft: a Fabric mod with client and server halves. Skyrim: a plugin for whichever multiplayer layer is chosen (SKSE C++ for Skyrim Together Reborn, TypeScript for SkyMP).
@@ -236,7 +236,7 @@ Phase 1 works without a central ledger only because anti-cheat is not a goal: a 
 
 ## 7. Skyrim
 
-### 7.1 Multiplayer layer (REOPENED)
+### 7.1 Multiplayer layer (DECIDED for now: Skyrim Together Reborn first, owner, November 23, 2026)
 
 Skyrim Together Reborn was chosen for vanilla quests. The feasibility review found that Reborn's quests are shared through a party leader rather than kept per player, and the Ready Player One goal favors a persistent, server-controlled world. Both points reopen the choice.
 
@@ -533,7 +533,7 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 
 | # | Question | Status |
 | --- | --- | --- |
-| O1 | Skyrim multiplayer layer: Reborn or SkyMP (7.1) | REOPENED; decide after prototype 3 |
+| O1 | Skyrim multiplayer layer: Reborn or SkyMP (7.1) | DECIDED for now: Reborn first (owner, November 23, 2026); revisit after prototype 3's tests |
 | O11 | Quest privacy model: personal plus shared instances (7.2) | OPEN |
 | O12 | Central directory as the long-term plan (section 5, phase 3) | PROPOSED |
 | O13 | Project name trademark check | OPEN |
@@ -706,6 +706,7 @@ The core feasibility tests moved to Phase 1b. This phase builds the rest on top 
 | 2026-11-20 | Order: the Dragonborn's combat in Minecraft before perfecting his lighting. Combat method: the mirror of Steve's combat (invisible Skyrim stand-ins for Minecraft's mobs so Skyrim's own combat decides his hits; mob hits land through Skyrim's own hit code) | `docs/research/dragonborn-combat-in-minecraft.md`. Order and method DECIDED (owner: "go ahead") |
 | 2026-11-22 | Death follows the visited world's normal rules for every visitor: in Minecraft the normal death screen, death message and respawn at his bed or the world spawn (the Dragonborn as Steve); items always drop on death in Minecraft and never in Skyrim, whatever game the visitor is from (Minecraft drops not built yet); Skyrim fall damage stays for the visiting Dragonborn | 4.12 items 7 and 10; replaces the PROPOSED "back to where he arrived" rule in `docs/research/dragonborn-combat-in-minecraft.md`. DECIDED (owner) |
 | 2026-11-23 | Prototype 3 research: v1 on Skyrim Together Reborn (real quests, NPCs and dungeons for groups of up to 8), SkyMP kept for a later persistent shared world; Steve's blocks and every visitor's avatar travel through our own coordinator, so blocks no longer decide the layer; tests: STR with our plugin on one PC first, a cheap SkyMP compatibility check, then two players | 7.1; `docs/research/skyrim-multiplayer-layer.md`. PROPOSED (Claude Code) |
+| 2026-11-23 | Skyrim layer: Skyrim Together Reborn first, "and see how it goes"; SkyMP stays possible. Later, our own launcher (the hub) is where you select your character and host a server | 7.1, 4.1; O1. DECIDED (owner). How the hub starts Skyrim Together's launcher (or does its loading itself) is part of test 1 |
 
 ## 17. How We Use This Document
 

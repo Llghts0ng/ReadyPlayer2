@@ -38,8 +38,11 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
 - All step 5 branches up to `dragonborn-combat` merged into `main` (owner, November 23).
 - **Prototype 3 (choose the Skyrim multiplayer layer):** research done (`docs/research/skyrim-multiplayer-layer.md`, branch
-  `prototype-3-research`). PROPOSED: v1 on Skyrim Together Reborn, SkyMP later; blocks and avatars through our own
-  coordinator. Waiting on the owner's decision; then test 1 (STR with our plugin on one PC).
+  `prototype-3-research`). DECIDED (owner, November 23): Skyrim Together Reborn first, "see how it goes"; later our own
+  launcher (the hub) selects your character and hosts a server. Blocks and avatars through our coordinator (PROPOSED).
+  Now: test 1 (STR with our plugin on one PC). Waiting on the owner to download STR 1.8.4's 1.6.1170 file from Nexus
+  (Nexus blocks automated downloads). STR's launcher takes `--exePath <SkyrimSE.exe>` (`-r` to choose again), so the hub
+  can point it at the test copy.
 - Current versions: Skyrim plugin 1.0.2, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
