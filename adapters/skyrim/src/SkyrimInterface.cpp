@@ -655,8 +655,36 @@ float4 PSMain(float4 pos : SV_Position) : SV_Target {
 			static REL::Relocation<RenderItemFn> renderItem{ RELOCATION_ID(50882, 51755) };  // Inventory3DManager::Render (CommonLib)
 			gRenderItem = reinterpret_cast<RenderItemFn>(renderItem.address());
 			bool ok = attach(reinterpret_cast<PVOID*>(&gDisplay), reinterpret_cast<PVOID>(&HookedDisplay), "the menus' Display()");
+			if (!ok) {
+				// 1.0.4: under Skyrim Together, Detours finds no free memory within 2 GB of Skyrim's code for its trampoline
+				// (error 8). Display() is virtual, so the movies' function table is changed instead: no trampoline needed.
+				REL::safe_write(reinterpret_cast<std::uintptr_t>(&movieTable[0x26]), reinterpret_cast<std::uintptr_t>(&HookedDisplay));
+				ok = true;
+				SKSE::log::info("Skyrim interface: the menus' Display() taken through the movies' function table instead");
+			}
 			ok = attach(reinterpret_cast<PVOID*>(&gSetTargets), reinterpret_cast<PVOID>(&HookedSetTargets), "OMSetRenderTargets") && ok;
-			ok = attach(reinterpret_cast<PVOID*>(&gRenderItem), reinterpret_cast<PVOID>(&HookedRenderItem), "the item menus' 3D item") && ok;
+			if (!attach(reinterpret_cast<PVOID*>(&gRenderItem), reinterpret_cast<PVOID>(&HookedRenderItem), "the item menus' 3D item")) {
+				// 1.0.4: the same lack of memory; its calls are redirected instead, through SKSE's trampoline (set up near the
+				// game's code at start, as SteveCamera does).
+				const auto target = reinterpret_cast<std::uintptr_t>(gRenderItem);
+				const auto text = REL::Module::get().segment(REL::Segment::textx);
+				const auto base = text.address();
+				const auto* code = reinterpret_cast<const std::uint8_t*>(base);
+				std::vector<std::uintptr_t> sites;
+				for (std::size_t i = 0; i + 5 <= text.size(); ++i) {
+					if (code[i] != 0xE8) continue;
+					std::int32_t rel;
+					std::memcpy(&rel, code + i + 1, 4);
+					if (base + i + 5 + static_cast<std::intptr_t>(rel) == target) sites.push_back(base + i);
+				}
+				if (sites.empty() || sites.size() > 6) {
+					SKSE::log::error("Skyrim interface: found {} calls to the item menus' 3D item (expected 1 to 6); the 3D item is not caught", sites.size());
+					ok = false;
+				} else {
+					for (const auto site : sites) SKSE::GetTrampoline().write_call<5>(site, &HookedRenderItem);  // gRenderItem stays the real function
+					SKSE::log::info("Skyrim interface: the item menus' 3D item taken at its {} call sites instead", sites.size());
+				}
+			}
 			gDrawIndexed = reinterpret_cast<DrawIndexedFn>(contextTable[12]);  // ID3D11DeviceContext::DrawIndexed (6c-3 diagnostics)
 			gDraw = reinterpret_cast<DrawFn>(contextTable[13]);                // ID3D11DeviceContext::Draw
 			gDrawIndexedInstanced = reinterpret_cast<DrawIndexedInstancedFn>(contextTable[20]);  // ID3D11DeviceContext::DrawIndexedInstanced

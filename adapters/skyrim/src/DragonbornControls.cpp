@@ -109,6 +109,10 @@ namespace DragonbornControls
 		// release we give Skyrim, with the time held.
 		void NoteMouse(RE::INPUT_DEVICE a_device, std::uint32_t a_id, bool a_down, float a_held, const RE::BSFixedString& a_label)
 		{
+			// TEMPORARY (1.0.4, owner's test under Skyrim Together: no sprint or crouch): each key press too, with Skyrim's action.
+			if (a_device == RE::INPUT_DEVICE::kKeyboard && a_down) {
+				SKSE::log::info("Dragonborn controls: key {:#04x} down ({})", a_id, a_label.empty() ? "no action" : a_label.c_str());
+			}
 			if (a_device != RE::INPUT_DEVICE::kMouse) return;
 			SKSE::log::info("Dragonborn controls: mouse button {} {} ({}){}", a_id, a_down ? "down" : "up", a_label.empty() ? "no action" : a_label.c_str(),
 				a_down ? std::string() : fmt::format(" after {:.2f} s", a_held));

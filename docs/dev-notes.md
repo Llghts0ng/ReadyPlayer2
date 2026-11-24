@@ -305,6 +305,9 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     Skyrim in the background (`StrCompat.cpp` answers its front-window check during visits). It also hooks Direct3D and
     input itself: install our hooks one per Detours transaction and log each, so one clash does not hide the rest. Its own
     death system makes the player essential on the base record (our McMobs log said "base record essential before: true").
+    Detours fails with error 8 on functions inside Skyrim's code under STR (no free memory within 2 GB for its trampoline);
+    hooks in DLLs (user32, d3d11) still work. Inside Skyrim's code use a function-table entry (`REL::safe_write`) or call
+    sites with SKSE's trampoline (`write_call`), which is set up early.
 
 ## Ways to check work without the owner
 
