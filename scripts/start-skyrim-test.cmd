@@ -6,8 +6,16 @@ rem Steam must be running and signed in BEFORE Skyrim starts: otherwise Skyrim s
 rem the restarted Skyrim runs without SKSE or the Ready Player-2 plugin (owner's test, November 16, 2026: no test key
 rem worked, and the plugin wrote no log). So this script starts Steam itself when needed and waits until it is signed in.
 
+rem With the argument "together" (prototype 3, test 1): Skyrim Together Reborn's plugins on, its local server started,
+rem and Skyrim started through SkyrimTogether.exe (which loads SKSE and our plugin). Without it: its plugins off, as
+rem before. third_party/skyrim-together.md.
+
 rem Windows' own find (Git's Unix find can come first on the path in some shells).
 set "FIND=%SystemRoot%\System32\find.exe"
+set "STR=C:\Games\Skyrim RP2\Data\SkyrimTogetherReborn"
+set "STATE=off"
+if /i "%~1"=="together" set "STATE=on"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0skyrim-together-plugins.ps1" -State %STATE%
 
 rem First copy the newest built plugin into the test copy (Skyrim is not running yet, so the file is free).
 set "BUILT=%~dp0..\adapters\skyrim\build\release\ReadyPlayer2.dll"
@@ -44,7 +52,16 @@ exit /b 1
 :steamReady
 rem A few more seconds so Steam is fully up before Skyrim asks it.
 timeout /t 5 /nobreak >nul
+if "%STATE%"=="on" goto :together
 start "" /D "C:\Games\Skyrim RP2" "C:\Games\Skyrim RP2\skse64_loader.exe"
+exit /b 0
+
+:together
+tasklist /FI "IMAGENAME eq SkyrimTogetherServer.exe" 2>nul | "%FIND%" /I "SkyrimTogetherServer.exe" >nul || (
+  start "Skyrim Together server" /D "%STR%" "%STR%\SkyrimTogetherServer.exe"
+  timeout /t 3 /nobreak >nul
+)
+start "" /D "%STR%" "%STR%\SkyrimTogether.exe" --exePath "C:\Games\Skyrim RP2\SkyrimSE.exe"
 exit /b 0
 
 rem Succeeds (errorlevel 0) when steam.exe runs and a user is signed in (ActiveUser is not 0).

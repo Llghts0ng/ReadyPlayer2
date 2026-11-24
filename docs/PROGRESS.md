@@ -40,9 +40,8 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **Prototype 3 (choose the Skyrim multiplayer layer):** research done (`docs/research/skyrim-multiplayer-layer.md`, branch
   `prototype-3-research`). DECIDED (owner, November 23): Skyrim Together Reborn first, "see how it goes"; later our own
   launcher (the hub) selects your character and hosts a server. Blocks and avatars through our coordinator (PROPOSED).
-  Now: test 1 (STR with our plugin on one PC). Waiting on the owner to download STR 1.8.4's 1.6.1170 file from Nexus
-  (Nexus blocks automated downloads). STR's launcher takes `--exePath <SkyrimSE.exe>` (`-r` to choose again), so the hub
-  can point it at the test copy.
+  Now: test 1 (STR with our plugin on one PC). STR 1.8.4 (1.6.1170 build) installed in the test copy
+  (`third_party/skyrim-together.md`); shortcut "RP2 3T" starts it with a local server; owner's test waiting.
 - Current versions: Skyrim plugin 1.0.2, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
@@ -141,6 +140,10 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
+0. [ ] **Prototype 3, test 1: Skyrim Together with our plugin (one PC).** RP2 1, RP2 2, then "RP2 3T" (not RP2 3): a
+   server window and Skyrim Together's launcher open, then Skyrim. Load a save; Right Ctrl (or F2) opens its menu; connect
+   to 127.0.0.1. Then our usual checks: J (Dragonborn visit) and back, Y and `/bridge portal skyrim` (Steve trip). Say what
+   breaks; screenshots of any error box.
 1. [ ] **6d-3, mob attacks on him and his death (plugin 1.0.2, link 29):** (a), (d), (e) PASSED (owner,
    November 23, 1.0.2). (b) block, (c) armour, (f) bed: polish later (owner); test lines kept below. RP2 1, 2, 3; a survival world, J. (a) Let a
    zombie hit him: his Skyrim health bar drops. (b) Hold block (right click) facing it: less damage; from behind: full.
