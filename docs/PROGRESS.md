@@ -25,7 +25,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   carry the picked character; Skyrim does J (Dragonborn leaving) or Y (Steve arriving) by itself; the other game's START
   opens a world straight away. Fixed after the test: Minecraft takes the mouse itself when a trip arrives (it needed a
   click; mod 0.3.2; PASSED, owner: "fixed"). The Dragonborn's body now goes on in Minecraft by itself before "ready"
-  (bridge message `traveller`; launcher 0.3.5, mod 0.3.3; PASSED, owner, November 24). **L2 is finished.** **Merged into `main` (owner, November 24).** **L3 (Find World) planned (Claude Code working on it, branch `launcher-l3`):** split into L3a to L3d (launcher plan, "L3 plan"); A1 (our `--connect` option in Skyrim Together), B Open to LAN, C IP address DECIDED (owner, November 24). Building L3a (Find World screen and the session between launchers) first.
+  (bridge message `traveller`; launcher 0.3.5, mod 0.3.3; PASSED, owner, November 24). **L2 is finished.** **Merged into `main` (owner, November 24).** **L3 (Find World) planned (Claude Code working on it, branch `launcher-l3`):** split into L3a to L3d (launcher plan, "L3 plan"); A1 (our `--connect` option in Skyrim Together), B Open to LAN, C IP address DECIDED (owner, November 24). **L3a BUILT (launcher 0.4.0):** PLAY AS opens Find World: HOST (shows this PC's address) or JOIN (type a friend's); launchers link over port 47683 (`protocol/session.md`); your name in a session is in Settings. Checked by Claude with two launchers on one PC; waiting for the owner's test. Next: L3b (Skyrim Together with our `--connect` option).
 
 Where the rest stands:
 - **Step 5, avatar rendering:** Steve in Skyrim and the Dragonborn in Minecraft both work on the shared method (DECIDED,
@@ -38,7 +38,7 @@ Where the rest stands:
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session;
   many Dragonborns and Steves, each a separate character. J and Y are test tools only.
 - **Checking (owner, November 20):** build only the part that changed; run `scripts\check-all.ps1` only with a reason.
-- Current versions: launcher and hub 0.3.5, Skyrim plugin 1.0.13, avatar link 29, Minecraft mod 0.3.5 (Minecraft 26.3; test
+- Current versions: launcher and hub 0.4.0 (branch `launcher-l3`; 0.3.5 on main), Skyrim plugin 1.0.13, avatar link 29, Minecraft mod 0.3.5 (Minecraft 26.3; test
   client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done earlier (details in `docs/history/2026-11.md`): Phase 0, Phase 1 (tagged `prototype-1`), Phase 1b, steps 1 to 4a, and
@@ -103,6 +103,10 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries. Start a test with the **Ready Player-2** shortcut and Play (it runs the hub); the
 other game starts from its card or its RP2 shortcut.
 
+0. [ ] **L3a, Find World (launcher 0.4.0, branch `launcher-l3`).** Settings: set your name in a session. PLAY, pick a character,
+   PLAY AS: the Find World screen shows HOST with this PC's address and JOIN. HOST AND PLAY: if Windows asks about the
+   firewall, allow it on private networks; the game starts as before and the play screen says HOSTING with the address.
+   (Joining needs a second PC: later, or with a friend.)
 1. [ ] **6d-3 polish (plugin 1.0.2 or later), later (owner):** a survival world, J. (b) Hold block (right click) facing a
    zombie: less damage; from behind: full. (c) Heavier armour: less damage. (f) Optional: sleep in a bed (E), die, respawn
    there. Known: fire and lava are plain damage; Minecraft's own hurt sound plays too; his Skyrim items do not drop yet.

@@ -13,6 +13,8 @@ public partial class MainWindow : Window
     private readonly Settings settings = Settings.Load();
     private readonly Log log;
     private readonly BridgeServer bridge;
+    private readonly SessionHost sessionHost;
+    private readonly SessionClient sessionClient;
     private readonly Dictionary<string, Game> games;
     private readonly Queue<string> logLines = new();
     private readonly DispatcherTimer clock;
@@ -35,6 +37,11 @@ public partial class MainWindow : Window
             }
         };
         bridge = new BridgeServer(log);
+        sessionHost = new SessionHost(log);
+        sessionClient = new SessionClient(log);
+        sessionHost.Changed += () => Dispatcher.UIThread.Post(RefreshSession);
+        sessionClient.Changed += () => Dispatcher.UIThread.Post(RefreshSession);
+        if (Instance.Number > 1) Title = $"Ready Player-2 (test instance {Instance.Number})";
         games = new()
         {
             ["skyrim"] = new Game("skyrim", "Skyrim", log),
@@ -51,9 +58,22 @@ public partial class MainWindow : Window
         SettingsBack.Click += (_, _) => ShowScreen(MainScreen);
         PlayBack.Click += (_, _) => ShowScreen(MainScreen);
         CharacterBack.Click += (_, _) => ShowScreen(MainScreen);
-        PlayAsButton.Click += (_, _) => PlayAsPicked();
+        PlayAsButton.Click += (_, _) => ShowFindWorld();
+        FindWorldBack.Click += (_, _) => ShowScreen(CharacterScreen);
+        HostButton.Click += async (_, _) => await HostAndPlay();
+        JoinButton.Click += async (_, _) => await JoinAndPlay();
+        JoinAddress.KeyDown += async (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; await JoinAndPlay(); } };
         TogetherOn.Click += (_, _) => ChangeSettings(() => settings.SkyrimTogether = true);
         TogetherOff.Click += (_, _) => ChangeSettings(() => settings.SkyrimTogether = false);
+        // The name friends see in a session (launcher L3a): kept on Enter or when the box loses focus; blank goes back to it.
+        void KeepName()
+        {
+            var name = PlayerNameBox.Text?.Trim() ?? "";
+            if (name.Length > 0 && name != settings.PlayerName) ChangeSettings(() => settings.PlayerName = name);
+            PlayerNameBox.Text = settings.PlayerName;
+        }
+        PlayerNameBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; KeepName(); } };
+        PlayerNameBox.LostFocus += (_, _) => KeepName();
         StartSkyrim.Click += (_, _) => StartFromCard("skyrim");
         StartMinecraft.Click += (_, _) => StartFromCard("minecraft");
         CommandBox.KeyDown += OnCommandKey;
@@ -71,10 +91,22 @@ public partial class MainWindow : Window
             clock.Start();
             RefreshSettings();
             RefreshGames();
+            RefreshSession();
+            // Test option (launcher L3a): "--host local" hosts at start on this PC only (joinable at 127.0.0.1), no game.
+            if (Array.IndexOf(args, "--host") is var h and >= 0 && h + 1 < args.Length && args[h + 1] == "local")
+                await sessionHost.Start(settings.PlayerName, TravellerOf(settings.CharacterGame), localOnly: true);
             var show = Array.IndexOf(args, "--show") is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : "";
             if (show == "settings") ShowScreen(SettingsScreen);
             else if (show == "play") ShowScreen(PlayScreen);
             else if (show == "characters") ShowCharacters();
+            else if (show == "findworld") { characters = Characters.FindAll(log); ShowFindWorld(); }
+            // Test option (launcher L3a): "--join <address>" joins a session at start, as JOIN does, without starting a game.
+            if (Array.IndexOf(args, "--join") is var j and >= 0 && j + 1 < args.Length)
+            {
+                var error = await sessionClient.Join(args[j + 1], settings.PlayerName, TravellerOf(settings.CharacterGame));
+                if (error != null) log.Write(error);
+                ShowScreen(PlayScreen);
+            }
             var ok = await bridge.Start();
             HubStatus.Text = ok ? $"HUB {BridgeServer.HubVersion}: GAMES CAN CONNECT" : "HUB NOT RUNNING: ANOTHER HUB HAS THE PORT. CLOSE IT AND RESTART.";
             HubStatus.Foreground = ok ? (IBrush)this.FindResource("Dim")! : (IBrush)this.FindResource("Red")!;
@@ -83,6 +115,8 @@ public partial class MainWindow : Window
         Closing += (_, _) =>
         {
             clock.Stop();
+            try { Task.Run(async () => { await sessionClient.Leave(); await sessionHost.Stop(); }).Wait(TimeSpan.FromSeconds(3)); }
+            catch (AggregateException) { }
             try { Task.Run(bridge.Stop).Wait(TimeSpan.FromSeconds(3)); }
             catch (AggregateException) { }
         };
@@ -243,6 +277,74 @@ public partial class MainWindow : Window
         }
     }
 
+    // ---- Find World screen (launcher L3a; protocol/session.md) ----
+
+    private static string TravellerOf(string homeGame) => homeGame == "skyrim" ? "dragonborn" : "steve";
+
+    /// <summary>After PLAY AS: host your own session, or join a friend's.</summary>
+    private void ShowFindWorld()
+    {
+        var addresses = SessionProtocol.LocalAddresses();
+        HostAddresses.Text = addresses.Count == 0 ? "NO NETWORK ADDRESS FOUND" : string.Join("\n", addresses);
+        HostStatus.Text = sessionHost.Running ? $"YOU ARE HOSTING ({sessionHost.Players.Count} PLAYER{(sessionHost.Players.Count == 1 ? "" : "S")})." : "";
+        JoinAddress.Text = settings.JoinAddress;
+        JoinStatus.Text = sessionClient.Joined ? $"IN {sessionClient.Current?.Host.ToUpperInvariant()}'S SESSION." : "";
+        JoinStatus.Foreground = Brush("Dim");
+        FindWorldHint.Text = Picked() is { } c ? $"PLAYING AS {c.Name.ToUpperInvariant()}. YOUR NAME IN A SESSION: {settings.PlayerName.ToUpperInvariant()}." : "";
+        ShowScreen(FindWorldScreen);
+    }
+
+    private async Task HostAndPlay()
+    {
+        if (Picked() is not { } character) return;
+        await sessionClient.Leave();
+        if (!await sessionHost.Start(settings.PlayerName, TravellerOf(character.Game)))
+        {
+            HostStatus.Text = "COULD NOT HOST: ANOTHER LAUNCHER ON THIS PC IS HOSTING.";
+            HostStatus.Foreground = Brush("Red");
+            return;
+        }
+        PlayAsPicked();
+    }
+
+    private async Task JoinAndPlay()
+    {
+        if (Picked() is not { } character) return;
+        var address = JoinAddress.Text?.Trim() ?? "";
+        settings.JoinAddress = address;
+        settings.Save();
+        JoinStatus.Text = "LOOKING FOR THE SESSION...";
+        JoinStatus.Foreground = Brush("Dim");
+        JoinButton.IsEnabled = false;
+        await sessionHost.Stop();
+        var error = await sessionClient.Join(address, settings.PlayerName, TravellerOf(character.Game));
+        JoinButton.IsEnabled = true;
+        if (error != null)
+        {
+            JoinStatus.Text = error.ToUpperInvariant();
+            JoinStatus.Foreground = Brush("Red");
+            return;
+        }
+        log.Write("Your games connect to this session's servers by themselves in L3b (Skyrim) and L3c (Minecraft); for now they start as before.");
+        PlayAsPicked();
+    }
+
+    /// <summary>The play screen's session line: hosting (with the address and players), joined, or playing alone.</summary>
+    private void RefreshSession()
+    {
+        if (sessionHost.Running)
+        {
+            var addresses = SessionProtocol.LocalAddresses();
+            SessionLine.Text = $"HOSTING. FRIENDS JOIN WITH {(addresses.Count > 0 ? string.Join(" OR ", addresses) : "THIS PC'S ADDRESS")}. " +
+                $"PLAYERS: {string.Join(", ", sessionHost.Players.Select(p => p.Name.ToUpperInvariant()))}";
+        }
+        else if (sessionClient.Current is { } s)
+            SessionLine.Text = $"IN {s.Host.ToUpperInvariant()}'S SESSION AT {sessionClient.HostAddress}. PLAYERS: " +
+                string.Join(", ", s.Players.Select(p => p.Name.ToUpperInvariant())) + ". WORLDS: " +
+                string.Join(", ", s.Worlds.Select(w => $"{w.Game.ToUpperInvariant()} {(w.Open ? "OPEN" : "CLOSED")}"));
+        else SessionLine.Text = "NOT IN A SESSION. START on the other card is a test tool: today a trip needs both games running.";
+    }
+
     /// <summary>Who travels on trips (launcher L2c): the character played, by their home game.</summary>
     private void SetTraveller(string homeGame)
     {
@@ -289,6 +391,7 @@ public partial class MainWindow : Window
         MainScreen.IsVisible = screen == MainScreen;
         SettingsScreen.IsVisible = screen == SettingsScreen;
         CharacterScreen.IsVisible = screen == CharacterScreen;
+        FindWorldScreen.IsVisible = screen == FindWorldScreen;
         PlayScreen.IsVisible = screen == PlayScreen;
         if (screen == PlayScreen) FlushLog(force: true);
     }
@@ -304,6 +407,7 @@ public partial class MainWindow : Window
     {
         Mark(TogetherOn, settings.SkyrimTogether);
         Mark(TogetherOff, !settings.SkyrimTogether);
+        if (!PlayerNameBox.IsFocused) PlayerNameBox.Text = settings.PlayerName;
         PlayHint.Text = settings.CharacterGame switch
         {
             "skyrim" => $"LAST CHARACTER: A DRAGONBORN{(settings.SkyrimTogether ? " (WITH SKYRIM TOGETHER)" : "")}",

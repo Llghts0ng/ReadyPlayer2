@@ -340,6 +340,11 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     **Do not blend his place or the camera place in Minecraft** (mod 0.3.4, `VisitSmoothing`, reverted in 0.3.5): with the
     camera direction unblended but its place blended, dragging the camera left "tracers" on everything (owner, November
     24). A future fix for fast falls must keep place and direction from the same Skyrim frame.
+57. **Checking sessions on one PC (launcher L3a):** `ReadyPlayer2.exe --host local --show play` hosts on 127.0.0.1 only
+    (no Windows firewall question), and `ReadyPlayer2.exe --instance 2 --join 127.0.0.1` starts a second launcher with its
+    own ports (+10: bridge 47692, session 47693) and folder (`%LOCALAPPDATA%\ReadyPlayer2\instance-2\`) that joins it.
+    Read both `hub.log` files for "JOINED" and "LEFT", then close both. Real hosting (HOST button) listens on every
+    address, so Windows asks once to allow it through the firewall: the owner must answer that prompt.
 
 ## Ways to check work without the owner
 

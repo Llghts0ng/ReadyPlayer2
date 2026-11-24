@@ -22,7 +22,7 @@ namespace ReadyPlayer2.Launcher;
 /// <summary>Runs the bridge's WebSocket server on 127.0.0.1.</summary>
 sealed class BridgeServer(Log log)
 {
-    public const int Port = 47682;
+    public static int Port => 47682 + Instance.Offset;  // a second test instance (--instance 2) uses 47692
     public const string ProtocolVersion = "0.2";
     public static readonly string HubVersion = typeof(BridgeServer).Assembly.GetName().Version?.ToString(3) ?? "0.3.0";
 

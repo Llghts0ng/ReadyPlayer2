@@ -25,8 +25,16 @@ sealed class Settings
     /// <summary>Start Skyrim through Skyrim Together, with its local server (prototype 3).</summary>
     public bool SkyrimTogether { get; set; } = true;
 
-    public static string Folder { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ReadyPlayer2");
+    /// <summary>The name other players see in a session (launcher L3a). Default: the Windows user name.</summary>
+    public string PlayerName { get; set; } = Environment.UserName;
+
+    /// <summary>The address last typed under JOIN on the Find World screen.</summary>
+    public string JoinAddress { get; set; } = "";
+
+    /// <summary>Settings and logs; a second test launcher (--instance 2) keeps its own in a subfolder.</summary>
+    public static string Folder { get; } = Instance.Number == 1
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ReadyPlayer2")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ReadyPlayer2", $"instance-{Instance.Number}");
     private static string FilePath => Path.Combine(Folder, "settings.json");
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 

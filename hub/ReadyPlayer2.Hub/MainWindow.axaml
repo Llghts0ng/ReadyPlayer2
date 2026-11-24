@@ -51,6 +51,10 @@
           <Button Name="TogetherOn" Classes="arcade" Background="{StaticResource Yellow}" MinWidth="240" Content="ON" />
           <Button Name="TogetherOff" Classes="arcade" Background="{StaticResource Pink}" MinWidth="240" Content="OFF" />
         </StackPanel>
+        <TextBlock Classes="pixel" Text="YOUR NAME IN A SESSION" Margin="0,24,0,0" />
+        <TextBlock Classes="pixel small" TextWrapping="Wrap"
+                   Text="What friends see when you host or join (Find World). Press Enter to keep it." />
+        <TextBox Name="PlayerNameBox" FontFamily="Consolas,Cascadia Mono,monospace" FontSize="16" MaxLength="24" MaxWidth="480" HorizontalAlignment="Left" MinWidth="320" />
         <TextBlock Classes="pixel small" TextWrapping="Wrap" Margin="0,24,0,0"
                    Text="More settings (the travel overlay key, screen mode) come with the steps that need them." />
       </StackPanel>
@@ -91,6 +95,39 @@
       </Grid>
     </Grid>
 
+    <!-- Find World screen (step L3a): host your own session, or join a friend's by the address their launcher shows. -->
+    <Border Name="FindWorldScreen" IsVisible="False" Classes="backdrop">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <TextBlock Classes="pixel heading" Text="FIND WORLD" />
+      <Grid Grid.Row="1" ColumnDefinitions="*,24,*" Margin="0,24,0,16">
+        <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Yellow}" BorderThickness="4" Padding="16">
+          <StackPanel Spacing="16">
+            <TextBlock Classes="pixel" Foreground="{StaticResource Yellow}" Text="HOST" />
+            <TextBlock Classes="pixel small" TextWrapping="Wrap"
+                       Text="Play in your own worlds. Friends on your home network join with this PC's address:" />
+            <TextBlock Name="HostAddresses" Classes="pixel" TextWrapping="Wrap" />
+            <Button Name="HostButton" Classes="arcade" Background="{StaticResource Yellow}" HorizontalAlignment="Left" Content="HOST AND PLAY" />
+            <TextBlock Name="HostStatus" Classes="pixel small" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="2" Background="{StaticResource Panel}" BorderBrush="{StaticResource Cyan}" BorderThickness="4" Padding="16">
+          <StackPanel Spacing="16">
+            <TextBlock Classes="pixel" Foreground="{StaticResource Cyan}" Text="JOIN" />
+            <TextBlock Classes="pixel small" TextWrapping="Wrap"
+                       Text="Play in a friend's worlds. Type the address their launcher shows:" />
+            <TextBox Name="JoinAddress" FontFamily="Consolas,Cascadia Mono,monospace" FontSize="16" PlaceholderText="for example 192.168.1.20" />
+            <Button Name="JoinButton" Classes="arcade" Background="{StaticResource Cyan}" HorizontalAlignment="Left" Content="JOIN AND PLAY" />
+            <TextBlock Name="JoinStatus" Classes="pixel small" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+      </Grid>
+      <Grid Grid.Row="2" ColumnDefinitions="Auto,*">
+        <Button Name="FindWorldBack" Classes="arcade" Background="{StaticResource Blue}" Content="&lt; BACK" />
+        <TextBlock Grid.Column="1" Name="FindWorldHint" Classes="pixel small" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16,0" />
+      </Grid>
+    </Grid>
+    </Border>
+
     <!-- Play screen -->
     <Border Name="PlayScreen" IsVisible="False" Classes="backdrop">
     <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
@@ -125,7 +162,7 @@
       </Grid>
       <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="16">
         <Button Name="PlayBack" Classes="arcade" Background="{StaticResource Blue}" Content="MENU" />
-        <TextBlock Classes="pixel small" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="700"
+        <TextBlock Name="SessionLine" Classes="pixel small" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="900"
                    Text="START on the other card is a test tool: today a trip needs both games running." />
       </StackPanel>
     </Grid>

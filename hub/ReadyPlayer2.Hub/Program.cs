@@ -10,7 +10,13 @@ namespace ReadyPlayer2.Launcher;
 static class Program
 {
     [STAThread]
-    public static int Main(string[] args) => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    public static int Main(string[] args)
+    {
+        // Test option (launcher L3a): "--instance 2" runs a second launcher on this PC with its own ports and folder (Session.cs).
+        var i = Array.IndexOf(args, "--instance");
+        if (i >= 0 && i + 1 < args.Length && int.TryParse(args[i + 1], out var n) && n >= 1) Instance.Number = n;
+        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
 
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
 }
