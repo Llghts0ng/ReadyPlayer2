@@ -25,7 +25,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   carry the picked character; Skyrim does J (Dragonborn leaving) or Y (Steve arriving) by itself; the other game's START
   opens a world straight away. Fixed after the test: Minecraft takes the mouse itself when a trip arrives (it needed a
   click; mod 0.3.2; PASSED, owner: "fixed"). The Dragonborn's body now goes on in Minecraft by itself before "ready"
-  (bridge message `traveller`; launcher 0.3.5, mod 0.3.3; PASSED, owner, November 24). **L2 is finished.** **Merged into `main` (owner, November 24).** **L3 (Find World) planned (Claude Code working on it, branch `launcher-l3`):** split into L3a to L3d, questions A to C for the owner (launcher plan, "L3 plan").
+  (bridge message `traveller`; launcher 0.3.5, mod 0.3.3; PASSED, owner, November 24). **L2 is finished.** **Merged into `main` (owner, November 24).** **L3 (Find World) planned (Claude Code working on it, branch `launcher-l3`):** split into L3a to L3d (launcher plan, "L3 plan"); A1 (our `--connect` option in Skyrim Together), B Open to LAN, C IP address DECIDED (owner, November 24). Building L3a (Find World screen and the session between launchers) first.
 
 Where the rest stands:
 - **Step 5, avatar rendering:** Steve in Skyrim and the Dragonborn in Minecraft both work on the shared method (DECIDED,

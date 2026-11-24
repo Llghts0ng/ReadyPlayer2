@@ -181,7 +181,8 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
   character's own name. Licence GPLv3 or later (its launcher part LGPLv2).
 - **L3. Find World: host and join** on one PC, then a home network. Skyrim's automatic connect (see above); the games' own
   multiplayer menus hidden; prototype 3's two-player test when a friend can join.
-  **Questions for the owner before building L3:**
+  **Answers (DECIDED, owner, November 24, 2026: "A1. B LAN, I think IP is a good sollution no need for invite codes"):**
+  A1, B1 (Open to LAN), C (IP address, no invite codes). Earlier questions, kept for the record:
   - A. How Skyrim connects by itself: (1, recommended) a small `--connect <address>` option added to Skyrim Together in
     our own copy of its source (GPL allows it), offered to its project so it can become part of Skyrim Together itself;
     the cleanest and most robust, but we must build Skyrim Together ourselves and, until they accept it, players use our
