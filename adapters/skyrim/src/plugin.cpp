@@ -74,9 +74,61 @@ namespace
 	using PresentFn = long (*)(void* swapChain, unsigned int syncInterval, unsigned int flags);
 	PresentFn gPresent = nullptr;
 
+	// --- Full speed while the Dragonborn visits another game ------------------------------------
+	// While Minecraft draws him, Skyrim's window is behind Minecraft's, and Skyrim ran at about 21 fps (owner's test,
+	// November 24, 2026: 211 poses in 10 s), so his body and Minecraft's camera moved in visible steps. Windows 11 slows
+	// processes whose window cannot be seen: it ignores their timer-resolution requests (every short wait becomes ~16 ms)
+	// and may run them on efficiency settings (power throttling). Both are opted out of while the visit runs, and back
+	// in afterwards. UNVERIFIED that this was the cause: the timing log below (every 10 s during a visit) shows it.
+	void SetFullSpeed(bool on)
+	{
+		// SetProcessInformation is looked up at runtime: the project builds for an older Windows API level, where the
+		// headers hide it (it exists since Windows 8; the timer flag is honoured since Windows 11).
+		using SetInfoFn = BOOL(WINAPI*)(HANDLE, int, LPVOID, DWORD);
+		static const auto setInfo = reinterpret_cast<SetInfoFn>(::GetProcAddress(::GetModuleHandleW(L"kernel32.dll"), "SetProcessInformation"));
+		constexpr int kProcessPowerThrottling = 4;  // PROCESS_INFORMATION_CLASS::ProcessPowerThrottling
+		struct
+		{
+			ULONG Version, ControlMask, StateMask;
+		} state{ 1, 0, 0 };  // PROCESS_POWER_THROTTLING_STATE, version 1
+		if (on) state.ControlMask = 0x1 | 0x4;  // EXECUTION_SPEED | IGNORE_TIMER_RESOLUTION, state 0: never throttle
+		// Off: nothing under control, so Windows decides again.
+		const BOOL ok = setInfo && setInfo(::GetCurrentProcess(), kProcessPowerThrottling, &state, sizeof(state));
+		SKSE::log::info("Visit speed: Windows' background throttling {} ({})", on ? "turned off while Minecraft draws him" : "back to normal",
+			ok ? "ok" : "FAILED");
+	}
+
+	struct VisitTiming
+	{
+		std::uint32_t frames = 0;
+		double        presentMs = 0, maxFrameMs = 0;
+		std::chrono::steady_clock::time_point since = std::chrono::steady_clock::now();
+	} gVisitTiming;
+
+	void NoteVisitFrame(double frameMs, double presentMs)
+	{
+		auto& t = gVisitTiming;
+		++t.frames;
+		t.presentMs += presentMs;
+		t.maxFrameMs = (std::max)(t.maxFrameMs, frameMs);
+		const auto now = std::chrono::steady_clock::now();
+		const double seconds = std::chrono::duration<double>(now - t.since).count();
+		if (seconds < 10.0) return;
+		SKSE::log::info("Visit speed: {:.1f} fps over {:.0f} s ({}), {:.1f} ms per frame in Present, slowest frame {:.0f} ms",
+			t.frames / seconds, seconds, gBackground ? "Skyrim behind" : "Skyrim in front", t.presentMs / (std::max)(1u, t.frames), t.maxFrameMs);
+		t = VisitTiming{};
+	}
+
 	long HookedPresent(void* swapChain, unsigned int syncInterval, unsigned int flags)
 	{
 		static auto lastFrame = std::chrono::steady_clock::now();
+		static bool fullSpeed = false;
+		const bool visiting = PoseSender::WantsFullRate();
+		if (visiting != fullSpeed) {
+			fullSpeed = visiting;
+			SetFullSpeed(visiting);
+			gVisitTiming = VisitTiming{};
+		}
 		AvatarLink::Frame();  // step 5b: read what Minecraft sent this frame
 		PoseSender::Frame();  // step 5d-3: the Dragonborn's pose for Minecraft, while it wants it
 		McBlockCollision::PublishVisit();  // his place and facing from the same frame as that pose (5d-6a)
@@ -93,8 +145,13 @@ namespace
 				::Sleep(static_cast<DWORD>(std::chrono::duration_cast<std::chrono::milliseconds>(due - now).count()));
 			}
 		}
-		lastFrame = std::chrono::steady_clock::now();
-		return gPresent(swapChain, syncInterval, flags);
+		const auto presentStart = std::chrono::steady_clock::now();
+		const double frameMs = std::chrono::duration<double, std::milli>(presentStart - lastFrame).count();
+		lastFrame = presentStart;
+		const long result = gPresent(swapChain, syncInterval, flags);
+		if (visiting)
+			NoteVisitFrame(frameMs, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - presentStart).count());
+		return result;
 	}
 
 	void InstallFrameCap()
