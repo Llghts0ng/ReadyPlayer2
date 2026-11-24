@@ -14,7 +14,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
 - **L1 PASSED (owner, November 23: "I launched both games no problems"; hub 0.3.0, branch `launcher-l1`):** the launcher
   window runs the hub; Play starts the home game set in Settings; shortcut "Ready Player-2" replaced "RP2 1 - Hub". Play to
   connected (main menu): Skyrim with Skyrim Together 16.3 s, Minecraft test client 15.8 s
-  (`docs/measurements/launch-times.csv`). The L1 choices in the plan stay PROPOSED until the owner confirms them.
+  (`docs/measurements/launch-times.csv`). The L1 test tools are DECIDED (owner, November 23). Merged into `main`.
 - **Next: L2** (characters and the launcher adapter, with the real "ready" signal: in the world and able to move).
 
 Where the rest stands:
@@ -37,7 +37,7 @@ step 5's passed parts (5b to 5e, 5d-0 to 5d-8, 6c interface, 6d combat). Test ke
 ## Open tasks
 
 Launcher:
-- [ ] L2 to L6 (plan). Owner to confirm the L1 choices recorded as PROPOSED in the plan.
+- [ ] L2 to L6 (plan).
 
 Prototype 3 leftovers (plugin 1.0.9):
 - [ ] "BleedOutStop" is not taken by his behaviour graph (he stands up on respawn anyway).

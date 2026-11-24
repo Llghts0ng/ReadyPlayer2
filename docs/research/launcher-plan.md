@@ -94,7 +94,7 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
   Play starts only the home game (development: the test copy or the test client), with Skyrim Together's server where
   needed; game status; one "Ready Player-2" Desktop shortcut; trip-time measurement.
   **Built and PASSED November 23, 2026 (hub 0.3.0, branch `launcher-l1`; owner: "I launched both games no problems").** Choices made while
-  building (PROPOSED): until L2's character screen, Settings picks the home game (Skyrim or Minecraft) and Skyrim Together
+  building (DECIDED, owner, November 23: "all those test tools are good with me"): until L2's character screen, Settings picks the home game (Skyrim or Minecraft) and Skyrim Together
   on or off; each game's card on the games screen has a Start button, as a test tool while trips still need both games
   running; the hub's log and test-command box sit on the games screen (the console hub and its "RP2 1" shortcut are
   gone). The measurement is "Play pressed -> game loaded and connected to the hub" (both adapters connect at the main
