@@ -636,27 +636,40 @@ float4 PSMain(float4 pos : SV_Position) : SV_Target {
 			gDisplayAddress = movieTable[0x26];
 			gDisplay = reinterpret_cast<DisplayFn>(gDisplayAddress);
 			gSetTargets = reinterpret_cast<SetTargetsFn>(contextTable[33]);  // ID3D11DeviceContext::OMSetRenderTargets
-			DetourTransactionBegin();
-			DetourUpdateThread(::GetCurrentThread());
-			DetourAttach(reinterpret_cast<PVOID*>(&gDisplay), reinterpret_cast<PVOID>(&HookedDisplay));
-			DetourAttach(reinterpret_cast<PVOID*>(&gSetTargets), reinterpret_cast<PVOID>(&HookedSetTargets));
+			// 1.0.3: one transaction per function, each logged (Skyrim Together's test: one shared transaction FAILED as a whole,
+			// and the log could not say which function another mod had already taken). The first three are needed; the draw
+			// calls are 6c-3 diagnostics only.
+			const auto attach = [](PVOID* a_target, PVOID a_detour, const char* a_name) {
+				const PVOID before = *a_target;
+				DetourTransactionBegin();
+				DetourUpdateThread(::GetCurrentThread());
+				const LONG attached = DetourAttach(a_target, a_detour);
+				const LONG result = attached == NO_ERROR ? DetourTransactionCommit() : (DetourTransactionAbort(), attached);
+				if (result != NO_ERROR) {
+					SKSE::log::error("Skyrim interface: {} at {:X} not intercepted (error {}; first bytes {:02X} {:02X} {:02X} {:02X} {:02X})", a_name,
+						reinterpret_cast<std::uintptr_t>(before), result, static_cast<const std::uint8_t*>(before)[0], static_cast<const std::uint8_t*>(before)[1],
+						static_cast<const std::uint8_t*>(before)[2], static_cast<const std::uint8_t*>(before)[3], static_cast<const std::uint8_t*>(before)[4]);
+				}
+				return result == NO_ERROR;
+			};
 			static REL::Relocation<RenderItemFn> renderItem{ RELOCATION_ID(50882, 51755) };  // Inventory3DManager::Render (CommonLib)
 			gRenderItem = reinterpret_cast<RenderItemFn>(renderItem.address());
-			DetourAttach(reinterpret_cast<PVOID*>(&gRenderItem), reinterpret_cast<PVOID>(&HookedRenderItem));
+			bool ok = attach(reinterpret_cast<PVOID*>(&gDisplay), reinterpret_cast<PVOID>(&HookedDisplay), "the menus' Display()");
+			ok = attach(reinterpret_cast<PVOID*>(&gSetTargets), reinterpret_cast<PVOID>(&HookedSetTargets), "OMSetRenderTargets") && ok;
+			ok = attach(reinterpret_cast<PVOID*>(&gRenderItem), reinterpret_cast<PVOID>(&HookedRenderItem), "the item menus' 3D item") && ok;
 			gDrawIndexed = reinterpret_cast<DrawIndexedFn>(contextTable[12]);  // ID3D11DeviceContext::DrawIndexed (6c-3 diagnostics)
 			gDraw = reinterpret_cast<DrawFn>(contextTable[13]);                // ID3D11DeviceContext::Draw
-			DetourAttach(reinterpret_cast<PVOID*>(&gDrawIndexed), reinterpret_cast<PVOID>(&HookedDrawIndexed));
-			DetourAttach(reinterpret_cast<PVOID*>(&gDraw), reinterpret_cast<PVOID>(&HookedDraw));
 			gDrawIndexedInstanced = reinterpret_cast<DrawIndexedInstancedFn>(contextTable[20]);  // ID3D11DeviceContext::DrawIndexedInstanced
 			gDrawInstanced = reinterpret_cast<DrawInstancedFn>(contextTable[21]);                // DrawInstanced
 			gDrawIndexedIndirect = reinterpret_cast<DrawIndirectFn>(contextTable[39]);           // DrawIndexedInstancedIndirect
 			gDrawInstancedIndirect = reinterpret_cast<DrawIndirectFn>(contextTable[40]);         // DrawInstancedIndirect
-			DetourAttach(reinterpret_cast<PVOID*>(&gDrawIndexedInstanced), reinterpret_cast<PVOID>(&HookedDrawIndexedInstanced));
-			DetourAttach(reinterpret_cast<PVOID*>(&gDrawInstanced), reinterpret_cast<PVOID>(&HookedDrawInstanced));
-			DetourAttach(reinterpret_cast<PVOID*>(&gDrawIndexedIndirect), reinterpret_cast<PVOID>(&HookedDrawIndexedIndirect));
-			DetourAttach(reinterpret_cast<PVOID*>(&gDrawInstancedIndirect), reinterpret_cast<PVOID>(&HookedDrawInstancedIndirect));
-			const LONG result = DetourTransactionCommit();
-			gHooked = result == NO_ERROR;
+			attach(reinterpret_cast<PVOID*>(&gDrawIndexed), reinterpret_cast<PVOID>(&HookedDrawIndexed), "DrawIndexed");
+			attach(reinterpret_cast<PVOID*>(&gDraw), reinterpret_cast<PVOID>(&HookedDraw), "Draw");
+			attach(reinterpret_cast<PVOID*>(&gDrawIndexedInstanced), reinterpret_cast<PVOID>(&HookedDrawIndexedInstanced), "DrawIndexedInstanced");
+			attach(reinterpret_cast<PVOID*>(&gDrawInstanced), reinterpret_cast<PVOID>(&HookedDrawInstanced), "DrawInstanced");
+			attach(reinterpret_cast<PVOID*>(&gDrawIndexedIndirect), reinterpret_cast<PVOID>(&HookedDrawIndexedIndirect), "DrawIndexedInstancedIndirect");
+			attach(reinterpret_cast<PVOID*>(&gDrawInstancedIndirect), reinterpret_cast<PVOID>(&HookedDrawInstancedIndirect), "DrawInstancedIndirect");
+			gHooked = ok;
 			gHookFailed = !gHooked;
 			SKSE::log::info("Skyrim interface: menus' Display() at {:X} (SkyrimSE.exe+{:X}), the item menus' 3D item and OMSetRenderTargets intercepted: {}",
 				reinterpret_cast<std::uintptr_t>(gDisplayAddress), reinterpret_cast<std::uintptr_t>(gDisplayAddress) - REL::Module::get().base(),

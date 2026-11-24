@@ -299,6 +299,12 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     `McBlockCollision` ended the visit the moment Minecraft's death began). Search for `IsDead()` before adding death logic.
     Setting only the actor's boolFlags kEssential does NOT stop the player's death (1.0.1: life state Dying, then Dead);
     set the base record's flag (`TESNPC` actorBaseFlags kEssential, as Papyrus `ActorBase.SetEssential`) (1.0.2).
+52. **Skyrim Together Reborn (prototype 3):** its client is linked into `SkyrimTogether.exe`, which loads SkyrimSE.exe into
+    its own process (so `GetModuleHandleW(L"SkyrimTogether.exe")` tells whether it runs). It skips
+    `BSInputDeviceManager::PollInputDevices` whenever Skyrim's window is not in front, which stops all keys we hand to
+    Skyrim in the background (`StrCompat.cpp` answers its front-window check during visits). It also hooks Direct3D and
+    input itself: install our hooks one per Detours transaction and log each, so one clash does not hide the rest. Its own
+    death system makes the player essential on the base record (our McMobs log said "base record essential before: true").
 
 ## Ways to check work without the owner
 

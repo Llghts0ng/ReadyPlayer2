@@ -33,6 +33,7 @@
 #include "SteveControls.h"
 #include "SteveSounds.h"
 #include "StevePuppet.h"
+#include "StrCompat.h"
 #include "Travel.h"
 
 namespace
@@ -177,6 +178,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
 			McBlockCollision::Install();  // step 5d-7a: Minecraft's terrain as collision objects (test, J)
 			McMobs::Install();  // step 6d-2: his hits on the Minecraft mobs' stand-ins
 			StandInTest::Install();  // TEMPORARY: why mob stand-ins crash when they move (key N)
+			StrCompat::Install();  // prototype 3: Skyrim Together skips input while Skyrim is not in front
 			DragonbornControls::Install();  // step 5d-7b2: Minecraft's window drives the Dragonborn on its terrain
 			SKSE::log::info("Game data loaded; background mode switches on whenever Skyrim is not the front window");
 			WatchFocus();

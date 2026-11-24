@@ -41,7 +41,10 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   `prototype-3-research`). DECIDED (owner, November 23): Skyrim Together Reborn first, "see how it goes"; later our own
   launcher (the hub) selects your character and hosts a server. Blocks and avatars through our coordinator (PROPOSED).
   Now: test 1 (STR with our plugin on one PC). STR 1.8.4 (1.6.1170 build) installed in the test copy
-  (`third_party/skyrim-together.md`); shortcut "RP2 3T" starts it with a local server; owner's test waiting.
+  (`third_party/skyrim-together.md`); shortcut "RP2 3T" starts it with a local server. Owner's first test (1.0.2): Steve's
+  trip fine; on a Dragonborn visit no control worked and no Skyrim menu showed. 1.0.3 (`StrCompat.cpp`): STR skips input
+  while Skyrim is not in front, so its front-window check is answered "Skyrim" during visits; the menu overlay's hooks are
+  now installed one by one with a log line each (one had failed). Retest waiting.
 - Current versions: Skyrim plugin 1.0.2, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
