@@ -246,7 +246,7 @@ public partial class MainWindow : Window
     /// <summary>Who travels on trips (launcher L2c): the character played, by their home game.</summary>
     private void SetTraveller(string homeGame)
     {
-        bridge.Hub.Character = homeGame == "skyrim" ? "dragonborn" : "steve";
+        _ = bridge.Hub.SetCharacter(homeGame == "skyrim" ? "dragonborn" : "steve");
         log.Write($"Trips take {(homeGame == "skyrim" ? "the Dragonborn into Minecraft" : "Steve into Skyrim")} (no J or Y needed).");
     }
 

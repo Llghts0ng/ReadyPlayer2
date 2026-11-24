@@ -58,6 +58,7 @@ public class ReadyPlayer2Client implements ClientModInitializer {
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			readyplayer2.minecraft.client.dragonborn.DragonbornMode.endTick(client);  // launcher: the traveller's body, before "ready"
 			readyplayer2.minecraft.client.bridge.ReadySignal.endTick(client);  // launcher L2b: "ready" once the player can move
 			readyplayer2.minecraft.client.bridge.TripFocus.endTick(client);  // launcher L2c: the mouse after a trip arrives
 			readyplayer2.minecraft.client.visit.SteveVisit.endTick(client);  // step 5e-4: Minecraft movement for Steve in Skyrim

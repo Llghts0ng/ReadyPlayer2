@@ -94,7 +94,20 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
     /// Who travels: "dragonborn" or "steve", picked on the character screen (launcher L2c). Sent with every trip leg, so
     /// each game knows whether its own character leaves or a visitor arrives. Null: nobody picked (step 4a behaviour).
     /// </summary>
-    public string? Character { get; set; }
+    public string? Character { get; private set; }
+
+    /// <summary>
+    /// Sets who travels and tells every connected game ({"type":"traveller","character":...}), so a game can prepare the
+    /// traveller's body before any world opens (Minecraft loads the Dragonborn's at its title screen). Games that connect
+    /// later are told right after their welcome.
+    /// </summary>
+    public async Task SetCharacter(string? character)
+    {
+        Character = character;
+        foreach (var (_, connection) in games) await connection.Send(TravellerMessage());
+    }
+
+    private JsonObject TravellerMessage() => new() { ["type"] = "traveller", ["from"] = "hub", ["character"] = Character };
 
     public bool IsConnected(string game) => games.ContainsKey(game);
 
@@ -150,6 +163,7 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
             log.Write($"CONNECTED: {game} (adapter {adapterVersion}). Games connected: {Names()}");
             GameConnected?.Invoke(game, adapterVersion);
             await connection.Send(new JsonObject { ["type"] = "welcome", ["hub_version"] = hubVersion, ["peers"] = peers });
+            if (Character != null) await connection.Send(TravellerMessage());
             if (pendingStarts.TryRemove(game, out var start))
             {
                 log.Write($"Telling {game} how to start: {start.ToJsonString()}");

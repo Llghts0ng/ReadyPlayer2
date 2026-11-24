@@ -52,8 +52,10 @@ The game being visited starts with the visiting character (no J or Y test keys):
 L2c: every `trip` leg carries `character` (`dragonborn` or `steve`, from the character screen; `bridge.md`). Skyrim,
 leaving with the Dragonborn, takes him onto Minecraft's terrain (as J does) and back on arrival; with Steve arriving, it
 shows him in place of its own character (as Y does), and on leaving hides him and parks its character in the holding
-cell. Minecraft needs no change: its player follows the visiting Dragonborn already, and background mode covers Steve's
-trips. Until Find World (L3), the other game's START button opens the last picked Skyrim save or Steve's picked world.
+cell. The hub also sends `traveller` when a game connects and when the character changes: a game prepares the
+traveller's body **before any world opens** (owner, November 24, 2026: the change must happen before loading finishes,
+or the world appears before the character). Minecraft loads the Dragonborn's body at its title screen, its player wears
+it from the moment a world opens, and its `ready` waits for that. Background mode covers Steve's trips. Until Find World (L3), the other game's START button opens the last picked Skyrim save or Steve's picked world.
 Background mode (sound off, low frame rate) is what our Skyrim plugin already does when it is not the front window.
 
 ## 6. Servers and joining (L3, L4)

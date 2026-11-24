@@ -71,24 +71,8 @@ public final class DragonbornMode {
 			say(client, "Avatar body off.");
 			return;
 		}
-		DragonbornRenderer next = loaded.get(which);
-		if (next == null) {
-			try {
-				long start = System.nanoTime();
-				DragonbornModel model = DragonbornModel.load(file(which), which);
-				next = new DragonbornRenderer(model);
-				loaded.put(which, next);
-				String text = String.format("Body \"%s\" loaded in %d ms: %d parts, %d vertices, %d triangles, %d bones.", which,
-						(System.nanoTime() - start) / 1_000_000, model.parts.size(), model.vertexCount, model.triangleCount,
-						model.jointNames.length);
-				LOG.info(text);
-				say(client, text);
-			} catch (Exception e) {
-				LOG.error("Body {} could not be loaded", which, e);
-				say(client, "Body \"" + which + "\" could not be loaded: " + e.getMessage());
-				return;
-			}
-		}
+		DragonbornRenderer next = load(client, which);
+		if (next == null) return;
 		renderer = next;
 		shown = which;
 		mappedVersion = -1;  // match the pose stream's bones to this body's joints again
@@ -96,8 +80,79 @@ public final class DragonbornMode {
 		say(client, "Body \"" + which + "\" on. Press F5 to see yourself.");
 	}
 
+	/** The body's drawer, loaded once and kept (render thread: it uploads textures). Null when it cannot be loaded. */
+	private static DragonbornRenderer load(Minecraft client, String which) {
+		DragonbornRenderer next = loaded.get(which);
+		if (next != null) return next;
+		try {
+			long start = System.nanoTime();
+			DragonbornModel model = DragonbornModel.load(file(which), which);
+			next = new DragonbornRenderer(model);
+			loaded.put(which, next);
+			String text = String.format("Body \"%s\" loaded in %d ms: %d parts, %d vertices, %d triangles, %d bones.", which,
+					(System.nanoTime() - start) / 1_000_000, model.parts.size(), model.vertexCount, model.triangleCount,
+					model.jointNames.length);
+			LOG.info(text);
+			say(client, text);
+			return next;
+		} catch (Exception e) {
+			LOG.error("Body {} could not be loaded", which, e);
+			say(client, "Body \"" + which + "\" could not be loaded: " + e.getMessage());
+			return null;
+		}
+	}
+
 	private static void say(Minecraft client, String text) {
 		if (client.player != null) client.player.sendSystemMessage(Component.literal(text));
+	}
+
+	// --- Launcher L2c follow-up (owner, November 24): the body follows the traveller picked in the launcher, no /dragonborn ---
+
+	private static volatile String traveller = "";
+	private static boolean autoOn;
+	private static boolean failed;
+
+	/**
+	 * Who travels, from the launcher ("dragonborn" or "steve"; bridge message "traveller", or a trip's "character"). Any
+	 * thread. For the Dragonborn his body is loaded at once, even at the title screen, so it is ready before a world opens.
+	 */
+	public static void setTraveller(String character) {
+		String next = character == null ? "" : character;
+		if (next.equals(traveller)) return;
+		traveller = next;
+		LOG.info("Traveller from the launcher: {}", next.isEmpty() ? "none" : next);
+		Minecraft client = Minecraft.getInstance();
+		client.execute(() -> {
+			failed = false;
+			if (travellerIsDragonborn()) load(client, "dragonborn");
+		});
+	}
+
+	public static boolean travellerIsDragonborn() {
+		return "dragonborn".equals(traveller);
+	}
+
+	/** True once Minecraft's player wears the body the traveller needs (ReadySignal waits for it). */
+	public static boolean bodyReady() {
+		return !travellerIsDragonborn() || failed || (on && "dragonborn".equals(shown) && renderer != null);
+	}
+
+	/**
+	 * Every client tick: with the Dragonborn as the traveller, Minecraft's player wears his body from the moment a world
+	 * opens (before ReadySignal says ready, so a loading screen never ends on Steve); with Steve, a body switched on here
+	 * is switched off again. A body that failed to load is not retried until the traveller is set again.
+	 */
+	public static void endTick(Minecraft client) {
+		if (client.player == null || failed) return;
+		boolean wearing = on && "dragonborn".equals(shown);
+		if (travellerIsDragonborn() && !wearing) {
+			toggle(client, "dragonborn");
+			autoOn = on;
+			failed = !on;
+		} else if (!travellerIsDragonborn() && autoOn && wearing) {
+			toggle(client, "dragonborn");
+			autoOn = false;
+		}
 	}
 
 	/**

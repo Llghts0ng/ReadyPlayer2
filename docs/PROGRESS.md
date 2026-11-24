@@ -24,7 +24,8 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   Play to ready (Skyrim with Skyrim Together: 42.8 s to connected, 51.0 s to ready). **L2c TESTED (owner, November 24; hub 0.3.4, plugin 1.0.11, mod 0.3.2):** trips
   carry the picked character; Skyrim does J (Dragonborn leaving) or Y (Steve arriving) by itself; the other game's START
   opens a world straight away. Fixed after the test: Minecraft takes the mouse itself when a trip arrives (it needed a
-  click; mod 0.3.2, recheck). **Next after it:** merge `launcher-l2`, then L3 (Find World).
+  click; mod 0.3.2; PASSED, owner: "fixed"). The Dragonborn's body now goes on in Minecraft by itself before "ready"
+  (bridge message `traveller`; launcher 0.3.5, mod 0.3.3; waiting for the owner's test). **Next after it:** merge `launcher-l2`, then L3 (Find World).
 
 Where the rest stands:
 - **Step 5, avatar rendering:** Steve in Skyrim and the Dragonborn in Minecraft both work on the shared method (DECIDED,
@@ -37,7 +38,7 @@ Where the rest stands:
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session;
   many Dragonborns and Steves, each a separate character. J and Y are test tools only.
 - **Checking (owner, November 20):** build only the part that changed; run `scripts\check-all.ps1` only with a reason.
-- Current versions: launcher and hub 0.3.4 (branch `launcher-l2`; 0.3.0 on main), Skyrim plugin 1.0.11 (branch; 1.0.9 on main), avatar link 29, Minecraft mod 0.3.2 (branch; 0.3.0 on main) (Minecraft 26.3; test
+- Current versions: launcher and hub 0.3.5 (branch `launcher-l2`; 0.3.0 on main), Skyrim plugin 1.0.11 (branch; 1.0.9 on main), avatar link 29, Minecraft mod 0.3.3 (branch; 0.3.0 on main) (Minecraft 26.3; test
   client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done earlier (details in `docs/history/2026-11.md`): Phase 0, Phase 1 (tagged `prototype-1`), Phase 1b, steps 1 to 4a, and
@@ -47,8 +48,6 @@ step 5's passed parts (5b to 5e, 5d-0 to 5d-8, 6c interface, 6d combat). Test ke
 
 Launcher:
 - [ ] L3 to L6 (plan).
-- [ ] Later (owner, November 24): a trip with the Dragonborn into Minecraft should also give Minecraft's player his body
-  (today `/dragonborn` is still typed by hand).
 - [ ] Minecraft opens in a window: its own setting (`fullscreen:false` in `adapters\minecraft\run\options.txt`; F11 is
   true fullscreen). Minecraft has no borderless mode; our mod making it borderless and screen-sized is planned with the
   travel overlay (L5; master design 11.4 item 14, PROPOSED).
@@ -104,8 +103,10 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries. Start a test with the **Ready Player-2** shortcut and Play (it runs the hub); the
 other game starts from its card or its RP2 shortcut.
 
-0. [ ] **Recheck the mouse after a trip (mod 0.3.2, branch `launcher-l2`).** As Steve: trip to Skyrim, then O back to
-   Minecraft: the camera follows the mouse straight away, no click.
+0. [ ] **The Dragonborn's body in Minecraft by itself (launcher 0.3.5, mod 0.3.3, branch `launcher-l2`).** PLAY, pick a
+   Dragonborn, PLAY AS; then START on the Minecraft card. Expected: Minecraft opens the world with its player already
+   the Dragonborn (F5 to look), no `/dragonborn`, and the card says READY only after that. Then O in Skyrim: on his
+   terrain in Minecraft as before.
 1. [ ] **6d-3 polish (plugin 1.0.2 or later), later (owner):** a survival world, J. (b) Hold block (right click) facing a
    zombie: less damage; from behind: full. (c) Heavier armour: less damage. (f) Optional: sleep in a bed (E), die, respawn
    there. Known: fire and lava are plain damage; Minecraft's own hurt sound plays too; his Skyrim items do not drop yet.

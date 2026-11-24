@@ -32,7 +32,7 @@ While Steve is shown his keys are Minecraft's: Ctrl = sprint, Shift = sneak, F5 
 
 | Command | What it does | Step |
 | --- | --- | --- |
-| `/dragonborn` | Your body becomes the Dragonborn (moves with Skyrim's Dragonborn while Skyrim runs). Again: back to Steve | 5d-2, 5d-3 |
+| `/dragonborn` | Your body becomes the Dragonborn (moves with Skyrim's Dragonborn while Skyrim runs). Again: back to Steve. Since launcher L2c, with the Dragonborn picked in the launcher this happens by itself | 5d-2, 5d-3 |
 | `/dragonborn steve` | The Dragonborn's drawer shows Steve as sampled by the importer. Again: off | 5d-4 |
 | `/bridge` | Is the hub connected, and which games | 3 |
 | `/bridge say <text>` | Show a message in the other games | 3 |

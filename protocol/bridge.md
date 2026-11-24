@@ -45,6 +45,7 @@ second connection with the same name replaces the first.
 | `welcome` | hub to adapter | `hub_version`, `peers` (list of games already connected) | The hub accepted the connection |
 | `start` | hub to adapter | `save` (Skyrim: a save name without `.ess`) | Launcher L2b: how to start, sent right after `welcome` when the launcher picked a save. Skyrim loads it once its main menu is up. Minecraft gets its world as a start option instead (quick-play) |
 | `ready` | adapter to hub | none | Launcher L2b: the player is in the world and can move (`launcher-adapter.md`, section 4). Sent once per world loaded |
+| `traveller` | hub to adapters | `character`: `dragonborn`, `steve` or null | Launcher L2c: who travels, sent right after `welcome` and whenever the player picks a character, so a game prepares the traveller's body before any world opens (Minecraft: with the Dragonborn, its player wears his body from the moment a world opens, and `ready` waits for it) |
 | `peer` | hub to adapters | `game`, `connected` (true or false) | Another game connected or disconnected |
 | `notice` | any to any | `text` | Show this short text to the player (a test and status message) |
 | `travel` | any to a game | `direction`: `away` or `back` | Send the character to the safe home (4.11), or bring them back to where they were |

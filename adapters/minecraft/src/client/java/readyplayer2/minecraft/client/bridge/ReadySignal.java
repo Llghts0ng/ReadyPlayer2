@@ -20,6 +20,8 @@ public final class ReadySignal {
 			return;
 		}
 		if (sent || client.gui.screen() != null || !client.level.isLoaded(client.player.blockPosition())) return;
+		// With the Dragonborn as the traveller, not before Minecraft's player wears his body (owner, November 24).
+		if (!readyplayer2.minecraft.client.dragonborn.DragonbornMode.bodyReady()) return;
 		JsonObject ready = new JsonObject();
 		ready.addProperty("type", "ready");
 		// While the hub is not connected this keeps trying each tick, so a hub that connects later still hears it.

@@ -180,10 +180,16 @@ public final class BridgeClient {
 				// Minecraft's safe home is background mode (limbo dimension, no drawing, no sound).
 				boolean arrive = "arrive".equals(message.get("leg").getAsString());
 				String other = message.has("other") ? name(message.get("other").getAsString()) : "another world";
+				// Launcher L2c: who travels. Set before background mode goes off, so the Dragonborn's body is on first.
+				if (message.has("character") && !message.get("character").isJsonNull())
+					readyplayer2.minecraft.client.dragonborn.DragonbornMode.setTraveller(message.get("character").getAsString());
 				runCommand("rp2 background " + (arrive ? "off" : "on"));
 				if (arrive) TripFocus.arrived();  // take the mouse once the window is in front (launcher L2c fix)
 				chat(arrive ? "Arriving from " + other + "." : "Leaving for " + other + ".");
 			}
+			// Launcher L2c follow-up: who travels, sent when Minecraft connects and when the character changes.
+			case "traveller" -> readyplayer2.minecraft.client.dragonborn.DragonbornMode.setTraveller(
+					message.has("character") && !message.get("character").isJsonNull() ? message.get("character").getAsString() : "");
 			case "background" -> runCommand("rp2 background " + (message.get("on").getAsBoolean() ? "on" : "off"));
 			case "travel" -> chat(name(from) + " asked Minecraft to travel; Minecraft has no safe home yet (background mode stands in: /rp2 background on).");
 			case "error" -> chat("Hub: " + message.get("text").getAsString());
