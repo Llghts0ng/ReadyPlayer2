@@ -36,7 +36,10 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- All step 5 branches up to `dragonborn-combat` merged into `main` (owner, November 23); next: prototype 3 research (branch `prototype-3-research`).
+- All step 5 branches up to `dragonborn-combat` merged into `main` (owner, November 23).
+- **Prototype 3 (choose the Skyrim multiplayer layer):** research done (`docs/research/skyrim-multiplayer-layer.md`, branch
+  `prototype-3-research`). PROPOSED: v1 on Skyrim Together Reborn, SkyMP later; blocks and avatars through our own
+  coordinator. Waiting on the owner's decision; then test 1 (STR with our plugin on one PC).
 - Current versions: Skyrim plugin 1.0.2, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
