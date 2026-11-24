@@ -54,8 +54,8 @@ public partial class MainWindow : Window
         PlayAsButton.Click += (_, _) => PlayAsPicked();
         TogetherOn.Click += (_, _) => ChangeSettings(() => settings.SkyrimTogether = true);
         TogetherOff.Click += (_, _) => ChangeSettings(() => settings.SkyrimTogether = false);
-        StartSkyrim.Click += (_, _) => games["skyrim"].Start(settings);
-        StartMinecraft.Click += (_, _) => games["minecraft"].Start(settings);
+        StartSkyrim.Click += (_, _) => StartFromCard("skyrim");
+        StartMinecraft.Click += (_, _) => StartFromCard("minecraft");
         CommandBox.KeyDown += OnCommandKey;
 
         // Twice a second: new log lines, and the starting games' clocks.
@@ -227,6 +227,7 @@ public partial class MainWindow : Window
     {
         if (Picked() is not { } character || SaveOf(character) is not { } save) return;
         ShowScreen(PlayScreen);
+        SetTraveller(character.Game);
         if (character.Game == "skyrim")
         {
             log.Write($"Playing as the Dragonborn {character.Name}; picked save: {save.Start} ({save.Name}, {save.Detail}).");
@@ -242,10 +243,40 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Who travels on trips (launcher L2c): the character played, by their home game.</summary>
+    private void SetTraveller(string homeGame)
+    {
+        bridge.Hub.Character = homeGame == "skyrim" ? "dragonborn" : "steve";
+        log.Write($"Trips take {(homeGame == "skyrim" ? "the Dragonborn into Minecraft" : "Steve into Skyrim")} (no J or Y needed).");
+    }
+
+    /// <summary>
+    /// START on a game's card, a test tool while a trip still needs both games running (launcher plan, L1): the game opens
+    /// a world straight away, so a trip can follow. Skyrim opens the last picked Dragonborn's picked save as the world to
+    /// visit, Minecraft Steve's picked world. (Find World, step L3, replaces this choice.)
+    /// </summary>
+    private void StartFromCard(string game)
+    {
+        if (characters.Count == 0) characters = Characters.FindAll(log);
+        var inGame = characters.Where(c => c.Game == game).ToList();
+        var character = (game == "skyrim" ? inGame.FirstOrDefault(c => c.Id == settings.SkyrimCharacter) : null) ?? inGame.FirstOrDefault();
+        var save = character != null ? SaveOf(character) : null;
+        if (game == "skyrim")
+        {
+            _ = bridge.Hub.SetStart("skyrim", save == null ? null
+                : new System.Text.Json.Nodes.JsonObject { ["type"] = "start", ["save"] = save.Start });
+            log.Write(save == null ? "No Skyrim save found; Skyrim opens at its menu."
+                : $"Skyrim opens {character!.Name}'s save {save.Start} ({save.Name}) as the world to visit.");
+            games["skyrim"].Start(settings);
+        }
+        else games["minecraft"].Start(settings, save?.Start);
+    }
+
     /// <summary>The + card: the game starts at its own menu, where a new character or world is made (for now).</summary>
     private void StartNew(string game)
     {
         ShowScreen(PlayScreen);
+        SetTraveller(game);
         _ = bridge.Hub.SetStart(game, null);  // no save to load: the game stays at its menu
         log.Write(game == "skyrim"
             ? "New Dragonborn: Skyrim starts at its menu; pick New there. Back on the character screen they show up after their first save."

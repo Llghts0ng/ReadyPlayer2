@@ -41,7 +41,7 @@ second connection with the same name replaces the first.
 | --- | --- | --- | --- |
 | `hello` | adapter to hub | `game`, `adapter_version`, `protocol` (`"0.2"`), `pid` (the game's process id, optional) | "This is the Skyrim adapter, version 0.8." The hub uses `pid` to find the game's window |
 | `portal` | adapter to hub | `destination` (a game) | The player walked into a portal leading to that game; the hub runs the trip (below) |
-| `trip` | hub to a game | `leg`: `arrive` or `depart`; `other` (the game on the other end) | Arrive: get the character ready to play. Depart: send the character to the safe home |
+| `trip` | hub to a game | `leg`: `arrive` or `depart`; `other` (the game on the other end); `character` (since launcher L2c: `dragonborn` or `steve`, who travels; optional) | Arrive: get the character ready to play. Depart: send the character to the safe home. With `character`, Skyrim also takes the Dragonborn onto Minecraft's terrain when he leaves (as J does) and shows Steve when he arrives (as Y does) |
 | `welcome` | hub to adapter | `hub_version`, `peers` (list of games already connected) | The hub accepted the connection |
 | `start` | hub to adapter | `save` (Skyrim: a save name without `.ess`) | Launcher L2b: how to start, sent right after `welcome` when the launcher picked a save. Skyrim loads it once its main menu is up. Minecraft gets its world as a start option instead (quick-play) |
 | `ready` | adapter to hub | none | Launcher L2b: the player is in the world and can move (`launcher-adapter.md`, section 4). Sent once per world loaded |

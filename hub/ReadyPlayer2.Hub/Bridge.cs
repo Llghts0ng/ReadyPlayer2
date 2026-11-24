@@ -90,6 +90,12 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
     /// <summary>A game said it is ready: the player is in the world and can move (launcher L2b). Raised on a background thread.</summary>
     public event Action<string>? GameReady;
 
+    /// <summary>
+    /// Who travels: "dragonborn" or "steve", picked on the character screen (launcher L2c). Sent with every trip leg, so
+    /// each game knows whether its own character leaves or a visitor arrives. Null: nobody picked (step 4a behaviour).
+    /// </summary>
+    public string? Character { get; set; }
+
     public bool IsConnected(string game) => games.ContainsKey(game);
 
     /// <summary>
@@ -231,11 +237,11 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
         await tripGate.WaitAsync();
         try
         {
-            log.Write($"TRIP {from} -> {destination}");
+            log.Write($"TRIP {from} -> {destination}{(Character != null ? $" with {Character}" : "")}");
             // The destination gets ready first, so the player never arrives in a game still in background mode.
-            await target.Send(new JsonObject { ["type"] = "trip", ["from"] = "hub", ["leg"] = "arrive", ["other"] = from });
+            await target.Send(new JsonObject { ["type"] = "trip", ["from"] = "hub", ["leg"] = "arrive", ["other"] = from, ["character"] = Character });
             if (games.TryGetValue(from, out var source))
-                await source.Send(new JsonObject { ["type"] = "trip", ["from"] = "hub", ["leg"] = "depart", ["other"] = destination });
+                await source.Send(new JsonObject { ["type"] = "trip", ["from"] = "hub", ["leg"] = "depart", ["other"] = destination, ["character"] = Character });
             // Give the game being left a moment to enter background mode before it loses focus, so
             // Minecraft does not open its pause menu (which would pause a single-player world).
             await Task.Delay(TimeSpan.FromMilliseconds(500));

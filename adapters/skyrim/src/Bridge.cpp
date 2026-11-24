@@ -11,7 +11,9 @@
 #include <nlohmann/json.hpp>
 
 #include "Bridge.h"
+#include "AvatarRender.h"
 #include "LauncherStart.h"
+#include "McBlockCollision.h"
 #include "Travel.h"
 
 namespace Bridge
@@ -92,16 +94,29 @@ namespace Bridge
 				SKSE::GetTaskInterface()->AddTask([direction, from] { HandleTravel(direction, from); });
 			} else if (type == "trip") {
 				// Skyrim's safe home is the holding cell: depart = go there, arrive = come back.
+				// Launcher L2c: "character" is who travels, picked in the launcher. The Dragonborn lives here: leaving takes him
+				// onto Minecraft's terrain (as J does), arriving brings him home. Steve visits: arriving shows him in place
+				// of Skyrim's character (as Y does), leaving hides him and parks that character in the holding cell.
+				// No character (an older hub): the holding cell only, as in step 4a.
 				const bool arrive = message.value("leg", "") == "arrive";
 				const auto other = Name(message.value("other", "another world"));
-				SKSE::GetTaskInterface()->AddTask([arrive, other] {
+				const auto character = message.value("character", "");
+				SKSE::GetTaskInterface()->AddTask([arrive, other, character] {
 					auto* player = RE::PlayerCharacter::GetSingleton();
 					if (!player || !player->GetParentCell()) {
 						SKSE::log::info("Bridge: trip leg ignored, no game is loaded");
 						return;
 					}
-					SKSE::log::info("Bridge: trip, {} {}", arrive ? "arriving from" : "leaving for", other);
-					if (arrive && Travel::IsAway()) Travel::Return();
+					SKSE::log::info("Bridge: trip with {}, {} {}", character.empty() ? "no character named" : character,
+						arrive ? "arriving from" : "leaving for", other);
+					if (character == "dragonborn") {
+						if (arrive && Travel::IsAway()) Travel::Return();
+						McBlockCollision::SetVisiting(!arrive);
+					} else if (character == "steve") {
+						if (arrive && Travel::IsAway()) Travel::Return();
+						AvatarRender::SetSteveShown(arrive);
+						if (!arrive && !Travel::IsAway()) Travel::Depart();
+					} else if (arrive && Travel::IsAway()) Travel::Return();
 					else if (!arrive && !Travel::IsAway()) Travel::Depart();
 				});
 				Notify(arrive ? "Arriving from " + other + "." : "Leaving for " + other + ".");

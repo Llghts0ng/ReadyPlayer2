@@ -31,7 +31,7 @@
     { "if": { "properties": { "type": { "const": "portal" } } },
       "then": { "required": ["destination"], "properties": { "destination": { "$ref": "#/$defs/game" } } } },
     { "if": { "properties": { "type": { "const": "trip" } } },
-      "then": { "required": ["leg", "other"], "properties": { "leg": { "enum": ["arrive", "depart"] }, "other": { "$ref": "#/$defs/game" } } } }
+      "then": { "required": ["leg", "other"], "properties": { "leg": { "enum": ["arrive", "depart"] }, "other": { "$ref": "#/$defs/game" }, "character": { "enum": ["dragonborn", "steve"] } } } }
   ],
   "$defs": {
     "game": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },

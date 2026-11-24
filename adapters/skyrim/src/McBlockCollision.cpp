@@ -1245,6 +1245,17 @@ namespace McBlockCollision
 
 	bool BoxesVisible() { return gBoxesVisible; }
 
+	void SetVisiting(bool a_visiting)
+	{
+		// Launcher L2c: a trip with the Dragonborn does what J does. A press is queued only when it changes something.
+		if (a_visiting == Visiting()) return;
+		SKSE::log::info("Minecraft terrain: {} (trip with the Dragonborn, launcher L2c)", a_visiting ? "going onto Minecraft's terrain" : "coming home");
+		++gJPresses;
+		QueueFrame();
+	}
+
+	bool Visiting() { return gState != State::kIdle; }
+
 	void PublishVisit()
 	{
 		AvatarLink::DragonVisit v;

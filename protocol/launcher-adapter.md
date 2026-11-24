@@ -46,9 +46,14 @@ what the launcher's trip-time measurement ends on.
 - Skyrim (`LauncherStart.cpp`): after a load or a new game, no loading or main menu is open, the player's 3D is loaded,
   and their cell is attached.
 
-## 5. Launch as the world you are in, or in background mode (L2c and L5)
+## 5. Launch as the world you are in, or in background mode (L2c built; L5)
 
 The game being visited starts with the visiting character (no J or Y test keys): the launcher passes who is coming.
+L2c: every `trip` leg carries `character` (`dragonborn` or `steve`, from the character screen; `bridge.md`). Skyrim,
+leaving with the Dragonborn, takes him onto Minecraft's terrain (as J does) and back on arrival; with Steve arriving, it
+shows him in place of its own character (as Y does), and on leaving hides him and parks its character in the holding
+cell. Minecraft needs no change: its player follows the visiting Dragonborn already, and background mode covers Steve's
+trips. Until Find World (L3), the other game's START button opens the last picked Skyrim save or Steve's picked world.
 Background mode (sound off, low frame rate) is what our Skyrim plugin already does when it is not the front window.
 
 ## 6. Servers and joining (L3, L4)
