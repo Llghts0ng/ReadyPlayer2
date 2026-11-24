@@ -89,7 +89,9 @@ Step 5 (avatar rendering):
     to the hitboxes, E as Minecraft's Use, the bar empties on death, no "Talk" on mobs. Open, later (owner): the bow is still
     buggy in some other way (drawing and holding work since 0.99, owner; TEMPORARY mouse and attack-state logs stay); stagger in Minecraft (asked the owner, no answer yet).
     6d-3 built (plugin 1.0.0, link 29): mob hits on him through Skyrim's hit code, his death the Minecraft way. Owner's
-    test (November 23): dying ended the visit (the terrain's old "he died" check saw his kneel as death); 1.0.1 fixes it, test waiting.
+    test (November 23): dying ended the visit. 1.0.1 (terrain check skips his kneel) did not fix it: Skyrim really killed
+    him (life state Dying, then Dead), as the actor's own essential flag is only a copy. 1.0.2 sets the base record's
+    essential flag (what Papyrus SetEssential does; UNVERIFIED that this makes the player kneel); test waiting.
     `docs/research/dragonborn-combat-in-minecraft.md` (branch `dragonborn-combat`).
     (combat recommended). Open: typed text in menus; Skyrim's menu sounds
     wait in its stopped audio engine and all play when Skyrim comes to the front (to settle when its sounds play in
@@ -133,8 +135,8 @@ Waiting on the owner:
 Most important first. Tick a line when the owner has reported, then move it to the history file. Full background for each
 is in the history file's session entries.
 
-1. [ ] **6d-3, mob attacks on him and his death (plugin 1.0.1, link 29):** 1.0.0 test: dying ended the visit (fixed in
-   1.0.1; did (a) to (d) look right?). RP2 1, 2, 3; a survival world, J. (a) Let a
+1. [ ] **6d-3, mob attacks on him and his death (plugin 1.0.2, link 29):** dying ended the visit in 1.0.0 and 1.0.1
+   (1.0.2 should fix it; did (a) to (d) look right?). RP2 1, 2, 3; a survival world, J. (a) Let a
    zombie hit him: his Skyrim health bar drops. (b) Hold block (right click) facing it: less damage; from behind: full.
    (c) Heavier armour: less damage. (d) A skeleton's arrows; a creeper (`/summon creeper ~3 ~ ~`). (e) Let him die: he
    kneels, Minecraft's death screen and chat message; click Respawn: he appears at the world spawn after a short hold and

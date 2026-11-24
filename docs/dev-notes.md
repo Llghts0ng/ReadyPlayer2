@@ -297,6 +297,8 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
 51. **`Actor::IsDead()` is true for an essential player who is down (1.0.1):** with essential on, his kneel still counts as
     dead, so any "he died, end the visit" check must skip while `McMobs::Dead()` or `IsBleedingOut()` (the old check in
     `McBlockCollision` ended the visit the moment Minecraft's death began). Search for `IsDead()` before adding death logic.
+    Setting only the actor's boolFlags kEssential does NOT stop the player's death (1.0.1: life state Dying, then Dead);
+    set the base record's flag (`TESNPC` actorBaseFlags kEssential, as Papyrus `ActorBase.SetEssential`) (1.0.2).
 
 ## Ways to check work without the owner
 

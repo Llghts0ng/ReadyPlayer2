@@ -290,12 +290,29 @@ namespace McMobs
 
 		void SetEssential(RE::PlayerCharacter* a_player, bool a_on)
 		{
-			if (a_on == gEssentialSet) return;
-			auto& flags = a_player->GetActorRuntimeData().boolFlags;
-			if (a_on) flags.set(RE::Actor::BOOL_FLAGS::kEssential);
-			else flags.reset(RE::Actor::BOOL_FLAGS::kEssential);
+			if (a_on == gEssentialSet) {
+				if (a_on) a_player->GetActorRuntimeData().boolFlags.set(RE::Actor::BOOL_FLAGS::kEssential);  // Skyrim may recompute it
+				return;
+			}
+			// 1.0.2 (owner's test of 1.0.1: life state went Dying, then Dead): the actor's own flag is only a copy that Skyrim
+			// recomputes from the base record, so it did not stop his death. The base record's flag is what Papyrus
+			// ActorBase.SetEssential sets (death-alternative mods make the player kneel this way); its old value is put back.
+			static bool baseWasEssential = false;
+			auto*       base = a_player->GetActorBase();
+			auto&       flags = a_player->GetActorRuntimeData().boolFlags;
+			if (a_on) {
+				if (base) {
+					baseWasEssential = base->IsEssential();
+					base->actorData.actorBaseFlags.set(RE::ACTOR_BASE_DATA::Flag::kEssential);
+				}
+				flags.set(RE::Actor::BOOL_FLAGS::kEssential);
+			} else {
+				if (base && !baseWasEssential) base->actorData.actorBaseFlags.reset(RE::ACTOR_BASE_DATA::Flag::kEssential);
+				flags.reset(RE::Actor::BOOL_FLAGS::kEssential);
+			}
 			gEssentialSet = a_on;
-			SKSE::log::info("Minecraft mobs: Skyrim's own death {} (essential {})", a_on ? "off while he visits" : "back", a_on ? "on" : "off");
+			SKSE::log::info("Minecraft mobs: Skyrim's own death {} (essential {}; base record essential before: {})", a_on ? "off while he visits" : "back",
+				a_on ? "on" : "off", baseWasEssential);
 		}
 
 		RE::Actor* StandInActor(std::int32_t a_mobId)
@@ -402,8 +419,10 @@ namespace McMobs
 			gDead = true;
 			gDeadFor = 0.0f;
 			AvatarLink::PushInput(AvatarLink::InputType::kDragonDied, cause, killer);
-			SKSE::log::info("Minecraft mobs: his health ran out ({}, killed by {}): Minecraft's death and respawn run now; he kneels until Minecraft's player lives again{}",
-				HurtName(cause), MobName(killer), a_player->AsActorState()->IsBleedingOut() ? " (Skyrim's bleedout)" : "");
+			SKSE::log::info("Minecraft mobs: his health ran out ({}, killed by {}): Minecraft's death and respawn run now; he kneels until Minecraft's player lives again{} "
+				"(life state {}, essential {})",
+				HurtName(cause), MobName(killer), a_player->AsActorState()->IsBleedingOut() ? " (Skyrim's bleedout)" : "",
+				static_cast<int>(a_player->AsActorState()->GetLifeState()), a_player->IsEssential());
 		}
 
 		// Step 6d-3, each frame of the visit: Minecraft's events, then whether his health has run out.
