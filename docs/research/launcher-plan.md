@@ -72,11 +72,11 @@ with no heads or faces; clicking a circle shows that game's characters and their
      world's icon, name and date); it scrolls when there are many.
 4. **Bottom corners:** BACK on the left, PLAY on the right, as now. The screen opens with the last played game chosen.
 5. **The character picture** on a character card (sample first, principle 14; read at runtime from the player's files):
-   Steve: his skin's face, big and pixel sharp; Dragonborn: their newest save's picture for now, later perhaps a portrait
-   drawn by the importer from their own model (question below). The no-heads rule is for the game circles.
+   Steve: his skin's face, big and pixel sharp; Dragonborn: their newest save's picture (DECIDED), later perhaps a portrait
+   drawn by the importer from their own model. The no-heads rule is for the game circles.
 
-Question for the owner (can wait until building): the Dragonborn's character picture: their newest save's picture
-(simple; a scene), or a portrait of their face made by our importer from their model (a flat picture, more work)?
+Dragonborn character picture: their newest save's picture for now (DECIDED, owner, November 23: "we'll do newest
+save for now"); a portrait made by the importer stays a later option.
 
 ## Which games run (DECIDED)
 
