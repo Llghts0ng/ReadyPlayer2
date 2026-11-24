@@ -181,6 +181,7 @@ public final class BridgeClient {
 				boolean arrive = "arrive".equals(message.get("leg").getAsString());
 				String other = message.has("other") ? name(message.get("other").getAsString()) : "another world";
 				runCommand("rp2 background " + (arrive ? "off" : "on"));
+				if (arrive) TripFocus.arrived();  // take the mouse once the window is in front (launcher L2c fix)
 				chat(arrive ? "Arriving from " + other + "." : "Leaving for " + other + ".");
 			}
 			case "background" -> runCommand("rp2 background " + (message.get("on").getAsBoolean() ? "on" : "off"));
