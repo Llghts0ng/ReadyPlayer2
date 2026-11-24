@@ -294,6 +294,9 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     any new Minecraft-to-Skyrim event must be passed on there (`McMobs::QueueEvent`). A Minecraft mixin applies when its
     target class first loads: the title-screen startup check does not prove a mixin on `Player` or other world classes;
     `gradlew runClientGameTest` (opens a world) does.
+51. **`Actor::IsDead()` is true for an essential player who is down (1.0.1):** with essential on, his kneel still counts as
+    dead, so any "he died, end the visit" check must skip while `McMobs::Dead()` or `IsBleedingOut()` (the old check in
+    `McBlockCollision` ended the visit the moment Minecraft's death began). Search for `IsDead()` before adding death logic.
 
 ## Ways to check work without the owner
 

@@ -1010,8 +1010,19 @@ namespace McBlockCollision
 				{
 					// He died or a save was loaded (owner's test of 0.37: Skyrim's fall damage killed him and Skyrim reloaded the save;
 					// the put-back below then pushed him around Skyrim's own world): the visit ends.
-					if (a_player->IsDead() || a_player->GetParentCell() != SpaceCell()) {
-						SKSE::log::warn("Minecraft terrain: he {}, so the visit ends", a_player->IsDead() ? "died" : "left the space (a save was loaded?)");
+					// Step 6d-3 fix (1.0.1; owner's test of 1.0.0: dying in Minecraft ended the visit): while McMobs runs Minecraft's
+					// death he is essential and kneels, and IsDead() counts that as dead; only a real Skyrim death ends the visit now.
+					const auto life = a_player->AsActorState()->GetLifeState();
+					const bool reallyDead = a_player->IsDead() && !McMobs::Dead() && !a_player->AsActorState()->IsBleedingOut();
+					if (a_player->IsDead() && !reallyDead) {
+						static bool logged = false;
+						if (!logged) {
+							logged = true;
+							SKSE::log::info("Minecraft terrain: he is down (life state {}) while Minecraft's death runs; the visit goes on", static_cast<int>(life));
+						}
+					}
+					if (reallyDead || a_player->GetParentCell() != SpaceCell()) {
+						SKSE::log::warn("Minecraft terrain: he {}, so the visit ends", reallyDead ? fmt::format("died (life state {})", static_cast<int>(life)) : "left the space (a save was loaded?)");
 						End(a_player);
 						break;
 					}
