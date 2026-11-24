@@ -832,7 +832,8 @@ float4 PSMain(float4 pos : SV_Position) : SV_Target {
 				const std::string menu(name.c_str());
 				if (reported.contains(menu)) continue;
 				reported.insert(menu);
-				if (table[0x26] == gDisplay || table[0x26] == gDisplayAddress) {
+				// Our own function counts too: under Skyrim Together the table entry is ours (1.0.4).
+				if (table[0x26] == gDisplay || table[0x26] == gDisplayAddress || table[0x26] == reinterpret_cast<void*>(&HookedDisplay)) {
 					SKSE::log::info("Skyrim interface: menu {} is caught", menu);
 				} else {
 					SKSE::log::warn("Skyrim interface: menu {} draws with another function ({:X}); it is missing from Minecraft's picture",

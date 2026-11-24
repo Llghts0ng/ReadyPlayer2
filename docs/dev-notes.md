@@ -307,7 +307,9 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     death system makes the player essential on the base record (our McMobs log said "base record essential before: true").
     Detours fails with error 8 on functions inside Skyrim's code under STR (no free memory within 2 GB for its trampoline);
     hooks in DLLs (user32, d3d11) still work. Inside Skyrim's code use a function-table entry (`REL::safe_write`) or call
-    sites with SKSE's trampoline (`write_call`), which is set up early.
+    sites with SKSE's trampoline (`write_call`), which is set up early. Under STR, Skyrim also reads the REAL keyboard and
+    mouse in the background, so keys handed over from Minecraft came twice (toggles undid themselves); DragonbornControls
+    skips Skyrim's own device reads while Minecraft drives (1.0.5).
 
 ## Ways to check work without the owner
 

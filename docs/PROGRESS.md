@@ -47,7 +47,9 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   now installed one by one with a log line each (one had failed). 1.0.3 test: he moves; no sprint or crouch; still no
   menus (Display() and the 3D item: Detours error 8, no free memory near Skyrim's code under STR). 1.0.4: Display() through
   the movies' function table, the 3D item at its call sites (SKSE trampoline), only when Detours fails; TEMPORARY log of
-  each key press with its Skyrim action. Retest waiting.
+  each key press with its Skyrim action. 1.0.4 test: HUD shows; Tab's menu closes at once, sprint and sneak stop after a
+  moment. Cause: under STR, Skyrim also reads the real keyboard in the background, so each key came twice. 1.0.5 skips
+  Skyrim's own keyboard and mouse reading while Minecraft drives. Retest waiting.
 - Current versions: Skyrim plugin 1.0.2, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
