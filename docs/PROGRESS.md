@@ -53,7 +53,9 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   to be working"): menus, sprint, sneak work; the magic menu's 3D spell shows, inventory items do not (the 3D item was
   caught at 2 call sites only); 1.0.6 also takes jumps to it and logs each place. Death during a visit: STR's death system
   (bleedout -> fade to black, Skyrim respawn after 5 s, knockdown, 10 s god mode) fights our Minecraft death; owner wants
-  to work out the multiplayer death rules (options in the session notes, history 119). Retest of 1.0.6 waiting.
+  to work out the multiplayer death rules. DECIDED (owner): option A with a ragdoll (master design 4.12 item 11). 1.0.7:
+  HandleHealthDamage holds his health at 1 during visits, then a ragdoll (KnockExplosion, force 0) that does not get up
+  until Minecraft respawns him (InitiateGetUpPackage held). Retest of 1.0.7 waiting (death and inventory items).
 - Current versions: Skyrim plugin 1.0.2, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
@@ -154,8 +156,8 @@ is in the history file's session entries.
 
 0. [ ] **Prototype 3, test 1: Skyrim Together with our plugin (one PC).** RP2 1, RP2 2, then "RP2 3T" (not RP2 3): a
    server window and Skyrim Together's launcher open, then Skyrim. Load a save; Right Ctrl (or F2) opens its menu; connect
-   to 127.0.0.1. Then our usual checks: J (Dragonborn visit) and back, Y and `/bridge portal skyrim` (Steve trip). Say what
-   breaks; screenshots of any error box.
+   to 127.0.0.1. Then J: inventory (I) shows the turning 3D item in Minecraft; let mobs kill him: he falls as a ragdoll and
+   stays down, no black screen; Respawn: he gets up at the spawn and moves. Say what breaks.
 1. [ ] **6d-3, mob attacks on him and his death (plugin 1.0.2, link 29):** (a), (d), (e) PASSED (owner,
    November 23, 1.0.2). (b) block, (c) armour, (f) bed: polish later (owner); test lines kept below. RP2 1, 2, 3; a survival world, J. (a) Let a
    zombie hit him: his Skyrim health bar drops. (b) Hold block (right click) facing it: less damage; from behind: full.
