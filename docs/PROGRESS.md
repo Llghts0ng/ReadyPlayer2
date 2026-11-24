@@ -25,7 +25,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   carry the picked character; Skyrim does J (Dragonborn leaving) or Y (Steve arriving) by itself; the other game's START
   opens a world straight away. Fixed after the test: Minecraft takes the mouse itself when a trip arrives (it needed a
   click; mod 0.3.2; PASSED, owner: "fixed"). The Dragonborn's body now goes on in Minecraft by itself before "ready"
-  (bridge message `traveller`; launcher 0.3.5, mod 0.3.3; PASSED, owner, November 24). **L2 is finished.** **Merged into `main` (owner, November 24). Next: L3 (Find World: host and join).**
+  (bridge message `traveller`; launcher 0.3.5, mod 0.3.3; PASSED, owner, November 24). **L2 is finished.** **Merged into `main` (owner, November 24).** **L3 (Find World) planned (Claude Code working on it, branch `launcher-l3`):** split into L3a to L3d, questions A to C for the owner (launcher plan, "L3 plan").
 
 Where the rest stands:
 - **Step 5, avatar rendering:** Steve in Skyrim and the Dragonborn in Minecraft both work on the shared method (DECIDED,
@@ -38,7 +38,7 @@ Where the rest stands:
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session;
   many Dragonborns and Steves, each a separate character. J and Y are test tools only.
 - **Checking (owner, November 20):** build only the part that changed; run `scripts\check-all.ps1` only with a reason.
-- Current versions: launcher and hub 0.3.5, Skyrim plugin 1.0.11 (1.0.13 on branch `dragonborn-smooth-visit`), avatar link 29, Minecraft mod 0.3.3 (0.3.5 on branch `dragonborn-smooth-visit`, same code) (Minecraft 26.3; test
+- Current versions: launcher and hub 0.3.5, Skyrim plugin 1.0.13, avatar link 29, Minecraft mod 0.3.5 (Minecraft 26.3; test
   client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done earlier (details in `docs/history/2026-11.md`): Phase 0, Phase 1 (tagged `prototype-1`), Phase 1b, steps 1 to 4a, and
@@ -72,11 +72,6 @@ Step 5 (avatar rendering):
   stopped audio engine and all play when Skyrim comes to the front; TEMPORARY raw-data dump still written (5d-6a).
   6d-3 polish: (b) block, (c) armour, (f) bed (test 1). Spell crash (J with a spell readied): dropped unless it happens
   again; Crash Logger stays in the test copy (`third_party/crashlogger.md`).
-- [ ] **The Dragonborn looks low frame rate in Minecraft (owner, November 24; Claude Code working on this, branch `dragonborn-smooth-visit`).** Plugin 1.0.12 (Windows' background throttling off during a visit): still choppy; its log: behind Minecraft ~21 fps with 30 ms of each 47 ms frame in Present (even in front only ~35 fps). Plugin 1.0.13 (vsync off during a visit while Skyrim is behind): PASSED, owner: "that pretty much fixed it"; ~57 fps behind, 0.1 ms in Present. Left: choppy only when falling fast after a jump (Skyrim's ~57 positions a second shown in Minecraft's ~120 frames). Mod 0.3.4 blended his place and the camera place between Skyrim's last two frames: owner, "that looks crazy when i drag my camera everything gets tracers"; reverted in mod 0.3.5. The fast-fall stepping stays for now (owner: "it is fine for now"). Minecraft log: drawn at about 120 fps, but
-  only about 21 new poses a second from Skyrim; Skyrim's log: 211 poses in 10 s, so Skyrim itself runs about 21 fps behind
-  Minecraft's window (its own 10 fps cap is already lifted while Minecraft wants his pose). Proposed: (1) find what slows
-  Skyrim behind a window (Windows 11 power throttling of background processes is the first suspect, UNVERIFIED) and opt
-  out during a visit; (2) Minecraft blends between Skyrim's last two poses and places, so he stays smooth at any Skyrim rate.
 - [ ] **Shaders (branch `minecraft-shaders`; `third_party/iris-sodium.md`):** he is smooth, shaded and has a shadow
   (passed). Next: make him lit realistically (check for a darkness bug, then his Skyrim normal and shine maps as labPBR;
   PROPOSED). Steve's first-person hand does not show in Skyrim with shaders (bug, noted).

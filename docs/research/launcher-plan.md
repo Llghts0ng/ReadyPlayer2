@@ -161,8 +161,37 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
   world (quick-play); built November 23, waiting for the owner's test. **L2b** Skyrim loading the picked Dragonborn's
   newest save by itself, and both games saying "ready" (in the world, able to move). **L2c** trips with the picked
   character instead of J and Y.
+- **L3 plan (PROPOSED, Claude Code, November 24, 2026; questions for the owner below).** Master design section 5, phase 1
+  (DECIDED): no central server; the host's launcher runs the session and friends join by IP address (invite codes need
+  the rendezvous service, phase 2, later). Split into:
+  - **L3a. Find World screen and the session.** After the character screen: HOST (start a session; the screen shows the
+    address friends type) or JOIN (type a friend's address). The joining launcher connects to the host's launcher on the
+    home network and gets the session's worlds and their server addresses (a new small "session" message set, written
+    into `protocol/`). On one PC the player joins their own session at 127.0.0.1.
+  - **L3b. Skyrim connects by itself** to the session's Skyrim Together server (method: question A).
+  - **L3c. Minecraft joins by itself**: the host's world is served to the network (question B); joiners start Minecraft
+    with its own quick-play option `--quickPlayMultiplayer <address>`. Minecraft's Multiplayer button is hidden.
+  - **L3d. Hide Skyrim Together's connect screen; home-network test** with a second PC, then prototype 3's two-player
+    test when a friend can join.
+- **Skyrim Together's connecting, from its source (master branch, read November 24, 2026):** the menu's Connect button
+  sends a "connect" event (host, port, password) from its web interface to `OverlayClient::ProcessConnectMessage`, which
+  queues `World::Get().GetTransport().Connect("ip:port")` (port 10578 by default). Its launcher reads only `-r` and
+  `--exePath`; the client reads no command line, setting or environment variable, and exports nothing a plugin could call
+  (UNVERIFIED for its console-command and Papyrus services, not read). The player's name sent to the server is the
+  character's own name. Licence GPLv3 or later (its launcher part LGPLv2).
 - **L3. Find World: host and join** on one PC, then a home network. Skyrim's automatic connect (see above); the games' own
   multiplayer menus hidden; prototype 3's two-player test when a friend can join.
+  **Questions for the owner before building L3:**
+  - A. How Skyrim connects by itself: (1, recommended) a small `--connect <address>` option added to Skyrim Together in
+    our own copy of its source (GPL allows it), offered to its project so it can become part of Skyrim Together itself;
+    the cleanest and most robust, but we must build Skyrim Together ourselves and, until they accept it, players use our
+    build. (2) Change Skyrim Together's installed interface files on the player's PC so its menu connects by itself
+    when the launcher asks; no rebuild, but every Skyrim Together update can undo or break it. (3) Our plugin calls
+    Skyrim Together's connect function by finding it in memory; no rebuild, but the most fragile.
+  - B. Minecraft hosting in L3: (1, recommended) our mod opens the host's world to the network itself (Minecraft's own
+    "Open to LAN", on a fixed port), enough for testing now; the dedicated Minecraft server started on demand stays in
+    L4. (2) Build the dedicated server now.
+  - C. Joining in L3 by typing the host's IP address (recommended; invite codes come with the rendezvous service, phase 2).
 - **L4. Minecraft for real players** through Prism Launcher; a Minecraft server with our mod, started on demand.
 - **L5. Travel overlay and loading screen**, drawn inside the games (section above), then **L6. Setup and checks** (find games, make
   the Skyrim 1.6.1170 copy, install SKSE, Address Library, Skyrim Together, Fabric and our mod; warn when an update
