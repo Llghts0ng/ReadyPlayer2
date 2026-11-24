@@ -57,7 +57,7 @@ the Dragonborn into Minecraft, Y shows Steve in Skyrim). The launcher replaces a
   world without menus, and report "ready" only when the player can move (which ends the loading screen). Written as `protocol/launcher-adapter.md` in L2.
 - **Settings and characters:** small JSON files in `%LOCALAPPDATA%\ReadyPlayer2\`.
 
-## The travel overlay: drawn inside the games (owner's idea, November 23, 2026; Claude Code recommends it; awaiting the owner's yes)
+## The travel overlay: drawn inside the games (DECIDED, owner, November 23, 2026)
 
 The launcher draws its menu and the loading screen into a picture and the game in front lays it over its own frame, as
 Skyrim already does with Minecraft's HUD and Minecraft with Skyrim's menus (game criterion 11.4 item 11). Keys and mouse
@@ -98,6 +98,6 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
 - **L3. Find World: host and join** on one PC, then a home network. Skyrim's automatic connect (see above); the games' own
   multiplayer menus hidden; prototype 3's two-player test when a friend can join.
 - **L4. Minecraft for real players** through Prism Launcher; a Minecraft server with our mod, started on demand.
-- **L5. Travel overlay and loading screen** (the four conditions above), then **L6. Setup and checks** (find games, make
+- **L5. Travel overlay and loading screen**, drawn inside the games (section above), then **L6. Setup and checks** (find games, make
   the Skyrim 1.6.1170 copy, install SKSE, Address Library, Skyrim Together, Fabric and our mod; warn when an update
   breaks something).
