@@ -337,6 +337,9 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     Skyrim's window was hidden behind Minecraft's (~21 fps); presenting with sync interval 0 while visiting and behind
     gave ~57 fps (plugin 1.0.13). Opting out of Windows' power and timer throttling (1.0.12) did not help by itself but
     stays. The "Visit speed" line in Skyrim's log (every 10 s during a visit) shows fps and time in Present.
+    **Do not blend his place or the camera place in Minecraft** (mod 0.3.4, `VisitSmoothing`, reverted in 0.3.5): with the
+    camera direction unblended but its place blended, dragging the camera left "tracers" on everything (owner, November
+    24). A future fix for fast falls must keep place and direction from the same Skyrim frame.
 
 ## Ways to check work without the owner
 
