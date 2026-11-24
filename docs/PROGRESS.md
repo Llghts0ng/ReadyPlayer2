@@ -24,20 +24,20 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   Steve's appearance file from what Minecraft draws (own skin, armour with trims and dye, held items, shield, cape; hurt
   flash as a pose flag).
 - **5d-5c passed (owner, November 18: Steve in Skyrim "worked"):** the old Steve (streamed body triangles) and the N key
-  are removed. Branch `dragonborn-ground-check` (5d-5c plus 5d-0) is tested and ready for the owner to merge.
+  are removed.
 - **Dragonborn on Minecraft blocks (5d-0) passed with real collision objects** (owner, November 18: "It worked this
   time"; option A DECIDED). **Now:** 5d-7a to 5d-7c passed, with smooth walking and jumping from Minecraft's window and
   long walks (re-centring). **Water (5d-8) done for now (owner, November 19: "pretty good for now"):** one big invisible swim piece
   (512 x 512 blocks, 384 deep) in the middle of the space, which re-centres him within 150 blocks, so he never crosses
   a join (every join cost Skyrim a frame of water; record: `docs/research/minecraft-water-swim-gaps-summary.md`).
-  Branch `minecraft-terrain` (5d-7, 5d-8) is ready for the owner to merge; `dragonborn-real-character` (5d-6a, built on it) too. **Next (DECIDED, owner, November 19):**
+  **Next (DECIDED, owner, November 19):**
   finish the Dragonborn in Minecraft first: (1) his real character (race, face, armour, weapons; 5d-6), research first;
   (2) combat; (3) Skyrim's interface over Minecraft (sub-order PROPOSED). Then the Skyrim multiplayer layer (prototype 3). The visiting
   Dragonborn takes Skyrim's fall damage for now (DECIDED, owner, November 19). O24 stays open (owner).
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session
   (no switching mid-game); many Dragonborns and Steves, each a separate character. J and Y are test tools only.
-- Current versions: Skyrim plugin 1.0.0 (branch `dragonborn-combat`, from `minecraft-shaders`, from `inventory-3d-item`, from
-  `main`), avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
+- All step 5 branches up to `dragonborn-combat` merged into `main` (owner, November 23); next: prototype 3 research (branch `prototype-3-research`).
+- Current versions: Skyrim plugin 1.0.2, avatar link 29, Minecraft mod 0.3.0 (Minecraft 26.3; test client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done before step 5 (details in `docs/history/2026-11.md`): Phase 0 (setup), Phase 1 (Dragonborn's shout in Minecraft,
 tagged `prototype-1`), Phase 1b (both games in background mode), steps 1 to 3 (Steve blocks, safe home, bridge), step
