@@ -10,12 +10,19 @@ rem With the argument "together" (prototype 3, test 1): Skyrim Together Reborn's
 rem and Skyrim started through SkyrimTogether.exe (which loads SKSE and our plugin). Without it: its plugins off, as
 rem before. third_party/skyrim-together.md.
 rem The launcher (hub/ReadyPlayer2.Hub) runs this script in a hidden window with RP2_NOPAUSE=1: then it never waits for a key.
+rem Launcher L3b: "together <address>" also passes --connect <address> to Skyrim Together (our build connects by itself
+rem once the save is loaded; third_party/skyrim-together.md), and "together <address> noserver" (joining someone else's
+rem session) does not start a local Skyrim Together server.
 
 rem Windows' own find (Git's Unix find can come first on the path in some shells).
 set "FIND=%SystemRoot%\System32\find.exe"
 set "STR=C:\Games\Skyrim RP2\Data\SkyrimTogetherReborn"
 set "STATE=off"
 if /i "%~1"=="together" set "STATE=on"
+set "CONNECT="
+if not "%~2"=="" set "CONNECT=--connect %~2"
+set "SERVER=yes"
+if /i "%~3"=="noserver" set "SERVER=no"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0skyrim-together-plugins.ps1" -State %STATE%
 
 rem First copy the newest built plugin into the test copy (Skyrim is not running yet, so the file is free).
@@ -58,11 +65,14 @@ start "" /D "C:\Games\Skyrim RP2" "C:\Games\Skyrim RP2\skse64_loader.exe"
 exit /b 0
 
 :together
+if "%SERVER%"=="no" goto :togetherClient
 tasklist /FI "IMAGENAME eq SkyrimTogetherServer.exe" 2>nul | "%FIND%" /I "SkyrimTogetherServer.exe" >nul || (
   start "Skyrim Together server" /D "%STR%" "%STR%\SkyrimTogetherServer.exe"
   timeout /t 3 /nobreak >nul
 )
-start "" /D "%STR%" "%STR%\SkyrimTogether.exe" --exePath "C:\Games\Skyrim RP2\SkyrimSE.exe"
+:togetherClient
+if defined CONNECT echo Skyrim Together connects to %~2 once the save is loaded.
+start "" /D "%STR%" "%STR%\SkyrimTogether.exe" --exePath "C:\Games\Skyrim RP2\SkyrimSE.exe" %CONNECT%
 exit /b 0
 
 rem Succeeds (errorlevel 0) when steam.exe runs and a user is signed in (ActiveUser is not 0).

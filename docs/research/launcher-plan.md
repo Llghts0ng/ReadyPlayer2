@@ -168,7 +168,8 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     address friends type) or JOIN (type a friend's address). The joining launcher connects to the host's launcher on the
     home network and gets the session's worlds and their server addresses (a new small "session" message set, written
     into `protocol/`). On one PC the player joins their own session at 127.0.0.1.
-  - **L3b. Skyrim connects by itself** to the session's Skyrim Together server (method: question A).
+  - **L3b. Skyrim connects by itself** to the session's Skyrim Together server (method: question A). Built November 25
+    (our `--connect` build, `third_party/skyrim-together.md`).
   - **L3c. Minecraft joins by itself**: the host's world is served to the network (question B); joiners start Minecraft
     with its own quick-play option `--quickPlayMultiplayer <address>`. Minecraft's Multiplayer button is hidden.
   - **L3d. Hide Skyrim Together's connect screen; home-network test** with a second PC, then prototype 3's two-player

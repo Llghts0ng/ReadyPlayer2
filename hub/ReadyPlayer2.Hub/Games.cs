@@ -47,7 +47,7 @@ sealed class Game(string id, string title, Log log)
     };
 
     /// <summary>Starts the game unless it is already running or starting.</summary>
-    public void Start(Settings settings, string? world = null)
+    public void Start(Settings settings, string? world = null, string? connect = null, bool startServer = true)
     {
         if (State is GameState.Starting or GameState.Connected or GameState.Ready)
         {
@@ -67,7 +67,7 @@ sealed class Game(string id, string title, Log log)
         }
         try
         {
-            if (Id == "skyrim") StartSkyrim(settings.SkyrimTogether);
+            if (Id == "skyrim") StartSkyrim(settings.SkyrimTogether, connect, startServer);
             else StartMinecraft(world);
             StartedAt = DateTime.Now;
             LoadTime = null;
@@ -81,12 +81,16 @@ sealed class Game(string id, string title, Log log)
         }
     }
 
-    private void StartSkyrim(bool together)
+    /// <param name="connect">Launcher L3b: the Skyrim Together server to connect to by itself once the save is loaded
+    /// (our build's --connect), or null. <paramref name="startServer"/> false: joining someone else's session.</param>
+    private void StartSkyrim(bool together, string? connect, bool startServer)
     {
         var script = Path.Combine(RepoRoot!, "scripts", "start-skyrim-test.cmd");
         how = together ? "skyrim together" : "skyrim (skse)";
-        log.Write($"Starting Skyrim{(together ? " through Skyrim Together, with its local server" : "")} ...");
-        var info = new ProcessStartInfo("cmd.exe", $"/s /c \"\"{script}\"{(together ? " together" : "")}\"")
+        var args = together ? " together" : "";
+        if (together && connect is { Length: > 0 }) args += $" {connect}{(startServer ? "" : " noserver")}";
+        log.Write($"Starting Skyrim{(together ? $" through Skyrim Together{(startServer ? ", with its local server" : "")}{(connect != null ? $", connecting to {connect}" : "")}" : "")} ...");
+        var info = new ProcessStartInfo("cmd.exe", $"/s /c \"\"{script}\"{args}\"")
         {
             WorkingDirectory = Path.GetDirectoryName(script)!,
             UseShellExecute = false,

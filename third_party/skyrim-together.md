@@ -20,3 +20,22 @@
 - In game: Right Ctrl or F2 opens its menu; connect to `127.0.0.1` (port 10578 is the default).
 - Server settings left at their defaults for test 1. Known clash to settle later: its own death system
   (`bEnableDeathSystem=true`) against our death rules (master design 4.12).
+
+## Our build with `--connect` (launcher L3b, November 25, 2026; DECIDED by the owner, A1)
+
+- Why: Skyrim Together has no way to connect without its menu (its source, launcher plan "L3 plan"). Our change adds two
+  start options to `SkyrimTogether.exe`: `--connect <ip[:port]>` (port 10578 if left out) and `--password <text>`. Once a
+  save is loaded (a cell, no loading screen) and steady for 3 seconds, it connects as its menu's Connect button would;
+  a failed attempt is retried every 10 seconds, at most 6 times; after the first success it never reconnects by itself.
+  Its log says "Will connect to ... (--connect)" and "Connecting to ... (attempt N)".
+- The change: `third_party/skyrim-together-connect.patch` (our code, GPLv3 or later like Skyrim Together; two files in
+  `Code/client/Services`). To be offered to the project as a pull request against its `dev` branch (owner's call when).
+- Build (Claude Code): source tag `v1.8.4` (= its master, the version installed) cloned to `Tools\TiltedEvolution`
+  (ignored by Git), the patch applied, portable xmake 3.1.2 in `Tools\xmake-3.1.2` (official zip, checksum checked). From
+  PowerShell, with the variable `NoDefaultCurrentDirectoryInExePath` removed (it breaks DirectXTK's shader step):
+  `xmake f -p windows -a x64 -m releasedbg --skyrim_version=1.6.1170 -y`, then `xmake build -y SkyrimImmersiveLauncher`.
+  Output: `build\windows\x64\releasedbg\SkyrimTogether.exe`. The first configure downloads and builds its libraries
+  (long; protobuf failed once by chance, a retry passed).
+- Installed in the test copy: `Data\SkyrimTogetherReborn\SkyrimTogether.exe` replaced by our build; the original is kept
+  as `SkyrimTogether.exe.nexus-1.8.4` (SHA-256 starts 4af87465). To undo: copy it back. The server is unchanged: both
+  builds report `v1.8.4`, which is what the server checks, so players with the original build can still join.

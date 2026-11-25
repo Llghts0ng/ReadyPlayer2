@@ -345,6 +345,10 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     own ports (+10: bridge 47692, session 47693) and folder (`%LOCALAPPDATA%\ReadyPlayer2\instance-2\`) that joins it.
     Read both `hub.log` files for "JOINED" and "LEFT", then close both. Real hosting (HOST button) listens on every
     address, so Windows asks once to allow it through the firewall: the owner must answer that prompt.
+58. **Building Skyrim Together (launcher L3b; recipe in `third_party/skyrim-together.md`):** run xmake from PowerShell
+    with `-p windows` (from Git Bash it picks "msys" and fails), and remove `NoDefaultCurrentDirectoryInExePath` from
+    the environment first: Claude Code's shells set it, and then `cmd` cannot run DirectXTK's `CompileShaders.cmd` from
+    its own folder. Keep our change in `third_party/skyrim-together-connect.patch` (re-apply it to a fresh clone).
 
 ## Ways to check work without the owner
 

@@ -268,13 +268,25 @@ public partial class MainWindow : Window
             log.Write("Skyrim's plugin loads that save itself once Skyrim's main menu is up (launcher L2b).");
             // Sent when Skyrim connects (at "data loaded"), or now if it is already running at its menu.
             _ = bridge.Hub.SetStart("skyrim", new System.Text.Json.Nodes.JsonObject { ["type"] = "start", ["save"] = save.Start });
-            games["skyrim"].Start(settings);
+            var (connect, ownServer) = SkyrimTarget();
+            games["skyrim"].Start(settings, null, connect, ownServer);
         }
         else
         {
             log.Write($"Playing as Steve in the world {save.Start}.");
             games["minecraft"].Start(settings, save.Start);
         }
+    }
+
+    /// <summary>
+    /// Where Skyrim Together connects by itself (launcher L3b): the session's Skyrim server when joined (no local server
+    /// then), this PC's own server when hosting, nothing outside a session.
+    /// </summary>
+    private (string? Connect, bool OwnServer) SkyrimTarget()
+    {
+        if (sessionClient.Current?.Worlds.FirstOrDefault(w => w.Game == "skyrim") is { } world) return (world.Address, false);
+        if (sessionHost.Running) return ($"127.0.0.1:{SessionProtocol.SkyrimTogetherPort}", true);
+        return (null, true);
     }
 
     // ---- Find World screen (launcher L3a; protocol/session.md) ----
@@ -325,7 +337,7 @@ public partial class MainWindow : Window
             JoinStatus.Foreground = Brush("Red");
             return;
         }
-        log.Write("Your games connect to this session's servers by themselves in L3b (Skyrim) and L3c (Minecraft); for now they start as before.");
+        log.Write("Skyrim Together connects to the session's Skyrim server by itself once your save is loaded (L3b); Minecraft follows in L3c.");
         PlayAsPicked();
     }
 
@@ -369,7 +381,8 @@ public partial class MainWindow : Window
                 : new System.Text.Json.Nodes.JsonObject { ["type"] = "start", ["save"] = save.Start });
             log.Write(save == null ? "No Skyrim save found; Skyrim opens at its menu."
                 : $"Skyrim opens {character!.Name}'s save {save.Start} ({save.Name}) as the world to visit.");
-            games["skyrim"].Start(settings);
+            var (connect, ownServer) = SkyrimTarget();
+            games["skyrim"].Start(settings, null, connect, ownServer);
         }
         else games["minecraft"].Start(settings, save?.Start);
     }

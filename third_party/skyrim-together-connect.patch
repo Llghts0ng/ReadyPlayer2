@@ -1,0 +1,119 @@
+diff --git a/Code/client/Services/Generic/TransportService.cpp b/Code/client/Services/Generic/TransportService.cpp
+index ed490d1..78a1b09 100644
+--- a/Code/client/Services/Generic/TransportService.cpp
++++ b/Code/client/Services/Generic/TransportService.cpp
+@@ -25,6 +25,8 @@
+ 
+ #include <ScriptExtender.h>
+ #include <Services/DiscordService.h>
++#include <Interface/UI.h>
++#include <shellapi.h>
+ 
+ // #include <imgui_internal.h>
+ 
+@@ -64,6 +66,76 @@ TransportService::TransportService(World& aWorld, entt::dispatcher& aDispatcher)
+         const auto pRealMessage = TiltedPhoques::CastUnique<AuthenticationResponse>(std::move(apMessage));
+         HandleAuthenticationResponse(*pRealMessage);
+     };
++
++    // Automatic connect: "--connect <ip[:port]>" and "--password <text>" on SkyrimTogether.exe's command line (the
++    // launcher and the client share one process). Lets a launcher put the player straight into a server.
++    int argc = 0;
++    if (LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc))
++    {
++        auto narrow = [](const wchar_t* acWide)
++        {
++            const int cSize = WideCharToMultiByte(CP_UTF8, 0, acWide, -1, nullptr, 0, nullptr, nullptr);
++            std::string out(cSize > 0 ? cSize - 1 : 0, '\0');
++            if (cSize > 1)
++                WideCharToMultiByte(CP_UTF8, 0, acWide, -1, out.data(), cSize, nullptr, nullptr);
++            return out;
++        };
++        for (int i = 1; i + 1 < argc; ++i)
++        {
++            if (wcscmp(argv[i], L"--connect") == 0)
++                m_autoConnectEndpoint = narrow(argv[i + 1]).c_str();
++            else if (wcscmp(argv[i], L"--password") == 0)
++                m_autoConnectPassword = narrow(argv[i + 1]).c_str();
++        }
++        LocalFree(argv);
++    }
++    if (!m_autoConnectEndpoint.empty())
++    {
++        if (m_autoConnectEndpoint.find(':') == String::npos)
++            m_autoConnectEndpoint += ":10578";
++        spdlog::info("Will connect to {} once a game is loaded (--connect)", m_autoConnectEndpoint.c_str());
++    }
++    else
++        m_autoConnectDone = true;
++}
++
++// Connects once to the --connect endpoint, after a game has been loaded and steady for 3 seconds (OnConnected needs the
++// player's cell). A failed attempt is retried every 10 seconds, at most 6 times. After the first successful
++// connection it never connects again by itself, so the player's own Disconnect is respected.
++void TransportService::HandleAutoConnect() noexcept
++{
++    using namespace std::chrono_literals;
++    if (m_autoConnectDone)
++        return;
++    if (m_connected)
++    {
++        m_autoConnectDone = true;
++        return;
++    }
++
++    PlayerCharacter* pPlayer = PlayerCharacter::Get();
++    UI* pUI = UI::Get();
++    const bool cInWorld = pPlayer && pPlayer->parentCell && !(pUI && pUI->GetMenuOpen(BSFixedString("Loading Menu")));
++    const auto cNow = std::chrono::steady_clock::now();
++    if (cInWorld != m_inWorld)
++    {
++        m_inWorld = cInWorld;
++        m_inWorldSince = cNow;
++    }
++    if (!m_inWorld || cNow - m_inWorldSince < 3s || cNow < m_nextAutoConnect || IsConnected())
++        return;
++
++    if (m_autoConnectAttempts >= 6)
++    {
++        spdlog::warn("Gave up connecting to {} (--connect) after {} attempts", m_autoConnectEndpoint.c_str(), m_autoConnectAttempts);
++        m_autoConnectDone = true;
++        return;
++    }
++    ++m_autoConnectAttempts;
++    m_nextAutoConnect = cNow + 10s;
++    spdlog::info("Connecting to {} (--connect, attempt {})", m_autoConnectEndpoint.c_str(), m_autoConnectAttempts);
++    SetServerPassword(m_autoConnectPassword.c_str());
++    Connect(std::string(m_autoConnectEndpoint.c_str()));
+ }
+ 
+ bool TransportService::Send(const ClientMessage& acMessage, const TiltedPhoques::EPacketFlags aPacketFlags) const noexcept
+@@ -190,6 +262,7 @@ void TransportService::HandleUpdate(const UpdateEvent& acEvent) noexcept
+     m_lastPollTime = static_cast<double>(SteamNetworkingUtils()->GetLocalTimestamp()) / 1000.0;
+ 
+     Update();
++    HandleAutoConnect();
+ }
+ 
+ void TransportService::HandleConnected(const ConnectedEvent& acEvent) noexcept
+diff --git a/Code/client/Services/TransportService.h b/Code/client/Services/TransportService.h
+index 2ef91ac..99c3287 100644
+--- a/Code/client/Services/TransportService.h
++++ b/Code/client/Services/TransportService.h
+@@ -63,6 +63,16 @@ private:
+     uint32_t m_localPlayerId;
+     double m_lastPollTime{};
+ 
++    // Automatic connect from the command line ("--connect <ip[:port]>", "--password <text>"), see HandleAutoConnect.
++    void HandleAutoConnect() noexcept;
++    String m_autoConnectEndpoint{};
++    String m_autoConnectPassword{};
++    std::chrono::steady_clock::time_point m_inWorldSince{};
++    std::chrono::steady_clock::time_point m_nextAutoConnect{};
++    bool m_inWorld{false};
++    bool m_autoConnectDone{false};
++    uint32_t m_autoConnectAttempts{0};
++
+     entt::scoped_connection m_updateConnection;
+     entt::scoped_connection m_sendServerMessageConnection;
+     entt::scoped_connection m_settingsChangeConnection;
