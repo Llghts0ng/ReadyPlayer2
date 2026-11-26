@@ -103,6 +103,10 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries. Start a test with the **Ready Player-2** shortcut and Play (it runs the hub); the
 other game starts from its card or its RP2 shortcut.
 
+0. [ ] **L6a, Skyrim from the launcher (launcher 0.6.0; `scripts\start-launcher.cmd` or the Ready Player-2 shortcut):**
+   PLAY AS a Dragonborn, HOST. Expected as before: Steam first if closed, Skyrim Together's server window, Skyrim loads
+   the save and connects. The launcher now does this itself instead of the batch script; send the launcher's status
+   line if anything differs.
 1. [ ] **6d-3 polish (plugin 1.0.2 or later), later (owner):** a survival world, J. (b) Hold block (right click) facing a
    zombie: less damage; from behind: full. (c) Heavier armour: less damage. (f) Optional: sleep in a bed (E), die, respawn
    there. Known: fire and lava are plain damage; Minecraft's own hurt sound plays too; his Skyrim items do not drop yet.
