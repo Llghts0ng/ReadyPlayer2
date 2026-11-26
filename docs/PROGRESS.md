@@ -25,7 +25,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   carry the picked character; Skyrim does J (Dragonborn leaving) or Y (Steve arriving) by itself; the other game's START
   opens a world straight away. Fixed after the test: Minecraft takes the mouse itself when a trip arrives (it needed a
   click; mod 0.3.2; PASSED, owner: "fixed"). The Dragonborn's body now goes on in Minecraft by itself before "ready"
-  (bridge message `traveller`; launcher 0.3.5, mod 0.3.3; PASSED, owner, November 24). **L2 is finished.** **Merged into `main` (owner, November 24).** **L3 (Find World) planned (Claude Code working on it, branch `launcher-l3`):** split into L3a to L3d (launcher plan, "L3 plan"); A1 (our `--connect` option in Skyrim Together), B Open to LAN, C IP address DECIDED (owner, November 24). **L3a BUILT (launcher 0.4.0):** PLAY AS opens Find World: HOST (shows this PC's address) or JOIN (type a friend's); launchers link over port 47683 (`protocol/session.md`); your name in a session is in Settings. Checked by Claude with two launchers on one PC; the owner's log shows HOST working (November 24). **L3b BUILT (launcher 0.4.1):** our Skyrim Together build with `--connect` (`third_party/skyrim-together.md`, patch in `third_party/`) is installed in the test copy (original kept); hosting connects Skyrim to this PC's server, joining to the host's (no local server then). Waiting for the owner's test. Next: L3c (Minecraft).
+  (bridge message `traveller`; launcher 0.3.5, mod 0.3.3; PASSED, owner, November 24). **L2 is finished.** **Merged into `main` (owner, November 24).** **L3 (Find World) planned (Claude Code working on it, branch `launcher-l3`):** split into L3a to L3d (launcher plan, "L3 plan"); A1 (our `--connect` option in Skyrim Together), B Open to LAN, C IP address DECIDED (owner, November 24). **L3a BUILT (launcher 0.4.0):** PLAY AS opens Find World: HOST (shows this PC's address) or JOIN (type a friend's); launchers link over port 47683 (`protocol/session.md`); your name in a session is in Settings. Checked by Claude with two launchers on one PC; the owner's log shows HOST working (November 24). **L3b PASSED (owner, November 25: "it worked"; launcher 0.4.1):** our Skyrim Together build with `--connect` (`third_party/skyrim-together.md`, patch in `third_party/`) is installed in the test copy (original kept); hosting connects Skyrim to this PC's server (its log: connected on attempt 1), joining to the host's (no local server then; needs a second PC to try). Next: L3c (Minecraft).
 
 Where the rest stands:
 - **Step 5, avatar rendering:** Steve in Skyrim and the Dragonborn in Minecraft both work on the shared method (DECIDED,
@@ -103,10 +103,6 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries. Start a test with the **Ready Player-2** shortcut and Play (it runs the hub); the
 other game starts from its card or its RP2 shortcut.
 
-0. [ ] **L3b, Skyrim connects by itself (launcher 0.4.1, our Skyrim Together build, branch `launcher-l3`).** Settings: Skyrim
-   Together ON. PLAY, pick a Dragonborn, PLAY AS, HOST AND PLAY. Expected: the save loads, and about 3 seconds later
-   Skyrim Together is connected without opening its menu (its connected sign shows). Say if it does not connect or if
-   Skyrim Together shows any new error. Its own Connect button should still work too.
 1. [ ] **6d-3 polish (plugin 1.0.2 or later), later (owner):** a survival world, J. (b) Hold block (right click) facing a
    zombie: less damage; from behind: full. (c) Heavier armour: less damage. (f) Optional: sleep in a bed (E), die, respawn
    there. Known: fire and lava are plain damage; Minecraft's own hurt sound plays too; his Skyrim items do not drop yet.
