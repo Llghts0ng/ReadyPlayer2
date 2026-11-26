@@ -239,6 +239,34 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     no reuse). It cannot be dropped: our plugin (11 places, plus CommonLibSSE-NG inside) and Skyrim Together (its
     `VersionDb`, "Failed to load Skyrim Address Library") both read it. Options: ship it if its permissions allow; ask
     its author (meh321) for permission; otherwise one click by the player on Nexus.
+  - **SKSE may not be shipped.** Its readme (skse.silverlock.org/skse64_readme.txt, 2.2.6): "please provide a link to
+    the main SKSE website ... instead of packaging it with your mod install"; rehosting: "No ... Exceptions may be given
+    ... contact us". Its site no longer lists the 1.6.1170 build, but the file is still there
+    (`https://skse.silverlock.org/beta/skse64_2_02_06.7z`, 751,136 bytes, checked November 26), so the launcher can
+    download it from SKSE's own site on the player's PC (not rehosting; it may disappear, so keep the fallback "open
+    SKSE's page"). Note for the owner: SKSE's source licence (`skse64_license.txt`) explicitly bars the Skyrim Together
+    team from using SKSE's source files; it does not mention other projects (we use CommonLibSSE-NG, not SKSE's source).
+  - **DepotDownloader** (SteamRE, GPL-2.0, can be shipped): downloads Bethesda's own 1.6.1170 files (the three depots and
+    manifests in `docs/setup.md`) with the player's Steam account; sign-in by `-qr` (scan a code with the Steam phone app)
+    or user name and password; `-remember-password` keeps it for later. Old manifests need the account that owns Skyrim.
+- **L6 plan (PROPOSED, Claude Code, November 26, 2026; questions for the owner below).** What the player does: download
+  one installer, run it, sign in to Steam once and to Microsoft once. Everything else is automatic.
+  - **L6a. The player package.** `ReadyPlayer2-Setup.exe`, installing for the Windows user only (no administrator
+    rights) into `%LOCALAPPDATA%\ReadyPlayer2`: the launcher and importer as self-contained .NET programs (no .NET to
+    install), our Skyrim plugin, our Skyrim Together build (GPL; whole package), Address Library's 1.6.1170 files
+    (credit meh321), Prism Launcher portable, DepotDownloader, FFmpeg (LGPL build, for the importer), our Minecraft mod
+    and the credits and licence files. The launcher stops needing the project folder (`Game.RepoRoot`): every path comes
+    from the install folder, and the batch script's work (`start-skyrim-test.cmd`) moves into the launcher. The
+    development setup keeps working as it does now.
+  - **L6b. The setup screen.** On first start (and whenever something is missing), a checklist that fixes each line
+    itself: Steam and Skyrim found (Steam's library list); the Ready Player-2 Skyrim copy made (copy of the Steam install,
+    then the 1.6.1170 files through DepotDownloader, after the Steam sign-in); SKSE downloaded from its site and unpacked
+    (SharpCompress, MIT, reads .7z); Address Library, our plugin and Skyrim Together put in place; Skyrim's settings
+    (`bAlwaysActive`, the ContentCatalog fix) changed with a backup; Prism unpacked with its first-start settings written
+    for it, then its Microsoft sign-in window shown once; the importer run (progress shown). Each line says what it does
+    and what it changed.
+  - **L6c. The owner's second PC** as the first real install: every confusing moment becomes a fix. Then the home-network
+    test (L3) and group travel.
 - **L5. Travel overlay and loading screen**, drawn inside the games (section above), then **L6. Setup and checks** (find games, make
   the Skyrim 1.6.1170 copy, install SKSE, Address Library, Skyrim Together, Fabric and our mod; warn when an update
   breaks something).
