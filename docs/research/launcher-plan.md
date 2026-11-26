@@ -197,6 +197,25 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     "Open to LAN", on a fixed port), enough for testing now; the dedicated Minecraft server started on demand stays in
     L4. (2) Build the dedicated server now.
   - C. Joining in L3 by typing the host's IP address (recommended; invite codes come with the rendezvous service, phase 2).
+- **L4 plan (PROPOSED, Claude Code, November 25, 2026; questions for the owner below).** Two parts:
+  - **L4a. Minecraft through Prism Launcher.** Our launcher finds Prism Launcher (or offers to install it; L6 automates
+    that), makes a Prism instance "Ready Player-2" (Minecraft 26.3, Fabric Loader, Fabric API, Iris, Sodium and our mod)
+    by importing an instance folder it writes (`-I`), and starts it with `prismlauncher -l <instance> -w <world>` (own
+    world), `-s <address>` (a session's world) and `-a <profile>` (which account). Prism's window stays hidden unless
+    `--show-window` (from its source, read November 25, 2026: UNVERIFIED in use). The player signs in to Microsoft once in
+    Prism. The Gradle test client stays as a developer option in Settings.
+  - **L4b. A Minecraft server started on demand (dropped by the owner, see below).** A Fabric dedicated server with our mod, started by the host's launcher,
+    so the Minecraft world stays open while the host is in Skyrim (Open to LAN, L3c, needs the host inside that world).
+    Minecraft's server file is downloaded from Mojang on the host's PC, never redistributed (Fabric's server launcher does
+    this). Stops when the session ends.
+  - Prism's command-line options (its source, `launcher/Application.cpp`, develop branch, read November 25): `-l/--launch
+    <instance>`, `-s/--server <address>`, `-w/--world <world>`, `-a/--profile <name>`, `-o/--offline <name>`, `-I/--import
+    <path or url>`, `-d/--dir <folder>`, `--show-window`, `--alive`; a second call is passed to a Prism already running.
+  - **Owner's answers (DECIDED, November 25, 2026):** no server on demand (L4b dropped): sessions follow the host. A
+    joiner joins the world the host is in now; when the host travels, everybody travels; a player who leaves by themselves
+    becomes host of the world they go to. Only two games per player. Real Minecraft accounts (the account check stays on;
+    `WorldShare` already turns it off in the development setup only). The host's picked world is shared. A second PC is
+    available for the home-network test. Open: backups before sharing (owner asked why), and the questions below.
 - **L4. Minecraft for real players** through Prism Launcher; a Minecraft server with our mod, started on demand.
 - **L5. Travel overlay and loading screen**, drawn inside the games (section above), then **L6. Setup and checks** (find games, make
   the Skyrim 1.6.1170 copy, install SKSE, Address Library, Skyrim Together, Fabric and our mod; warn when an update
