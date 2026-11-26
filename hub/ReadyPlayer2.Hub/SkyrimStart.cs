@@ -28,6 +28,7 @@ static class SkyrimStart
             throw new InvalidOperationException($"the Ready Player-2 Skyrim copy was not found ({copy})");
         CopyPlugin(copy, status);
         status(SetTogetherPlugins(together));
+        MoveContentCatalog(status);
 
         if (!SteamSignedIn())
         {
@@ -104,6 +105,17 @@ static class SkyrimStart
             File.WriteAllLines(list, lines);
         }
         return $"Skyrim Together plugins {(on ? "on" : "off")}";
+    }
+
+    /// <summary>Skyrim 1.6.1170 can quit silently at start when ContentCatalog.txt (written by newer Skyrim, so by the
+    /// player's Steam install whenever it runs) is there (docs/setup.md, step 7). It is moved aside, never deleted:
+    /// ContentCatalog.txt.rp2-moved holds the newest one.</summary>
+    private static void MoveContentCatalog(Action<string> status)
+    {
+        var catalog = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Skyrim Special Edition", "ContentCatalog.txt");
+        if (!File.Exists(catalog)) return;
+        File.Move(catalog, catalog + ".rp2-moved", overwrite: true);
+        status("ContentCatalog.txt moved aside (newer Skyrim's file)");
     }
 
     /// <summary>steam.exe runs and a user is signed in (Steam's ActiveUser is not 0).</summary>

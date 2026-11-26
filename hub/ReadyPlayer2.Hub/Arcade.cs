@@ -275,3 +275,30 @@ sealed class GameCircle : Control
         return map;
     }
 }
+
+/// <summary>Steam's sign-in QR code from DepotDownloader (launcher L6b), drawn as black squares on white with a quiet
+/// border, so the phone's camera reads it.</summary>
+sealed class QrView : Control
+{
+    private bool[,]? modules;
+
+    public void Show(bool[,]? grid)
+    {
+        modules = grid;
+        InvalidateVisual();
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        if (modules is not { } m) return;
+        int rows = m.GetLength(0), cols = m.GetLength(1);
+        var size = Math.Floor(Math.Min(Bounds.Width / (cols + 4), Bounds.Height / (rows + 4)));
+        if (size < 1) return;
+        var ox = Math.Floor((Bounds.Width - size * cols) / 2);
+        var oy = Math.Floor((Bounds.Height - size * rows) / 2);
+        context.FillRectangle(Brushes.White, new Rect(ox - 2 * size, oy - 2 * size, size * (cols + 4), size * (rows + 4)));
+        for (var y = 0; y < rows; y++)
+            for (var x = 0; x < cols; x++)
+                if (m[y, x]) context.FillRectangle(Brushes.Black, new Rect(ox + x * size, oy + y * size, size, size));
+    }
+}

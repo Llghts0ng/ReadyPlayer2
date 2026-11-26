@@ -1,10 +1,13 @@
 # Opens the launcher on one screen, saves a picture of its window, and closes it (a check without the owner).
-#   scripts\launcher-screenshot.ps1 <out.png> [-Show settings|characters|play] [-Hello]
+#   scripts\launcher-screenshot.ps1 <out.png> [-Show settings|characters|play|setup] [-Hello] [-Exe <ReadyPlayer2.exe>]
+#                                   [-Extra <more launcher options>] [-Wait <seconds before the picture>]
 # -Hello connects as a fake "minecraft" adapter first (the games screen should then show Minecraft as connected).
+# -Exe: another copy, for example an installed package in the scratchpad (launcher L6a); -Extra: for example
+# "--instance","2","--setup-source","<folder>","--setup-all" (launcher L6b).
 # Needs a built launcher (scripts\start-launcher.cmd or dotnet build -c Release in hub\ReadyPlayer2.Hub) and no other hub
 # running. The window opens on the desktop for a few seconds; PrintWindow captures it even when covered.
-param([Parameter(Mandatory)][string]$Out, [string]$Show = "", [switch]$Hello)
-$Exe = Join-Path (Split-Path -Parent $PSScriptRoot) 'hub\ReadyPlayer2.Hub\bin\Release\net10.0-windows\ReadyPlayer2.exe'
+param([Parameter(Mandatory)][string]$Out, [string]$Show = "", [switch]$Hello, [string]$Exe = "", [string[]]$Extra = @(), [int]$Wait = 2)
+if (-not $Exe) { $Exe = Join-Path (Split-Path -Parent $PSScriptRoot) 'hub\ReadyPlayer2.Hub\bin\Release\net10.0-windows\ReadyPlayer2.exe' }
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -14,10 +17,12 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
 }
 "@
-$args2 = @(); if ($Show) { $args2 = @("--show", $Show) }
+$args2 = @(); if ($Show) { $args2 = @("--show", $Show) }; $args2 += $Extra
+# Windows PowerShell joins the list without quoting: quote what has spaces.
+$args2 = @($args2 | ForEach-Object { if ($_ -match " ") { "`"$_`"" } else { $_ } })
 $p = if ($args2.Count) { Start-Process $Exe -ArgumentList $args2 -PassThru } else { Start-Process $Exe -PassThru }
 for ($i = 0; $i -lt 40 -and $p.MainWindowHandle -eq 0; $i++) { Start-Sleep -Milliseconds 250; $p.Refresh() }
-Start-Sleep -Seconds 2
+Start-Sleep -Seconds $Wait
 if ($Hello) {
   $ws = New-Object System.Net.WebSockets.ClientWebSocket
   $ws.ConnectAsync([Uri]"ws://127.0.0.1:47682/bridge", [Threading.CancellationToken]::None).Wait()

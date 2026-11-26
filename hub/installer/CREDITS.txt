@@ -32,7 +32,7 @@ FFmpeg 9.0 (LGPL build by BtbN, https://github.com/BtbN/FFmpeg-Builds; FFmpeg so
 Press Start 2P font, The Press Start 2P Project Authors (SIL Open Font License 1.1, licenses\PressStart2P-OFL.txt)
 
 Avalonia UI (MIT), .NET and ASP.NET Core (MIT), Mutagen (GPLv3), Nifly (GPLv3), SharpGLTF (MIT), BCnEncoder.Net
-(MIT or Unlicense): libraries built into the launcher and the importer.
+(MIT or Unlicense), SharpCompress (MIT): libraries built into the launcher and the importer.
 
 Downloaded on your PC when needed (not included)
 ------------------------------------------------

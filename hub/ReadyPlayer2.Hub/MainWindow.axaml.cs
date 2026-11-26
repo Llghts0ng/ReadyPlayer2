@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, Game> games;
     private readonly Queue<string> logLines = new();
     private readonly DispatcherTimer clock;
+    private readonly Setup setup;
     private List<Character> characters = [];
     private bool logDirty;
     private int tick;
@@ -56,7 +57,44 @@ public partial class MainWindow : Window
         bridge.Hub.WorldShared += (name, open) => { if (name == "minecraft") _ = sessionHost.SetMinecraftOpen(open); };
         bridge.Hub.GameDisconnected += name => { if (name == "minecraft") _ = sessionHost.SetMinecraftOpen(false); };
 
-        PlayButton.Click += (_, _) => ShowCharacters();
+        // Launcher L6b: Play checks the setup first; anything missing opens the setup screen instead.
+        // Test option: "--setup-source <folder>" uses that folder as Steam's Skyrim (use it with --instance 2).
+        setup = new Setup(settings, log)
+        {
+            TestSource = Array.IndexOf(args, "--setup-source") is var ss and >= 0 && ss + 1 < args.Length ? Path.GetFullPath(args[ss + 1]) : null,
+        };
+        setup.Changed += () => Dispatcher.UIThread.Post(RefreshSetup);
+        setup.QrCode += grid => Dispatcher.UIThread.Post(() =>
+        {
+            SteamQrView.Show(grid);
+            SteamQrView.IsVisible = true;
+            SteamStatus.Text = "In the Steam app on your phone: the shield icon (Steam Guard), then scan this code.";
+        });
+        setup.Question += question => Dispatcher.UIThread.Post(() =>
+        {
+            SteamQuestion.Text = question.ToUpperInvariant();
+            SteamQuestionRow.IsVisible = true;
+            SteamCode.Text = "";
+            SteamCode.Focus();
+        });
+        PlayButton.Click += async (_, _) =>
+        {
+            PlayButton.IsEnabled = false;
+            await Task.Run(setup.CheckAll);
+            PlayButton.IsEnabled = true;
+            if (setup.AllDone) ShowCharacters();
+            else ShowScreen(SetupScreen);
+        };
+        SetupButton.Click += async (_, _) => { ShowScreen(SetupScreen); await Task.Run(setup.CheckAll); };
+        SetupBack.Click += (_, _) => ShowScreen(MainScreen);
+        SetupCheck.Click += async (_, _) => await Task.Run(setup.CheckAll);
+        SetupAll.Click += async (_, _) => await SetUpAll();
+        SetupPlay.Click += (_, _) => ShowCharacters();
+        SteamQr.Click += async (_, _) => await FixVersion(new SteamSignIn(Qr: true));
+        SteamSignIn.Click += async (_, _) => await SignInWithPassword();
+        SteamPassword.KeyDown += async (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; await SignInWithPassword(); } };
+        SteamSend.Click += (_, _) => SendSteamCode();
+        SteamCode.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; SendSteamCode(); } };
         SettingsButton.Click += (_, _) => ShowScreen(SettingsScreen);
         QuitButton.Click += (_, _) => Close();
         SettingsBack.Click += (_, _) => ShowScreen(MainScreen);
@@ -106,6 +144,11 @@ public partial class MainWindow : Window
             else if (show == "play") ShowScreen(PlayScreen);
             else if (show == "characters") ShowCharacters();
             else if (show == "findworld") { characters = Characters.FindAll(log); ShowFindWorld(); }
+            else if (show == "setup") { ShowScreen(SetupScreen); await Task.Run(setup.CheckAll); }
+            // Test option (launcher L6b): "--setup-all" presses SET UP ALL at start (with --setup-source and --instance 2).
+            if (args.Contains("--setup-all")) { ShowScreen(SetupScreen); await SetUpAll(); }
+            // Test option: "--setup-qr" presses QR CODE (the QR picture shows; nothing happens unless it is scanned).
+            if (args.Contains("--setup-qr")) { ShowScreen(SetupScreen); await Task.Run(setup.CheckAll); SteamPanel.IsVisible = true; _ = FixVersion(new SteamSignIn(Qr: true)); }
             // Test option (launcher L3a): "--join <address>" joins a session at start, as JOIN does, without starting a game.
             if (Array.IndexOf(args, "--join") is var j and >= 0 && j + 1 < args.Length)
             {
@@ -127,6 +170,7 @@ public partial class MainWindow : Window
         Closing += (_, _) =>
         {
             clock.Stop();
+            setup.Stop();
             try { Task.Run(async () => { await sessionClient.Leave(); await sessionHost.Stop(); }).Wait(TimeSpan.FromSeconds(3)); }
             catch (AggregateException) { }
             try { Task.Run(bridge.Stop).Wait(TimeSpan.FromSeconds(3)); }
@@ -423,9 +467,124 @@ public partial class MainWindow : Window
         games[game].Start(settings);
     }
 
+    // ---- Setup screen (launcher L6b; Setup.cs) ----
+
+    private static readonly Dictionary<LineState, (string Tag, string Colour)> LineLook = new()
+    {
+        [LineState.Checking] = ("..", "Dim"),
+        [LineState.Done] = ("OK", "Green"),
+        [LineState.Missing] = ("--", "Yellow"),
+        [LineState.Working] = (">>", "Cyan"),
+        [LineState.Failed] = ("!!", "Red"),
+        [LineState.Waiting] = ("..", "Dim"),
+    };
+
+    private void RefreshSetup()
+    {
+        SetupLines.Children.Clear();
+        foreach (var line in setup.Lines)
+        {
+            var look = LineLook[line.State];
+            var colour = (IBrush)this.FindResource(look.Colour)!;
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("56,*,Auto") };
+            row.Children.Add(new TextBlock { Classes = { "pixel" }, Text = look.Tag, Foreground = colour, VerticalAlignment = VerticalAlignment.Top });
+            var words = new StackPanel { Spacing = 4 };
+            words.Children.Add(new TextBlock { Classes = { "pixel" }, Text = line.Title, Foreground = colour });
+            words.Children.Add(new TextBlock { Classes = { "pixel", "small" }, Text = line.Detail, TextWrapping = TextWrapping.Wrap });
+            Grid.SetColumn(words, 1);
+            row.Children.Add(words);
+            if (line.CanFix && line.State is LineState.Missing or LineState.Failed)
+            {
+                var fix = new Button { Classes = { "arcade" }, Background = (IBrush)this.FindResource("Yellow")!, Content = "FIX",
+                                       VerticalAlignment = VerticalAlignment.Top, Margin = new Avalonia.Thickness(16, 0, 0, 0) };
+                var id = line.Id;
+                fix.Click += async (_, _) => await FixLine(id);
+                Grid.SetColumn(fix, 2);
+                row.Children.Add(fix);
+            }
+            SetupLines.Children.Add(new Border { Background = (IBrush)this.FindResource("Panel")!, Padding = new Avalonia.Thickness(12, 8), Child = row });
+        }
+        SetupPlay.IsEnabled = setup.AllDone;
+        SetupAll.IsEnabled = !settingUpAll && !setup.AllDone;
+        SteamQr.IsEnabled = SteamSignIn.IsEnabled = setup.Line("version").State != LineState.Working;
+        var version = setup.Line("version");
+        if (version.State is LineState.Done) { SteamPanel.IsVisible = false; SteamQrView.Show(null); }
+        if (version.State is not LineState.Working) { SteamQrView.IsVisible = false; SteamQuestionRow.IsVisible = false; }
+        SetupHint.Text = setup.AllDone ? "ALL SET. PRESS PLAY."
+            : setup.Busy ? "WORKING. YOU CAN WATCH THE LINES; DO NOT CLOSE THE LAUNCHER."
+            : "";
+    }
+
+    /// <summary>The 1.6.1170 line needs a Steam sign-in first: show the sign-in panel instead of fixing at once.</summary>
+    private async Task FixLine(string id)
+    {
+        if (id == "version")
+        {
+            SteamPanel.IsVisible = true;
+            SteamStatus.Text = "Choose QR CODE (the Steam app on your phone) or type your account name and password.";
+            return;
+        }
+        await setup.Fix(id);
+    }
+
+    private async Task FixVersion(SteamSignIn how)
+    {
+        SteamStatus.Text = how.Qr ? "Asking Steam for a QR code ..." : "Signing in ...";
+        await setup.Fix("version", how);
+        var line = setup.Line("version");
+        SteamStatus.Text = line.State == LineState.Done ? "Done: Skyrim 1.6.1170." : line.State == LineState.Failed ? $"Did not work: {line.Detail}" : "";
+    }
+
+    private async Task SignInWithPassword()
+    {
+        var user = SteamUser.Text?.Trim() ?? "";
+        var password = SteamPassword.Text ?? "";
+        if (user.Length == 0 || password.Length == 0) { SteamStatus.Text = "Type your Steam account name and password, or choose QR CODE."; return; }
+        SteamPassword.Text = "";  // not kept in the window
+        await FixVersion(new SteamSignIn(Qr: false, user, password));
+    }
+
+    private void SendSteamCode()
+    {
+        var code = SteamCode.Text?.Trim() ?? "";
+        if (code.Length == 0) return;
+        setup.Answer(code);
+        SteamQuestionRow.IsVisible = false;
+        SteamStatus.Text = "Code sent.";
+    }
+
+    /// <summary>Fixes every line that can fix itself, in order. The Steam sign-in needs the player, so for that line the
+    /// sign-in panel opens and the other lines go on (SKSE and the files need only the copy).</summary>
+    private bool settingUpAll;
+
+    private async Task SetUpAll()
+    {
+        settingUpAll = true;
+        RefreshSetup();
+        try
+        {
+            foreach (var line in setup.Lines.ToList())
+            {
+                await Task.Run(setup.CheckAll);
+                var now = setup.Line(line.Id);
+                if (now.State is LineState.Done or LineState.Working || !now.CanFix) continue;
+                if (now.Id == "version") { await FixLine("version"); continue; }
+                await setup.Fix(now.Id);
+                if (now.Id == "copy" && setup.Line("copy").State != LineState.Done) return;
+            }
+        }
+        finally
+        {
+            settingUpAll = false;
+            RefreshSetup();
+        }
+    }
+
     private void ShowScreen(Control screen)
     {
         MainScreen.IsVisible = screen == MainScreen;
+        SetupScreen.IsVisible = screen == SetupScreen;
+        if (screen == SetupScreen) RefreshSetup();
         SettingsScreen.IsVisible = screen == SettingsScreen;
         CharacterScreen.IsVisible = screen == CharacterScreen;
         FindWorldScreen.IsVisible = screen == FindWorldScreen;

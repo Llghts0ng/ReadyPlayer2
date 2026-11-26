@@ -272,6 +272,14 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     (`bAlwaysActive`, the ContentCatalog fix) changed with a backup; Prism unpacked with its first-start settings written
     for it, then its Microsoft sign-in window shown once; the importer run (progress shown). Each line says what it does
     and what it changed.
+    **L6b-1 BUILT (launcher 0.6.1, November 26, 2026; Claude Code; `hub/ReadyPlayer2.Hub/Setup.cs`):** Play checks first and
+    opens SETUP when anything is missing (also Settings, SETUP). Seven lines: Steam and Skyrim, the copy (default
+    `<Steam library>\ReadyPlayer2 Skyrim`, else `<drive>\ReadyPlayer2 Skyrim` when the library cannot be written; PROPOSED
+    detail), Skyrim 1.6.1170 (DepotDownloader downloads the three depots in one run straight into the copy, so the player
+    signs in once; QR code drawn as a picture, or name and password; Steam Guard codes typed into the screen), SKSE
+    (SHA-256 checked), our files, `bAlwaysActive=1`, Prism sign-in. ContentCatalog.txt is moved aside at every Skyrim start
+    instead (newer Skyrim keeps writing it). Prism's first-start settings are not written for it: the player clicks through
+    its setup once. **L6b-2 next:** the importer line (Steve needs a Prism-aware Minecraft finder; Java from Prism).
   - **L6c. The owner's second PC** as the first real install: every confusing moment becomes a fix. Then the home-network
     test (L3) and group travel.
   - **Owner's answers (DECIDED, November 26, 2026):** one `Setup.exe` (Inno Setup; for the Windows user only, Start

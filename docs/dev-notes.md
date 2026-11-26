@@ -380,6 +380,15 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     `prismlauncher.cfg` the moment it opens, so only `accounts.json` shows that setup and sign-in are done. A shell
     whose working folder is inside `Tools\package\app` locks it and the script cannot remove it: `cd` out first. sed
     lost a backslash in a Markdown path too (third time): use the editor tools for any text with `\`.
+63. **The setup screen (launcher L6b; `Setup.cs`):** check its fixes without the owner's games: install the package into
+    the scratchpad, make a stand-in "Steam Skyrim" folder (any exe renamed `SkyrimSE.exe`, a few files), then
+    `scripts\launcher-screenshot.ps1 <png> -Exe <installed exe> -Extra "--instance","2","--setup-source","<folder>","--setup-all" -Wait 30`
+    (copy, SKSE and files run; the Prism line opens Prism's window: close it). `--setup-qr` shows Steam's QR code without
+    signing in. Delete `instance-2\settings.json` and `%LOCALAPPDATA%\ReadyPlayer2\prism` afterwards. `CheckAll` skips
+    lines marked Working, so a fixed line must leave that state before the recheck (it stayed "copying 0%" once).
+    DepotDownloader takes several `-depot`/`-manifest` ids in one run although its help shows one; its QR code is printed
+    as two characters per square (non-space = dark) after a line ending "QR code:", and its Steam Guard questions end
+    without a new line, so its output is read character by character.
 
 ## Ways to check work without the owner
 

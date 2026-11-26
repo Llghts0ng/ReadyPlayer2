@@ -45,7 +45,12 @@
       <TextBlock Classes="pixel heading" Text="SETTINGS" />
       <ScrollViewer Grid.Row="1" Margin="0,24,0,16">
       <StackPanel Spacing="16">
-        <TextBlock Classes="pixel" Text="SKYRIM TOGETHER" />
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <Button Name="SetupButton" Classes="arcade" Background="{StaticResource Green}" MinWidth="240" Content="SETUP" />
+          <TextBlock Classes="pixel small" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="640"
+                     Text="Checks your games and Ready Player-2's files, and fixes what is missing." />
+        </StackPanel>
+        <TextBlock Classes="pixel" Text="SKYRIM TOGETHER" Margin="0,24,0,0" />
         <TextBlock Classes="pixel small" TextWrapping="Wrap"
                    Text="On: Skyrim starts through Skyrim Together with a local server (like RP2 3T). Off: plain SKSE (like RP2 3)." />
         <StackPanel Orientation="Horizontal" Spacing="16">
@@ -133,6 +138,50 @@
       <Grid Grid.Row="2" ColumnDefinitions="Auto,*">
         <Button Name="FindWorldBack" Classes="arcade" Background="{StaticResource Blue}" Content="&lt; BACK" />
         <TextBlock Grid.Column="1" Name="FindWorldHint" Classes="pixel small" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16,0" />
+      </Grid>
+    </Grid>
+    </Border>
+
+    <!-- Setup screen (launcher L6b): the checklist from Setup.cs, one row per line, built in code. -->
+    <Border Name="SetupScreen" IsVisible="False" Classes="backdrop">
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
+      <TextBlock Classes="pixel heading" Text="SETUP" />
+      <TextBlock Grid.Row="1" Classes="pixel small" TextWrapping="Wrap" Margin="0,16,0,8"
+                 Text="Ready Player-2 checks what your games need and fixes each line itself. Press FIX on a line, or SET UP ALL." />
+      <ScrollViewer Grid.Row="2" Margin="0,8,0,8">
+        <StackPanel Name="SetupLines" Spacing="8" />
+      </ScrollViewer>
+      <!-- Steam sign-in for the 1.6.1170 files: shown when that line is fixed. -->
+      <Border Grid.Row="3" Name="SteamPanel" IsVisible="False" Background="{StaticResource Panel}" BorderBrush="{StaticResource Cyan}"
+              BorderThickness="4" Padding="16" Margin="0,0,0,8">
+        <Grid ColumnDefinitions="*,16,Auto">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="pixel" Foreground="{StaticResource Cyan}" Text="SIGN IN TO STEAM (ONCE)" />
+            <TextBlock Classes="pixel small" TextWrapping="Wrap"
+                       Text="Steam gives Bethesda's files for Skyrim 1.6.1170 only to the account that owns Skyrim. Your sign-in goes to DepotDownloader (open-source, by SteamRE) on this PC and is not kept." />
+            <StackPanel Orientation="Horizontal" Spacing="16">
+              <Button Name="SteamQr" Classes="arcade" Background="{StaticResource Cyan}" Content="QR CODE" />
+              <TextBlock Classes="pixel small" VerticalAlignment="Center" Text="OR" />
+              <TextBox Name="SteamUser" FontFamily="Consolas,Cascadia Mono,monospace" FontSize="16" MinWidth="200" PlaceholderText="Steam account name" />
+              <TextBox Name="SteamPassword" FontFamily="Consolas,Cascadia Mono,monospace" FontSize="16" MinWidth="200" PasswordChar="*" PlaceholderText="password" />
+              <Button Name="SteamSignIn" Classes="arcade" Background="{StaticResource Blue}" Content="SIGN IN" />
+            </StackPanel>
+            <StackPanel Name="SteamQuestionRow" Orientation="Horizontal" Spacing="16" IsVisible="False">
+              <TextBlock Name="SteamQuestion" Classes="pixel small" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="520" />
+              <TextBox Name="SteamCode" FontFamily="Consolas,Cascadia Mono,monospace" FontSize="16" MinWidth="160" />
+              <Button Name="SteamSend" Classes="arcade" Background="{StaticResource Green}" Content="SEND" />
+            </StackPanel>
+            <TextBlock Name="SteamStatus" Classes="pixel small" TextWrapping="Wrap" />
+          </StackPanel>
+          <rp:QrView Grid.Column="2" Name="SteamQrView" Width="232" Height="232" IsVisible="False" />
+        </Grid>
+      </Border>
+      <Grid Grid.Row="4" ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+        <Button Name="SetupBack" Classes="arcade" Background="{StaticResource Blue}" Content="&lt; BACK" />
+        <Button Grid.Column="1" Name="SetupCheck" Classes="arcade" Background="{StaticResource Pink}" Margin="16,0,0,0" Content="CHECK AGAIN" />
+        <Button Grid.Column="2" Name="SetupAll" Classes="arcade" Background="{StaticResource Yellow}" Margin="16,0,0,0" Content="SET UP ALL" />
+        <TextBlock Grid.Column="3" Name="SetupHint" Classes="pixel small" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16,0" />
+        <Button Grid.Column="4" Name="SetupPlay" Classes="arcade" Background="{StaticResource Green}" Content="PLAY &gt;" />
       </Grid>
     </Grid>
     </Border>
