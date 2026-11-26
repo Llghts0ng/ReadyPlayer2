@@ -223,6 +223,20 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     themselves, the rest of the group stays with the host; any of them may leave too, to that player's world or anywhere
     else as their own host. (5) No backups before sharing a world.
 - **L4. Minecraft for real players** through Prism Launcher (L4a built November 25, launcher 0.5.0); the server on demand was dropped (owner); group travel follows.
+- **L6 findings (Claude Code, November 25, 2026; owner's aim: install in as few steps as possible).**
+  - **Prism Launcher can be shipped with Ready Player-2.** Its README: "All launcher code is available under the
+    GPL-3.0-only license" and "You are free to fork, redistribute and provide custom builds as long as you follow the
+    terms of the license"; the extra courtesy rules apply only to changed code. An official portable build exists
+    (`PrismLauncher-Windows-MSVC-Portable-11.1.1.zip`, 19.5 MB, SHA-256 ab35a770...). Shipping it means including its
+    licence and third-party notices (COPYING.md: Qt LGPLv3 and others) and pointing to its source. In portable mode its
+    data stays in its own folder (`portable.txt`; `Prism.cs` already handles that). Open point: the README does not say
+    whether its built-in Microsoft sign-in key may be shipped inside another program; it invites questions as an issue
+    on its GitHub (asking is the owner's call).
+  - **Address Library for SKSE Plugins: permission UNVERIFIED.** Its Nexus page (mod 32444) refuses automated reading,
+    so its "Permissions and credits" were not read; its author's GitHub database repo has no licence (default copyright:
+    no reuse). It cannot be dropped: our plugin (11 places, plus CommonLibSSE-NG inside) and Skyrim Together (its
+    `VersionDb`, "Failed to load Skyrim Address Library") both read it. Options: ship it if its permissions allow; ask
+    its author (meh321) for permission; otherwise one click by the player on Nexus.
 - **L5. Travel overlay and loading screen**, drawn inside the games (section above), then **L6. Setup and checks** (find games, make
   the Skyrim 1.6.1170 copy, install SKSE, Address Library, Skyrim Together, Fabric and our mod; warn when an update
   breaks something).
