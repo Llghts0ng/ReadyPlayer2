@@ -2,7 +2,7 @@
 // into the private local cache (master design 4.10). Read-only toward the game folder.
 //
 // Usage: ReadyPlayer2.Importer [--skyrim <Skyrim folder>] [--cache <cache folder>] [--ffmpeg <ffmpeg.exe>] [--save <save.ess>]
-//        [--java <java.exe>] [--only body|steve|blocks]
+//        [--java <java.exe>] [--minecraft <.minecraft or Prism data folder>] [--play-copy <Skyrim copy>] [--only body|steve|blocks]
 // Without --save, the newest save in Documents/My Games/Skyrim Special Edition/Saves picks the character.
 // Defaults come from importer/game-paths.local.json and the repository's cache/ folder; in the player package from
 // %LOCALAPPDATA%\ReadyPlayer2 (game-paths.json and cache\) and the packaged FFmpeg (launcher L6a).
@@ -107,8 +107,7 @@ public static class Program
             Console.WriteLine("No Minecraft folder or Skyrim test copy configured; blocks skipped.");
             return false;
         }
-        var jar = Directory.GetFiles(Path.Combine(options.MinecraftFolder, "versions"), "*.jar", SearchOption.AllDirectories)
-            .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+        var jar = MinecraftFiles.Find(options.MinecraftFolder).Jar;  // .minecraft or Prism Launcher's data folder
         if (jar == null)
         {
             Console.WriteLine("No Minecraft game file found; blocks skipped.");
@@ -518,7 +517,7 @@ sealed record Options(string SkyrimFolder, string CacheFolder, string FfmpegPath
     public static Options Parse(string[] args)
     {
         string? java = null;
-        string? skyrim = null, cache = null, ffmpeg = null, save = null, only = null;
+        string? skyrim = null, cache = null, ffmpeg = null, save = null, only = null, minecraftArg = null, playCopyArg = null;
         float weight = 50;
         for (int i = 0; i + 1 < args.Length; i += 2)
         {
@@ -530,6 +529,8 @@ sealed record Options(string SkyrimFolder, string CacheFolder, string FfmpegPath
                 case "--save": save = args[i + 1]; break;
                 case "--only": only = args[i + 1]; break;
                 case "--java": java = args[i + 1]; break;
+                case "--minecraft": minecraftArg = args[i + 1]; break;
+                case "--play-copy": playCopyArg = args[i + 1]; break;
                 case "--weight": weight = float.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture); break;
                 default: throw new ArgumentException($"Unknown option {args[i]}");
             }
@@ -541,8 +542,8 @@ sealed record Options(string SkyrimFolder, string CacheFolder, string FfmpegPath
         var local = RepoRoot is { } repo ? Path.Combine(repo, "importer", "game-paths.local.json") : Path.Combine(user, "game-paths.json");
         var paths = File.Exists(local) ? JsonNode.Parse(File.ReadAllText(local)) : null;
         skyrim ??= paths?["skyrim_special_edition"]?.GetValue<string>();
-        string? minecraft = paths?["minecraft_java"]?.GetValue<string>();
-        string? playCopy = paths?["skyrim_play_copy"]?.GetValue<string>();
+        string? minecraft = minecraftArg ?? paths?["minecraft_java"]?.GetValue<string>();
+        string? playCopy = playCopyArg ?? paths?["skyrim_play_copy"]?.GetValue<string>();
         if (skyrim == null) throw new ArgumentException($"Pass --skyrim or create {local}");
         var packagedFfmpeg = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "tools", "ffmpeg", "bin", "ffmpeg.exe"));
         ffmpeg ??= RepoRoot == null && File.Exists(packagedFfmpeg) ? packagedFfmpeg : "ffmpeg";

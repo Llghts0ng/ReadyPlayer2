@@ -389,6 +389,12 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     DepotDownloader takes several `-depot`/`-manifest` ids in one run although its help shows one; its QR code is printed
     as two characters per square (non-space = dark) after a line ending "QR code:", and its Steam Guard questions end
     without a new line, so its output is read character by character.
+    The sampling line (L6b-2) is checked with `--setup-fix sample` on an installed package with `instance-2\settings.json`
+    holding `{"SkyrimCopy": "<scratch folder with an exe named SkyrimSE.exe>"}`: it reads the real Steam Skyrim and writes
+    into `%LOCALAPPDATA%\ReadyPlayer2\cache` (the installed layout's cache; remove `skyrim\shouts`, `shout_settings.json`,
+    `character.json` and `minecraft` there afterwards, never `skyrim\avatar\live`, the plugin's). Prism's library entries
+    have Maven names and no paths, and LWJGL is a separate description (`meta\org.lwjgl3`); Prism's and Mojang's Java 25
+    ("java-runtime-epsilon") include `jdk.compiler`, so the model tool runs from source with either.
 
 ## Ways to check work without the owner
 

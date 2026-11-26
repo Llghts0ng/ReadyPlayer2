@@ -279,7 +279,12 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     signs in once; QR code drawn as a picture, or name and password; Steam Guard codes typed into the screen), SKSE
     (SHA-256 checked), our files, `bAlwaysActive=1`, Prism sign-in. ContentCatalog.txt is moved aside at every Skyrim start
     instead (newer Skyrim keeps writing it). Prism's first-start settings are not written for it: the player clicks through
-    its setup once. **L6b-2 next:** the importer line (Steve needs a Prism-aware Minecraft finder; Java from Prism).
+    its setup once. **L6b-1 PASSED (owner, November 26).**
+    **L6b-2 BUILT (launcher 0.6.2):** an eighth line, YOUR GAMES SAMPLED: Minecraft 26.3's game file, libraries and Mojang's
+    Java 25 are downloaded from Mojang's servers (SHA-1 checked; `MojangFiles.cs`, into `%LOCALAPPDATA%\ReadyPlayer2\minecraft-files`,
+    about 225 MB), because Prism gets them only at Minecraft's first start, which comes after setup. Then the importer runs
+    twice (shouts and the blocks plugin into the copy; Steve). The importer also reads Prism's layout now
+    (`importer/ReadyPlayer2.Importer/MinecraftFiles.cs`). Checked by Claude in a scratch install: 90 s in all.
   - **L6c. The owner's second PC** as the first real install: every confusing moment becomes a fix. Then the home-network
     test (L3) and group travel.
   - **Owner's answers (DECIDED, November 26, 2026):** one `Setup.exe` (Inno Setup; for the Windows user only, Start

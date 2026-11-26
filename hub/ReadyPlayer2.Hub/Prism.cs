@@ -18,7 +18,7 @@ namespace ReadyPlayer2.Launcher;
 static class Prism
 {
     public const string InstanceId = "ReadyPlayer2";
-    private const string MinecraftVersion = "26.3";
+    public const string MinecraftVersion = "26.3";
     private const string LoaderVersion = "0.20.1";
 
     /// <summary>Mods downloaded into the instance: (file name, address). Versions as in build.gradle.</summary>

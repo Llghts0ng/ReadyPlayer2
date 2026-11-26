@@ -9,7 +9,8 @@
 //   files     our plugin, Address Library and our Skyrim Together build put into the copy's Data folder (from the package)
 //   settings  bAlwaysActive=1 in SkyrimPrefs.ini (Skyrim keeps running behind Minecraft), after a backup
 //   prism     signed in to Microsoft in Prism Launcher
-// The importer line (sampling the player's games) follows in L6b-2.
+//   sample    the importer reads the player's own games: shouts, the blocks plugin in the copy, Steve (L6b-2); Minecraft's
+//             files and Java come from Mojang first (MojangFiles.cs)
 // In the development setup most lines only check (the test copy was made by hand, docs/setup.md).
 
 using System.Diagnostics;
@@ -62,6 +63,7 @@ sealed partial class Setup(Settings settings, Log log)
         new("files", "READY PLAYER-2 FILES IN SKYRIM"),
         new("settings", "SKYRIM SETTINGS"),
         new("prism", "MINECRAFT SIGN-IN (PRISM)"),
+        new("sample", "YOUR GAMES SAMPLED"),
     ];
 
     /// <summary>Raised on any thread when a line changes.</summary>
@@ -222,6 +224,66 @@ sealed partial class Setup(Settings settings, Log log)
                 else if (Prism.SignedIn) Set(line, LineState.Done, "signed in to Microsoft");
                 else Set(line, LineState.Missing, "opens Prism Launcher: finish its first-start setup and sign in to your Microsoft account (Accounts, top right). Prism has Microsoft's approval for this; Ready Player-2 never sees your password.", canFix: true);
                 break;
+            case "sample":
+                if (!copyMade) { Set(line, LineState.Waiting, "waits for the copy"); break; }
+                var have = new[]
+                {
+                    (Path.Combine(Install.CacheFolder, "skyrim", "shout_settings.json"), "shouts"),
+                    (Path.Combine(copy!, "Data", "ReadyPlayer2.esl"), "blocks"),
+                    (Path.Combine(Install.CacheFolder, "minecraft", "avatar", "steve.glb"), "Steve"),
+                };
+                var lacking = have.Where(h => !File.Exists(h.Item1)).Select(h => h.Item2).ToList();
+                if (lacking.Count == 0) Set(line, LineState.Done, "shouts, Minecraft's blocks for Skyrim, and Steve (from your own games)");
+                else if (Install.ImporterExe == null) Set(line, LineState.Missing, "the importer is not built (development: cd importer\\ReadyPlayer2.Importer; dotnet build -c Release)");
+                else Set(line, LineState.Missing, $"reads your own Skyrim and Minecraft (never changing them) to make {string.Join(", ", lacking)}. Minecraft's files come from Mojang first (about 150 MB). Takes a few minutes.", canFix: true);
+                break;
+        }
+    }
+
+    /// <summary>The importer, run twice: everything but Steve (shouts, the blocks plugin in the copy), then Steve. Minecraft's
+    /// files and Java are Mojang's own, downloaded first (MojangFiles.cs).</summary>
+    private async Task Sample(SetupLine line)
+    {
+        var version = Prism.MinecraftVersion;
+        if (!MojangFiles.Ready(version)) await MojangFiles.Get(version, s => Set(line, LineState.Working, s));
+        var skyrim = FindSkyrim().Skyrim ?? throw new InvalidOperationException("Skyrim was not found in Steam");
+        var common = new List<string>
+        {
+            "--skyrim", skyrim, "--cache", Install.CacheFolder, "--minecraft", MojangFiles.Folder,
+            "--play-copy", CopyFolder()!, "--java", MojangFiles.Java!,
+        };
+        await RunImporter(line, common, "shouts and blocks");
+        await RunImporter(line, [.. common, "--only", "steve"], "Steve");
+    }
+
+    private async Task RunImporter(SetupLine line, List<string> args, string what)
+    {
+        var info = new ProcessStartInfo(Install.ImporterExe!)
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            WorkingDirectory = Path.GetDirectoryName(Install.ImporterExe!)!,
+        };
+        foreach (var a in args) info.ArgumentList.Add(a);
+        log.Write($"Setup: the importer samples {what}.");
+        Set(line, LineState.Working, $"sampling {what}");
+        using var p = Process.Start(info)!;
+        var last = "";
+        var errors = new StringBuilder();
+        var err = Task.Run(async () => { string? l; while ((l = await p.StandardError.ReadLineAsync()) != null) lock (errors) errors.AppendLine(l); });
+        string? text;
+        while ((text = await p.StandardOutput.ReadLineAsync()) != null)
+        {
+            if (text.Trim().Length == 0) continue;
+            last = text.Trim();
+            log.Write($"  importer: {last}");
+            Set(line, LineState.Working, $"sampling {what}: {(last.Length > 90 ? last[..90] + " ..." : last)}");
+        }
+        await p.WaitForExitAsync();
+        await err;
+        if (p.ExitCode != 0)
+        {
+            var why = errors.ToString().Split('\n').FirstOrDefault(l => l.Trim().Length > 0)?.Trim() ?? last;
+            throw new InvalidOperationException($"the importer stopped while sampling {what}: {why}");
         }
     }
 
@@ -243,6 +305,7 @@ sealed partial class Setup(Settings settings, Log log)
                 case "files": await Task.Run(() => PutFiles(line)); break;
                 case "settings": FixSettings(line); break;
                 case "prism": await SignInPrism(line); break;
+                case "sample": await Sample(line); break;
             }
             log.Write($"Setup: {line.Title} done.");
         }

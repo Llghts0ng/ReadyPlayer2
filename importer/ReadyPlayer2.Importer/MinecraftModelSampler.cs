@@ -50,7 +50,7 @@ static class MinecraftModelSampler
 	public static int Build(Options options)
 	{
 		if (options.MinecraftFolder == null) { Console.WriteLine("Steve: no Minecraft folder (minecraft_java in game-paths.local.json)."); return 1; }
-		var (version, jar, classPath) = FindMinecraft(options.MinecraftFolder);
+		var (version, jar, classPath) = MinecraftFiles.Find(options.MinecraftFolder);
 		if (jar == null) { Console.WriteLine("Steve: no Minecraft game file found."); return 1; }
 		Console.WriteLine($"Steve: Minecraft {version} ({jar})");
 
@@ -85,41 +85,6 @@ static class MinecraftModelSampler
 		File.WriteAllText(Path.Combine(outFolder, "steve.json"), summary.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
 		Console.WriteLine($"Steve: wrote {glb} ({new FileInfo(glb).Length / 1024} KB): {summary["bones"]} bones, {summary["faces"]} faces.");
 		return 0;
-	}
-
-	/// The newest installed Minecraft with a game file, and its class path from the version's .json.
-	static (string? Version, string? Jar, string? ClassPath) FindMinecraft(string minecraftFolder)
-	{
-		var versions = Path.Combine(minecraftFolder, "versions");
-		var jar = Directory.Exists(versions)
-			? Directory.GetFiles(versions, "*.jar", SearchOption.AllDirectories).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault()
-			: null;
-		if (jar == null) return (null, null, null);
-		var version = Path.GetFileNameWithoutExtension(jar);
-		var json = JsonNode.Parse(File.ReadAllText(Path.ChangeExtension(jar, ".json")))!;
-		var parts = new List<string> { jar };
-		foreach (var lib in json["libraries"]!.AsArray())
-		{
-			if (lib?["rules"] is JsonArray rules && !Allowed(rules)) continue;
-			var path = lib?["downloads"]?["artifact"]?["path"]?.GetValue<string>();
-			if (path == null) continue;
-			var file = Path.Combine(minecraftFolder, "libraries", path.Replace('/', Path.DirectorySeparatorChar));
-			if (File.Exists(file)) parts.Add(file);
-			else Console.WriteLine($"  library missing: {path}");
-		}
-		return (version, jar, string.Join(Path.PathSeparator, parts));
-	}
-
-	/// The launcher's library rules: the last rule that applies to Windows decides.
-	static bool Allowed(JsonArray rules)
-	{
-		bool allowed = false;
-		foreach (var rule in rules)
-		{
-			var os = rule?["os"]?["name"]?.GetValue<string>();
-			if (os == null || os == "windows") allowed = rule?["action"]?.GetValue<string>() == "allow";
-		}
-		return allowed;
 	}
 
 	static bool RunModelDump(Options options, string classPath, string output)

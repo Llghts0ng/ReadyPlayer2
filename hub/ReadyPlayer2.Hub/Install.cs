@@ -85,6 +85,11 @@ static class Install
         }
     }
 
+    /// <summary>The importer (launcher L6b-2): packaged, or the project's Release build. Null when there is none.</summary>
+    public static string? ImporterExe => Existing(RepoRoot is { } r
+        ? Path.Combine(r, "importer", "ReadyPlayer2.Importer", "bin", "Release", "net10.0", "ReadyPlayer2.Importer.exe")
+        : Path.Combine(AppFolder, "importer", "ReadyPlayer2.Importer.exe"));
+
     /// <summary>The packaged Prism Launcher (installed only); its data lives in %LOCALAPPDATA%\ReadyPlayer2\prism.</summary>
     public static string? PackagedPrism => Installed ? Existing(Path.Combine(AppFolder, "tools", "PrismLauncher", "prismlauncher.exe")) : null;
 

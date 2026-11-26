@@ -16,3 +16,12 @@ Together build: `skyrim-together.md`.
   script.
 - The system FFmpeg on this PC (`C:\ffmpeg`, gyan.dev "full" build) is GPL with many extra libraries: fine for
   development, but not what the package ships.
+
+## Downloaded by the launcher on the player's PC (not shipped; launcher L6b)
+
+- SKSE 2.2.6 from its own site (`https://skse.silverlock.org/beta/skse64_2_02_06.7z`, SHA-256 d7297f1a..., November 26,
+  2026), unpacked with SharpCompress (MIT): only `skse64_loader.exe` and `skse64_1_6_1170.dll` go into the copy.
+- Bethesda's Skyrim 1.6.1170 files through DepotDownloader, with the player's own Steam account.
+- Minecraft 26.3's game file and libraries and Mojang's Java 25 (`java-runtime-epsilon`) from Mojang's servers
+  (`piston-meta.mojang.com` version list, `launchermeta.mojang.com` Java list), each checked against Mojang's SHA-1, for
+  the importer (`hub/ReadyPlayer2.Hub/MojangFiles.cs`). The same files every Minecraft launcher downloads.

@@ -147,6 +147,9 @@ public partial class MainWindow : Window
             else if (show == "setup") { ShowScreen(SetupScreen); await Task.Run(setup.CheckAll); }
             // Test option (launcher L6b): "--setup-all" presses SET UP ALL at start (with --setup-source and --instance 2).
             if (args.Contains("--setup-all")) { ShowScreen(SetupScreen); await SetUpAll(); }
+            // Test option: "--setup-fix <line id>" presses that line's FIX (for example sample).
+            if (Array.IndexOf(args, "--setup-fix") is var sf and >= 0 && sf + 1 < args.Length)
+            { ShowScreen(SetupScreen); await Task.Run(setup.CheckAll); await setup.Fix(args[sf + 1]); }
             // Test option: "--setup-qr" presses QR CODE (the QR picture shows; nothing happens unless it is scanned).
             if (args.Contains("--setup-qr")) { ShowScreen(SetupScreen); await Task.Run(setup.CheckAll); SteamPanel.IsVisible = true; _ = FixVersion(new SteamSignIn(Qr: true)); }
             // Test option (launcher L3a): "--join <address>" joins a session at start, as JOIN does, without starting a game.
