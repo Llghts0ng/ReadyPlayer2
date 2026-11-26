@@ -267,6 +267,9 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     and what it changed.
   - **L6c. The owner's second PC** as the first real install: every confusing moment becomes a fix. Then the home-network
     test (L3) and group travel.
+  - **Owner's answers (DECIDED, November 26, 2026):** one `Setup.exe` (Inno Setup; for the Windows user only, Start
+    menu and Desktop shortcut); the Skyrim copy is a full copy (about 20 GB) next to the player's Steam library, never
+    shared files; the Steam sign-in offers both a QR code (Steam phone app) and name and password as the fallback.
 - **L5. Travel overlay and loading screen**, drawn inside the games (section above), then **L6. Setup and checks** (find games, make
   the Skyrim 1.6.1170 copy, install SKSE, Address Library, Skyrim Together, Fabric and our mod; warn when an update
   breaks something).
