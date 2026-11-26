@@ -24,7 +24,10 @@ owner, November 24, 2026). The bridge (`bridge.md`) links the games on one PC to
 `worlds`: one entry per world the session offers. `address` is `ip:port` as the joiner reaches it (the host uses the
 address the joiner connected to), `open` says whether its server runs now.
 - Skyrim: the host's Skyrim Together server, port 10578 (its default, `STServer.ini`). Open while that server runs.
-- Minecraft: the host's world opened to the network by our mod (L3c), port 25565. Open while the host is in that world.
+- Minecraft: the host's world opened to the network by our mod (L3c; bridge messages `share` and `shared`), port 25565.
+  Open while the host is in a world and our mod reports it open. A joiner's launcher starts Minecraft with
+  `--quickPlayMultiplayer <address>` (and `--username <the player's name>` in the development setup) when it is open; when
+  it is closed, the joiner's Minecraft opens their own world, unshared.
 
 ## Example
 

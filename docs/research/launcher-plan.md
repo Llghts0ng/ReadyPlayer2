@@ -171,7 +171,9 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
   - **L3b. Skyrim connects by itself** to the session's Skyrim Together server (method: question A). Built November 25
     (our `--connect` build, `third_party/skyrim-together.md`).
   - **L3c. Minecraft joins by itself**: the host's world is served to the network (question B); joiners start Minecraft
-    with its own quick-play option `--quickPlayMultiplayer <address>`. Minecraft's Multiplayer button is hidden.
+    with its own quick-play option `--quickPlayMultiplayer <address>`. Minecraft's Multiplayer button is hidden. Built
+    November 25 (launcher 0.4.2, mod 0.3.6; bridge messages `share` and `shared`); checked by Claude with two test clients on
+    one PC (the second joined the first's world).
   - **L3d. Hide Skyrim Together's connect screen; home-network test** with a second PC, then prototype 3's two-player
     test when a friend can join.
 - **Skyrim Together's connecting, from its source (master branch, read November 24, 2026):** the menu's Connect button

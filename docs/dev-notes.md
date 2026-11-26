@@ -349,6 +349,14 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     with `-p windows` (from Git Bash it picks "msys" and fails), and remove `NoDefaultCurrentDirectoryInExePath` from
     the environment first: Claude Code's shells set it, and then `cmd` cannot run DirectXTK's `CompileShaders.cmd` from
     its own folder. Keep our change in `third_party/skyrim-together-connect.patch` (re-apply it to a fresh clone).
+59. **Minecraft sessions (launcher L3c):** the integrated server starts with the account check on
+    (`setUsesAuthentication(true)`); the test client has no real account, so `WorldShare` turns it off before
+    `publishServer(MultiplayerScope.LAN, false, port)`, in the development setup only. Two `gradlew runClient` at once in
+    `adapters\minecraft` work (checked November 25: a second client with `--username JoinerSam --quickPlayMultiplayer
+    '127.0.0.1:25565'` joined in about 20 s), but they share `run\` and the hub: `run\logs\latest.log` is locked by the
+    first, so capture each client's output to its own file (`> file 2>&1`) and read those, and both connect to the same hub
+    as "minecraft", replacing each other (the open/closed flips in `hub.log` then are expected, only on one PC). From Git
+    Bash `cmd //c gradlew.bat` is not found; start Gradle from PowerShell (`Start-Process cmd.exe` with the full path).
 
 ## Ways to check work without the owner
 

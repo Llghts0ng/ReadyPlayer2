@@ -4,7 +4,7 @@
 // SessionHost listens on port 47683 on every network address of this PC while the player hosts; SessionClient joins
 // another launcher's session. Both use the bridge's Connection helper (one JSON object per WebSocket text frame).
 // The game servers themselves (Skyrim Together's, Minecraft's) are told apart by address only; connecting the games to
-// them comes in L3b (Skyrim) and L3c (Minecraft).
+// them: L3b (Skyrim Together's --connect) and L3c (our mod opens the host's Minecraft world; joiners quick-play into it).
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -86,6 +86,7 @@ sealed class SessionHost(Log log)
     private readonly ConcurrentDictionary<Guid, Joiner> joiners = new();
     private Timer? watch;
     private bool skyrimOpen;
+    private bool minecraftOpen;  // set by our mod through the bridge (launcher L3c)
     private string hostName = "";
     private string hostCharacter = "";
 
@@ -156,8 +157,18 @@ sealed class SessionHost(Log log)
     public SessionInfo Snapshot(string localAddress) => new(hostName, Players,
     [
         new SessionWorld("skyrim", $"{localAddress}:{SessionProtocol.SkyrimTogetherPort}", skyrimOpen),
-        new SessionWorld("minecraft", $"{localAddress}:{SessionProtocol.MinecraftLanPort}", false),  // L3c opens it
+        new SessionWorld("minecraft", $"{localAddress}:{SessionProtocol.MinecraftLanPort}", minecraftOpen),
     ]);
+
+    /// <summary>Launcher L3c: our mod opened (or closed) the host's Minecraft world to the session.</summary>
+    public async Task SetMinecraftOpen(bool open)
+    {
+        if (open == minecraftOpen) return;
+        minecraftOpen = open;
+        log.Write($"Session: the Minecraft world is {(open ? $"open (port {SessionProtocol.MinecraftLanPort})" : "closed")}.");
+        Changed?.Invoke();
+        await Broadcast();
+    }
 
     private async Task Serve(WebSocket socket, IPAddress? local, IPAddress? remote, CancellationToken stop)
     {

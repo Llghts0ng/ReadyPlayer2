@@ -46,7 +46,8 @@ sealed class Game(string id, string title, Log log)
         _ => false,
     };
 
-    /// <summary>Starts the game unless it is already running or starting.</summary>
+    /// <summary>Starts the game unless it is already running or starting. <paramref name="connect"/>: the session server
+    /// to connect to (Skyrim Together, L3b) or the session's Minecraft world to join (L3c), or null.</summary>
     public void Start(Settings settings, string? world = null, string? connect = null, bool startServer = true)
     {
         if (State is GameState.Starting or GameState.Connected or GameState.Ready)
@@ -68,7 +69,7 @@ sealed class Game(string id, string title, Log log)
         try
         {
             if (Id == "skyrim") StartSkyrim(settings.SkyrimTogether, connect, startServer);
-            else StartMinecraft(world);
+            else StartMinecraft(world, connect, settings.PlayerName);
             StartedAt = DateTime.Now;
             LoadTime = null;
             ReadyTime = null;
@@ -122,8 +123,22 @@ sealed class Game(string id, string title, Log log)
         starter = null;  // Skyrim itself is a separate process; the script ends once it has started it
     }
 
+    /// <summary>
+    /// Minecraft's rules for a player name: 3 to 16 letters, digits or underscores. Other characters become underscores;
+    /// a name too short to fix gives null (the test client then picks its own "PlayerNNN").
+    /// </summary>
+    public static string? MinecraftName(string? name)
+    {
+        if (name == null) return null;
+        var clean = new string(name.Trim().Select(c => char.IsAsciiLetterOrDigit(c) || c == '_' ? c : '_').ToArray());
+        if (clean.Length > 16) clean = clean[..16];
+        return clean.Trim('_').Length >= 3 ? clean : null;
+    }
+
     /// <param name="world">A world folder to open straight away (Minecraft's own quick-play option), or null for the title screen.</param>
-    private void StartMinecraft(string? world)
+    /// <param name="join">Launcher L3c: a session's Minecraft world to join instead ("ip:port", quick-play multiplayer), or null.</param>
+    /// <param name="playerName">The player's name in a session (the test client's offline name), or null for the client's own.</param>
+    private void StartMinecraft(string? world, string? join, string? playerName)
     {
         var folder = Path.Combine(RepoRoot!, "adapters", "minecraft");
         var jdk = Directory.Exists(Path.Combine(RepoRoot!, "Tools"))
@@ -134,15 +149,23 @@ sealed class Game(string id, string title, Log log)
         how = "minecraft test client (gradle)";
         // Gradle's --args splits on spaces but keeps single-quoted text together; cmd.exe needs the whole option in double
         // quotes. A name with either quote mark cannot be passed this way, so that world opens at the title screen instead.
-        var quickPlay = "";
-        if (world is { Length: > 0 } && world.IndexOfAny(['\'', '"']) < 0)
+        var gameArgs = new List<string>();
+        if (MinecraftName(playerName) is { } name) gameArgs.Add($"--username {name}");
+        if (join is { Length: > 0 })
         {
-            quickPlay = $" \"--args=--quickPlaySingleplayer '{world}'\"";
+            gameArgs.Add($"--quickPlayMultiplayer '{join}'");
+            how += " joining a session";
+        }
+        else if (world is { Length: > 0 } && world.IndexOfAny(['\'', '"']) < 0)
+        {
+            gameArgs.Add($"--quickPlaySingleplayer '{world}'");
             how += " straight into a world";
         }
         else if (world is { Length: > 0 })
             log.Write($"The world name \"{world}\" has a quote mark, which cannot be passed on; Minecraft opens at its title screen.");
-        log.Write($"Starting Minecraft's test client{(quickPlay.Length > 0 ? $" in the world \"{world}\"" : "")} (Gradle builds the mod first if it changed). Its output: {outPath}");
+        var quickPlay = gameArgs.Count > 0 ? $" \"--args={string.Join(' ', gameArgs)}\"" : "";
+        var where = join is { Length: > 0 } ? $", joining the session's world at {join}" : world is { Length: > 0 } && quickPlay.Contains("Singleplayer") ? $" in the world \"{world}\"" : "";
+        log.Write($"Starting Minecraft's test client{where} (Gradle builds the mod first if it changed). Its output: {outPath}");
         var info = new ProcessStartInfo("cmd.exe", $"/s /c \"\"{Path.Combine(folder, "gradlew.bat")}\" runClient{quickPlay}\"")
         {
             WorkingDirectory = folder,

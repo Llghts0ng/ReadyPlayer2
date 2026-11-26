@@ -165,6 +165,7 @@ public final class BridgeClient {
 				JsonArray list = message.getAsJsonArray("peers");
 				if (list != null) list.forEach(p -> peers.add(p.getAsString()));
 				ReadyPlayer2.LOGGER.info("Bridge: connected to hub {}", message.get("hub_version").getAsString());
+				WorldShare.hubConnected();
 				chat(status());
 			}
 			case "peer" -> {
@@ -190,6 +191,8 @@ public final class BridgeClient {
 			// Launcher L2c follow-up: who travels, sent when Minecraft connects and when the character changes.
 			case "traveller" -> readyplayer2.minecraft.client.dragonborn.DragonbornMode.setTraveller(
 					message.has("character") && !message.get("character").isJsonNull() ? message.get("character").getAsString() : "");
+			// Launcher L3c: share this world with the session while the launcher hosts (WorldShare).
+			case "share" -> WorldShare.want(message.has("port") && !message.get("port").isJsonNull() ? message.get("port").getAsInt() : 0);
 			case "background" -> runCommand("rp2 background " + (message.get("on").getAsBoolean() ? "on" : "off"));
 			case "travel" -> chat(name(from) + " asked Minecraft to travel; Minecraft has no safe home yet (background mode stands in: /rp2 background on).");
 			case "error" -> chat("Hub: " + message.get("text").getAsString());

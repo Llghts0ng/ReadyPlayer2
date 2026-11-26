@@ -57,9 +57,19 @@ public class ReadyPlayer2Client implements ClientModInitializer {
 			}).bounds(4, 4, 120, 20).build());
 		});
 
+		// Launcher L3c (launcher plan): joining other players goes through the launcher's Find World screen, so the title
+		// screen's Multiplayer button is hidden. Realms stays (not part of Ready Player-2's sessions, but the player's own).
+		Component multiplayer = Component.translatable("menu.multiplayer");
+		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+			if (!(screen instanceof net.minecraft.client.gui.screens.TitleScreen)) return;
+			for (var widget : Screens.getWidgets(screen))
+				if (widget instanceof Button button && button.getMessage().equals(multiplayer)) button.visible = false;
+		});
+
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			readyplayer2.minecraft.client.dragonborn.DragonbornMode.endTick(client);  // launcher: the traveller's body, before "ready"
 			readyplayer2.minecraft.client.bridge.ReadySignal.endTick(client);  // launcher L2b: "ready" once the player can move
+			readyplayer2.minecraft.client.bridge.WorldShare.endTick(client);  // launcher L3c: the host's world open to the session
 			readyplayer2.minecraft.client.bridge.TripFocus.endTick(client);  // launcher L2c: the mouse after a trip arrives
 			readyplayer2.minecraft.client.visit.SteveVisit.endTick(client);  // step 5e-4: Minecraft movement for Steve in Skyrim
 			readyplayer2.minecraft.client.visit.SkyrimPeople.endTick(client);  // step 5e-2: Skyrim's people, for Minecraft's combat

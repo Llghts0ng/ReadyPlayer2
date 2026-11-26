@@ -25,7 +25,7 @@ in the history file and in `git log`. Decisions go in `MASTER_DESIGN.md`. How to
   carry the picked character; Skyrim does J (Dragonborn leaving) or Y (Steve arriving) by itself; the other game's START
   opens a world straight away. Fixed after the test: Minecraft takes the mouse itself when a trip arrives (it needed a
   click; mod 0.3.2; PASSED, owner: "fixed"). The Dragonborn's body now goes on in Minecraft by itself before "ready"
-  (bridge message `traveller`; launcher 0.3.5, mod 0.3.3; PASSED, owner, November 24). **L2 is finished.** **Merged into `main` (owner, November 24).** **L3 (Find World) planned (Claude Code working on it, branch `launcher-l3`):** split into L3a to L3d (launcher plan, "L3 plan"); A1 (our `--connect` option in Skyrim Together), B Open to LAN, C IP address DECIDED (owner, November 24). **L3a BUILT (launcher 0.4.0):** PLAY AS opens Find World: HOST (shows this PC's address) or JOIN (type a friend's); launchers link over port 47683 (`protocol/session.md`); your name in a session is in Settings. Checked by Claude with two launchers on one PC; the owner's log shows HOST working (November 24). **L3b PASSED (owner, November 25: "it worked"; launcher 0.4.1):** our Skyrim Together build with `--connect` (`third_party/skyrim-together.md`, patch in `third_party/`) is installed in the test copy (original kept); hosting connects Skyrim to this PC's server (its log: connected on attempt 1), joining to the host's (no local server then; needs a second PC to try). Next: L3c (Minecraft).
+  (bridge message `traveller`; launcher 0.3.5, mod 0.3.3; PASSED, owner, November 24). **L2 is finished.** **Merged into `main` (owner, November 24).** **L3 (Find World) planned (Claude Code working on it, branch `launcher-l3`):** split into L3a to L3d (launcher plan, "L3 plan"); A1 (our `--connect` option in Skyrim Together), B Open to LAN, C IP address DECIDED (owner, November 24). **L3a BUILT (launcher 0.4.0):** PLAY AS opens Find World: HOST (shows this PC's address) or JOIN (type a friend's); launchers link over port 47683 (`protocol/session.md`); your name in a session is in Settings. Checked by Claude with two launchers on one PC; the owner's log shows HOST working (November 24). **L3b PASSED (owner, November 25: "it worked"; launcher 0.4.1):** our Skyrim Together build with `--connect` (`third_party/skyrim-together.md`, patch in `third_party/`) is installed in the test copy (original kept); hosting connects Skyrim to this PC's server (its log: connected on attempt 1), joining to the host's (no local server then; needs a second PC to try). **L3c BUILT (launcher 0.4.2, mod 0.3.6):** while hosting, Minecraft opens the world you are in to the session by itself (port 25565, like Open to LAN; bridge messages `share`/`shared`); a joiner's Minecraft goes straight into the host's world (quick-play) under your session name; the title screen's Multiplayer button is hidden. Checked by Claude on one PC: a second test client joined the first's world. Owner test: Tests waiting, item 1. Next after it: L3d.
 
 Where the rest stands:
 - **Step 5, avatar rendering:** Steve in Skyrim and the Dragonborn in Minecraft both work on the shared method (DECIDED,
@@ -38,7 +38,7 @@ Where the rest stands:
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session;
   many Dragonborns and Steves, each a separate character. J and Y are test tools only.
 - **Checking (owner, November 20):** build only the part that changed; run `scripts\check-all.ps1` only with a reason.
-- Current versions: launcher and hub 0.4.1 (branch `launcher-l3`; 0.3.5 on main), Skyrim Together: our 1.8.4 build with `--connect`, Skyrim plugin 1.0.13, avatar link 29, Minecraft mod 0.3.5 (Minecraft 26.3; test
+- Current versions: launcher and hub 0.4.2 (branch `launcher-l3`; 0.3.5 on main), Skyrim Together: our 1.8.4 build with `--connect`, Skyrim plugin 1.0.13, avatar link 29, Minecraft mod 0.3.6 (Minecraft 26.3; test
   client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done earlier (details in `docs/history/2026-11.md`): Phase 0, Phase 1 (tagged `prototype-1`), Phase 1b, steps 1 to 4a, and
@@ -103,16 +103,21 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries. Start a test with the **Ready Player-2** shortcut and Play (it runs the hub); the
 other game starts from its card or its RP2 shortcut.
 
-1. [ ] **6d-3 polish (plugin 1.0.2 or later), later (owner):** a survival world, J. (b) Hold block (right click) facing a
+1. [ ] **L3c, Minecraft in a session (launcher 0.4.2, mod 0.3.6).** Ready Player-2 shortcut, Play, pick Steve and a world,
+   PLAY AS, HOST. Expected: Minecraft opens the world, chat says "This world is open to your session's players (port
+   25565)", and the launcher's log says "Session: the Minecraft world is open". Then quit to the title screen: the
+   Multiplayer button is gone. Joining needs a second PC (JOIN with this PC's address: that Minecraft goes straight into
+   your world); say if you have one.
+2. [ ] **6d-3 polish (plugin 1.0.2 or later), later (owner):** a survival world, J. (b) Hold block (right click) facing a
    zombie: less damage; from behind: full. (c) Heavier armour: less damage. (f) Optional: sleep in a bed (E), die, respawn
    there. Known: fire and lava are plain damage; Minecraft's own hurt sound plays too; his Skyrim items do not drop yet.
-2. [ ] **Shaders, full check.** Open a world: shaders on? (K toggles them, outside a visit.) J: the Dragonborn drawn and
+3. [ ] **Shaders, full check.** Open a world: shaders on? (K toggles them, outside a visit.) J: the Dragonborn drawn and
    lit, Skyrim's HUD, I with the 3D item, P; J back. Then Steve: Y and `/bridge portal skyrim`: Minecraft's HUD over
    Skyrim, Steve drawn (his first-person hand is missing: known). Screenshots of the Dragonborn in daylight and at night.
-3. [ ] **5e-3, Steve's footsteps.** Trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road, snow, a wooden
+4. [ ] **5e-3, Steve's footsteps.** Trip to Skyrim (`/bridge portal skyrim`), Y. Walk on grass, a road, snow, a wooden
    floor indoors, stone. Expected: matching Minecraft footsteps. Say what differs.
-4. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
+5. [ ] **Steve-block test, NPC reactions** (low priority). K places a block near an NPC: do they walk around it, or
    through it?
-5. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
-6. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
+6. [ ] **Safe home with a follower and a horse** (low priority). H with a follower nearby, and while riding.
+7. [ ] **Watch for:** "Steve puppet off/on" every 20 to 40 seconds (seen in the first 5e-2 test): Steve stutters or the
    controls briefly return to the Dragonborn.

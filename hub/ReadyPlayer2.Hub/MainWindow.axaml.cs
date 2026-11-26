@@ -51,6 +51,10 @@ public partial class MainWindow : Window
         bridge.Hub.GameConnected += (name, version) => { if (games.TryGetValue(name, out var g)) g.OnConnected(version); };
         bridge.Hub.GameDisconnected += name => { if (games.TryGetValue(name, out var g)) g.OnDisconnected(); };
         bridge.Hub.GameReady += name => { if (games.TryGetValue(name, out var g)) g.OnReady(); };
+        // Launcher L3c: while hosting, Minecraft opens the player's world to the session; the session tells joiners.
+        sessionHost.Changed += () => _ = bridge.Hub.SetShare(sessionHost.Running ? SessionProtocol.MinecraftLanPort : 0);
+        bridge.Hub.WorldShared += (name, open) => { if (name == "minecraft") _ = sessionHost.SetMinecraftOpen(open); };
+        bridge.Hub.GameDisconnected += name => { if (name == "minecraft") _ = sessionHost.SetMinecraftOpen(false); };
 
         PlayButton.Click += (_, _) => ShowCharacters();
         SettingsButton.Click += (_, _) => ShowScreen(SettingsScreen);
@@ -274,7 +278,7 @@ public partial class MainWindow : Window
         else
         {
             log.Write($"Playing as Steve in the world {save.Start}.");
-            games["minecraft"].Start(settings, save.Start);
+            games["minecraft"].Start(settings, save.Start, MinecraftTarget());
         }
     }
 
@@ -287,6 +291,18 @@ public partial class MainWindow : Window
         if (sessionClient.Current?.Worlds.FirstOrDefault(w => w.Game == "skyrim") is { } world) return (world.Address, false);
         if (sessionHost.Running) return ($"127.0.0.1:{SessionProtocol.SkyrimTogetherPort}", true);
         return (null, true);
+    }
+
+    /// <summary>
+    /// Launcher L3c: the session's Minecraft world to join (its address) when this launcher has joined a session whose
+    /// host has a Minecraft world open; otherwise null, and Minecraft opens the player's own world (hosting shares it).
+    /// </summary>
+    private string? MinecraftTarget()
+    {
+        if (sessionClient.Current is not { } s) return null;
+        if (s.Worlds.FirstOrDefault(w => w.Game == "minecraft") is { Open: true } world) return world.Address;
+        log.Write($"{s.Host}'s session has no Minecraft world open yet (the host is not in one), so Minecraft opens your own world, unshared.");
+        return null;
     }
 
     // ---- Find World screen (launcher L3a; protocol/session.md) ----
@@ -337,7 +353,7 @@ public partial class MainWindow : Window
             JoinStatus.Foreground = Brush("Red");
             return;
         }
-        log.Write("Skyrim Together connects to the session's Skyrim server by itself once your save is loaded (L3b); Minecraft follows in L3c.");
+        log.Write("Skyrim Together connects to the session's Skyrim server by itself once your save is loaded (L3b); Minecraft joins the host's world when it is open (L3c).");
         PlayAsPicked();
     }
 
@@ -384,7 +400,7 @@ public partial class MainWindow : Window
             var (connect, ownServer) = SkyrimTarget();
             games["skyrim"].Start(settings, null, connect, ownServer);
         }
-        else games["minecraft"].Start(settings, save?.Start);
+        else games["minecraft"].Start(settings, save?.Start, MinecraftTarget());
     }
 
     /// <summary>The + card: the game starts at its own menu, where a new character or world is made (for now).</summary>

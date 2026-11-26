@@ -109,6 +109,24 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
 
     private JsonObject TravellerMessage() => new() { ["type"] = "traveller", ["from"] = "hub", ["character"] = Character };
 
+    /// <summary>A game's world was opened to the session or closed (launcher L3c, {"type":"shared"}): game, open.</summary>
+    public event Action<string, bool>? WorldShared;
+
+    /// <summary>
+    /// Launcher L3c: the port Minecraft opens the player's world on while this launcher hosts a session, 0 when it does not.
+    /// Sent to Minecraft now and whenever it connects ({"type":"share","port":N}).
+    /// </summary>
+    public int SharePort { get; private set; }
+
+    public async Task SetShare(int port)
+    {
+        if (port == SharePort) return;
+        SharePort = port;
+        if (games.TryGetValue("minecraft", out var connection)) await connection.Send(ShareMessage());
+    }
+
+    private JsonObject ShareMessage() => new() { ["type"] = "share", ["from"] = "hub", ["port"] = SharePort };
+
     public bool IsConnected(string game) => games.ContainsKey(game);
 
     /// <summary>
@@ -164,6 +182,7 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
             GameConnected?.Invoke(game, adapterVersion);
             await connection.Send(new JsonObject { ["type"] = "welcome", ["hub_version"] = hubVersion, ["peers"] = peers });
             if (Character != null) await connection.Send(TravellerMessage());
+            if (game == "minecraft") await connection.Send(ShareMessage());
             if (pendingStarts.TryRemove(game, out var start))
             {
                 log.Write($"Telling {game} how to start: {start.ToJsonString()}");
@@ -201,6 +220,11 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
         if (type == "ready")
         {
             GameReady?.Invoke(from);
+            return;
+        }
+        if (type == "shared")
+        {
+            WorldShared?.Invoke(from, message["open"]?.GetValue<bool>() ?? false);
             return;
         }
         if (type == "portal")
