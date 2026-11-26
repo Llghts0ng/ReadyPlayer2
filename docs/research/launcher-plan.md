@@ -232,7 +232,9 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     data stays in its own folder (`portable.txt`; `Prism.cs` already handles that). Open point: the README does not say
     whether its built-in Microsoft sign-in key may be shipped inside another program; it invites questions as an issue
     on its GitHub (asking is the owner's call).
-  - **Address Library for SKSE Plugins: permission UNVERIFIED.** Its Nexus page (mod 32444) refuses automated reading,
+  - **Address Library for SKSE Plugins can be shipped unchanged, crediting meh321** (its Nexus permissions, read by the
+    owner November 25: "You can upload this file to other sites but you must credit me as the creator of the file";
+    changing it needs permission; `third_party/address-library.md`). Earlier note: its Nexus page refuses automated reading,
     so its "Permissions and credits" were not read; its author's GitHub database repo has no licence (default copyright:
     no reuse). It cannot be dropped: our plugin (11 places, plus CommonLibSSE-NG inside) and Skyrim Together (its
     `VersionDb`, "Failed to load Skyrim Address Library") both read it. Options: ship it if its permissions allow; ask
