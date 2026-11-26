@@ -42,7 +42,7 @@ sealed class Game(string id, string title, Log log)
     public bool ProcessRunning => Id switch
     {
         "skyrim" => Process.GetProcessesByName("SkyrimSE").Length > 0,
-        "minecraft" => starter is { HasExited: false },
+        "minecraft" => starter is { HasExited: false } || (State is GameState.Connected or GameState.Ready),
         _ => false,
     };
 
@@ -69,6 +69,7 @@ sealed class Game(string id, string title, Log log)
         try
         {
             if (Id == "skyrim") StartSkyrim(settings.SkyrimTogether, connect, startServer);
+            else if (settings.MinecraftPrism) StartPrism(world, connect);
             else StartMinecraft(world, connect, settings.PlayerName);
             StartedAt = DateTime.Now;
             LoadTime = null;
@@ -133,6 +134,35 @@ sealed class Game(string id, string title, Log log)
         var clean = new string(name.Trim().Select(c => char.IsAsciiLetterOrDigit(c) || c == '_' ? c : '_').ToArray());
         if (clean.Length > 16) clean = clean[..16];
         return clean.Trim('_').Length >= 3 ? clean : null;
+    }
+
+    /// <summary>
+    /// Launcher L4a: Minecraft through Prism Launcher with the player's own account. Prism hands the game to its own
+    /// process and may end at once (or pass the start to a Prism already open), so the state follows the bridge: the
+    /// game is "connected" when our mod says hello.
+    /// </summary>
+    private void StartPrism(string? world, string? join)
+    {
+        how = "prism launcher" + (join is { Length: > 0 } ? " joining a session" : world is { Length: > 0 } ? " straight into a world" : "");
+        starter = null;
+        _ = Task.Run(async () =>
+        {
+            Set(GameState.Starting, "preparing the Prism instance");
+            if (await Prism.Prepare(log) is { } problem)
+            {
+                log.Write($"Minecraft through Prism Launcher: {problem}");
+                Set(GameState.Failed, problem);
+                return;
+            }
+            log.Write($"Starting Minecraft through Prism Launcher{(join is { Length: > 0 } ? $", joining the session's world at {join}" : world is { Length: > 0 } ? $" in the world \"{world}\"" : "")}.");
+            try { Prism.Launch(world, join); }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                Set(GameState.Failed, e.Message);
+                return;
+            }
+            Set(GameState.Starting, "Prism is starting Minecraft");
+        });
     }
 
     /// <param name="world">A world folder to open straight away (Minecraft's own quick-play option), or null for the title screen.</param>

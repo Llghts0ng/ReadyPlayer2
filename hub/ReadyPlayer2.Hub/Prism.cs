@@ -1,0 +1,191 @@
+// Minecraft for real players through Prism Launcher (launcher step L4a; launcher plan, "L4 plan"; DECIDED by the owner,
+// November 23, 2026: Prism has Microsoft's approval for Minecraft sign-in, and is driven in the background).
+//
+// The launcher keeps one Prism instance, "ReadyPlayer2": Minecraft, Fabric Loader, Fabric API, Sodium, Iris and our mod,
+// at the versions the mod is built against (adapters/minecraft/gradle.properties and build.gradle). It writes the
+// instance's two description files itself (Prism's own format: instance.cfg and mmc-pack.json; Prism fills in the rest
+// from its version catalogue, meta.prismlauncher.org, on first start) and downloads the other mods from their official
+// servers, checking each file against the server's SHA-1. Nothing from Minecraft or the mods is committed or shipped.
+// Starting: prismlauncher -l ReadyPlayer2 [-w <world folder> | -s <address>] (options read from Prism's source,
+// launcher/Application.cpp, November 25, 2026).
+
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text.Json.Nodes;
+
+namespace ReadyPlayer2.Launcher;
+
+static class Prism
+{
+    public const string InstanceId = "ReadyPlayer2";
+    private const string MinecraftVersion = "26.3";
+    private const string LoaderVersion = "0.20.1";
+
+    /// <summary>Mods downloaded into the instance: (file name, address). Versions as in build.gradle.</summary>
+    private static readonly (string File, string Url)[] Downloads =
+    [
+        ("fabric-api-0.166.2+26.3.jar", "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.166.2+26.3/fabric-api-0.166.2+26.3.jar"),
+        ("sodium-mc26.3-0.9.2-fabric.jar", "https://api.modrinth.com/maven/maven/modrinth/sodium/mc26.3-0.9.2-fabric/sodium-mc26.3-0.9.2-fabric.jar"),
+        ("iris-1.11.7+26.3-fabric.jar", "https://api.modrinth.com/maven/maven/modrinth/iris/1.11.7+26.3-fabric/iris-1.11.7+26.3-fabric.jar"),
+    ];
+
+    private static readonly HttpClient http = new() { Timeout = TimeSpan.FromMinutes(2) };
+
+    /// <summary>prismlauncher.exe, installed the normal way (winget or its installer), or null.</summary>
+    public static string? Exe
+    {
+        get
+        {
+            foreach (var root in new[]
+            {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "PrismLauncher"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PrismLauncher"),
+            })
+            {
+                var exe = Path.Combine(root, "prismlauncher.exe");
+                if (File.Exists(exe)) return exe;
+            }
+            return null;
+        }
+    }
+
+    /// <summary>Prism's data folder: next to the program for a portable copy, otherwise %APPDATA%\PrismLauncher.</summary>
+    public static string? DataFolder => Exe is not { } exe ? null
+        : File.Exists(Path.Combine(Path.GetDirectoryName(exe)!, "portable.txt")) ? Path.GetDirectoryName(exe)!
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PrismLauncher");
+
+    public static string? InstanceFolder => DataFolder is { } d ? Path.Combine(d, "instances", InstanceId) : null;
+
+    /// <summary>The instance's game folder (worlds in saves\, mods in mods\).</summary>
+    public static string? GameFolder => InstanceFolder is { } i ? Path.Combine(i, "minecraft") : null;
+
+    /// <summary>Prism has been opened once (its first-start setup done), so it can start instances.</summary>
+    public static bool SetUp => DataFolder is { } d && File.Exists(Path.Combine(d, "prismlauncher.cfg"));
+
+    /// <summary>Signed in to a Microsoft account in Prism (its accounts file lists one).</summary>
+    public static bool SignedIn
+    {
+        get
+        {
+            try
+            {
+                return DataFolder is { } d && File.Exists(Path.Combine(d, "accounts.json"))
+                    && JsonNode.Parse(File.ReadAllText(Path.Combine(d, "accounts.json")))?["accounts"] is JsonArray { Count: > 0 };
+            }
+            catch (Exception e) when (e is IOException or System.Text.Json.JsonException) { return false; }
+        }
+    }
+
+    /// <summary>
+    /// Makes or updates the instance. Returns null when it is ready, or what is wrong (for the player).
+    /// </summary>
+    public static async Task<string?> Prepare(Log log)
+    {
+        if (Exe == null) return "Prism Launcher is not installed (winget install PrismLauncher.PrismLauncher).";
+        if (!SetUp) return "Open Prism Launcher once and finish its first-start setup.";
+        if (!SignedIn) return "Sign in to your Microsoft account in Prism Launcher (Accounts, top right).";
+        if (Game.RepoRoot is not { } repo) return "The project folder was not found (development setup only).";
+        var modJar = OurModJar(repo);
+        if (modJar == null) return @"Our mod is not built yet (cd adapters\minecraft; .\gradlew build).";
+
+        var instance = InstanceFolder!;
+        var mods = Path.Combine(GameFolder!, "mods");
+        Directory.CreateDirectory(mods);
+
+        // instance.cfg: Prism's INI file. Our lines are rewritten each time; Prism adds its own (play time and so on).
+        var cfgPath = Path.Combine(instance, "instance.cfg");
+        var cfg = File.Exists(cfgPath) ? File.ReadAllLines(cfgPath).ToList() : ["[General]"];
+        var ours = new Dictionary<string, string>
+        {
+            ["ConfigVersion"] = "1.2",
+            ["InstanceType"] = "OneSix",
+            ["name"] = "Ready Player-2",
+            ["OverrideJavaArgs"] = "true",
+            // The test client's setting (build.gradle): sampled files from the repository's cache folder.
+            ["JvmArgs"] = $"-Dreadyplayer2.cache={Path.Combine(repo, "cache")}",
+        };
+        foreach (var (key, value) in ours)
+        {
+            var i = cfg.FindIndex(l => l.StartsWith(key + "=", StringComparison.Ordinal));
+            if (i >= 0) cfg[i] = $"{key}={value}";
+            else cfg.Add($"{key}={value}");
+        }
+        File.WriteAllLines(cfgPath, cfg);
+
+        // mmc-pack.json: which components; Prism resolves their libraries (and LWJGL, Java 25) from its catalogue.
+        var pack = new JsonObject
+        {
+            ["formatVersion"] = 1,
+            ["components"] = new JsonArray(
+                new JsonObject { ["uid"] = "net.minecraft", ["version"] = MinecraftVersion, ["important"] = true },
+                new JsonObject { ["uid"] = "net.fabricmc.intermediary", ["version"] = MinecraftVersion, ["dependencyOnly"] = true },
+                new JsonObject { ["uid"] = "net.fabricmc.fabric-loader", ["version"] = LoaderVersion }),
+        };
+        var packPath = Path.Combine(instance, "mmc-pack.json");
+        if (!File.Exists(packPath) || !SameComponents(packPath, pack))
+            File.WriteAllText(packPath, pack.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+
+        // Our mod: the newest build; older copies go.
+        foreach (var old in Directory.GetFiles(mods, "readyplayer2-minecraft-*.jar"))
+            if (!Path.GetFileName(old).Equals(Path.GetFileName(modJar), StringComparison.OrdinalIgnoreCase)) File.Delete(old);
+        var target = Path.Combine(mods, Path.GetFileName(modJar));
+        if (!File.Exists(target) || File.GetLastWriteTimeUtc(target) != File.GetLastWriteTimeUtc(modJar))
+        {
+            File.Copy(modJar, target, overwrite: true);
+            log.Write($"Prism instance: our mod {Path.GetFileName(modJar)} copied in.");
+        }
+
+        foreach (var (file, url) in Downloads)
+        {
+            var path = Path.Combine(mods, file);
+            if (File.Exists(path)) continue;
+            log.Write($"Prism instance: downloading {file} ...");
+            try
+            {
+                var expected = (await http.GetStringAsync(url + ".sha1")).Trim().Split(' ')[0].ToLowerInvariant();
+                var bytes = await http.GetByteArrayAsync(url);
+                var actual = Convert.ToHexStringLower(SHA1.HashData(bytes));
+                if (actual != expected) return $"The download of {file} did not match its checksum; try again.";
+                await File.WriteAllBytesAsync(path, bytes);
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
+            {
+                return $"Could not download {file}: {e.Message}";
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Starts the instance: into a world folder, a session's world ("ip:port"), or the title screen.</summary>
+    public static Process Launch(string? world, string? join)
+    {
+        var args = new List<string> { "--launch", InstanceId };
+        if (join is { Length: > 0 }) args.AddRange(["--server", join]);
+        else if (world is { Length: > 0 }) args.AddRange(["--world", world]);
+        var info = new ProcessStartInfo(Exe!) { UseShellExecute = false };
+        foreach (var a in args) info.ArgumentList.Add(a);
+        return Process.Start(info)!;
+    }
+
+    private static bool SameComponents(string path, JsonObject pack)
+    {
+        try
+        {
+            var have = (JsonNode.Parse(File.ReadAllText(path))?["components"] as JsonArray ?? [])
+                .Select(c => $"{c?["uid"]}={c?["version"]}").ToHashSet();
+            return (pack["components"] as JsonArray)!.All(c => have.Contains($"{c?["uid"]}={c?["version"]}"));
+        }
+        catch (Exception e) when (e is IOException or System.Text.Json.JsonException) { return false; }
+    }
+
+    /// <summary>adapters/minecraft/build/libs/readyplayer2-minecraft-(version in gradle.properties).jar, or null.</summary>
+    private static string? OurModJar(string repo)
+    {
+        var folder = Path.Combine(repo, "adapters", "minecraft");
+        var props = Path.Combine(folder, "gradle.properties");
+        if (!File.Exists(props)) return null;
+        var version = File.ReadLines(props).FirstOrDefault(l => l.StartsWith("version=", StringComparison.Ordinal))?["version=".Length..].Trim();
+        var jar = Path.Combine(folder, "build", "libs", $"readyplayer2-minecraft-{version}.jar");
+        return File.Exists(jar) ? jar : null;
+    }
+}

@@ -28,7 +28,10 @@ static class Characters
     public static string SkyrimSaves { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Skyrim Special Edition", "Saves");
 
-    public static string? MinecraftWorlds =>
+    /// <summary>Launcher L4a: Steve's worlds are the Prism instance's (true) or the developer test client's.</summary>
+    public static bool UsePrism { get; set; }
+
+    public static string? MinecraftWorlds => UsePrism ? (Prism.GameFolder is { } g ? Path.Combine(g, "saves") : null) :
         Game.RepoRoot is { } root ? Path.Combine(root, "adapters", "minecraft", "run", "saves") : null;
 
     /// <summary>Every character on this PC, newest first within each game.</summary>
@@ -144,7 +147,7 @@ static class Characters
             worlds.Sort((a, b) => b.LastPlayed.CompareTo(a.LastPlayed));
             if (worlds.Count > 0) picture = worlds[0].Picture;
         }
-        // Development: the test client's offline account. With Prism Launcher (step L4), one Steve per signed-in account.
+        // The test client's offline account, or (L4a) Prism's signed-in account: one Steve per Minecraft account (O24).
         return new Character("minecraft", "test-client", "STEVE",
             worlds.Count == 1 ? "1 WORLD" : $"{worlds.Count} WORLDS",
             worlds.Count > 0 ? worlds[0].LastPlayed : DateTime.MinValue, worlds, picture);

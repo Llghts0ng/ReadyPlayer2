@@ -43,13 +43,21 @@
     <Border Name="SettingsScreen" IsVisible="False" Classes="backdrop">
     <Grid RowDefinitions="Auto,*,Auto">
       <TextBlock Classes="pixel heading" Text="SETTINGS" />
-      <StackPanel Grid.Row="1" Spacing="16" Margin="0,40,0,0">
+      <ScrollViewer Grid.Row="1" Margin="0,24,0,16">
+      <StackPanel Spacing="16">
         <TextBlock Classes="pixel" Text="SKYRIM TOGETHER" />
         <TextBlock Classes="pixel small" TextWrapping="Wrap"
                    Text="On: Skyrim starts through Skyrim Together with a local server (like RP2 3T). Off: plain SKSE (like RP2 3)." />
         <StackPanel Orientation="Horizontal" Spacing="16">
           <Button Name="TogetherOn" Classes="arcade" Background="{StaticResource Yellow}" MinWidth="240" Content="ON" />
           <Button Name="TogetherOff" Classes="arcade" Background="{StaticResource Pink}" MinWidth="240" Content="OFF" />
+        </StackPanel>
+        <TextBlock Classes="pixel" Text="MINECRAFT" Margin="0,24,0,0" />
+        <TextBlock Classes="pixel small" TextWrapping="Wrap"
+                   Text="Prism: Minecraft through Prism Launcher with your own account. Test client: the developer copy (Gradle, no account)." />
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <Button Name="PrismOn" Classes="arcade" Background="{StaticResource Yellow}" MinWidth="240" Content="PRISM" />
+          <Button Name="PrismOff" Classes="arcade" Background="{StaticResource Pink}" MinWidth="240" Content="TEST CLIENT" />
         </StackPanel>
         <TextBlock Classes="pixel" Text="YOUR NAME IN A SESSION" Margin="0,24,0,0" />
         <TextBlock Classes="pixel small" TextWrapping="Wrap"
@@ -58,6 +66,7 @@
         <TextBlock Classes="pixel small" TextWrapping="Wrap" Margin="0,24,0,0"
                    Text="More settings (the travel overlay key, screen mode) come with the steps that need them." />
       </StackPanel>
+      </ScrollViewer>
       <Button Grid.Row="2" Name="SettingsBack" Classes="arcade" Background="{StaticResource Blue}" Content="BACK" />
     </Grid>
 

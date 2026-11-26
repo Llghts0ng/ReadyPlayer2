@@ -69,6 +69,8 @@ public partial class MainWindow : Window
         JoinAddress.KeyDown += async (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; await JoinAndPlay(); } };
         TogetherOn.Click += (_, _) => ChangeSettings(() => settings.SkyrimTogether = true);
         TogetherOff.Click += (_, _) => ChangeSettings(() => settings.SkyrimTogether = false);
+        PrismOn.Click += (_, _) => ChangeSettings(() => settings.MinecraftPrism = true);
+        PrismOff.Click += (_, _) => ChangeSettings(() => settings.MinecraftPrism = false);
         // The name friends see in a session (launcher L3a): kept on Enter or when the box loses focus; blank goes back to it.
         void KeepName()
         {
@@ -436,6 +438,9 @@ public partial class MainWindow : Window
     {
         Mark(TogetherOn, settings.SkyrimTogether);
         Mark(TogetherOff, !settings.SkyrimTogether);
+        Mark(PrismOn, settings.MinecraftPrism);
+        Mark(PrismOff, !settings.MinecraftPrism);
+        Characters.UsePrism = settings.MinecraftPrism;
         if (!PlayerNameBox.IsFocused) PlayerNameBox.Text = settings.PlayerName;
         PlayHint.Text = settings.CharacterGame switch
         {

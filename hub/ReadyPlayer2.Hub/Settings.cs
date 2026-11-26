@@ -28,6 +28,9 @@ sealed class Settings
     /// <summary>The name other players see in a session (launcher L3a). Default: the Windows user name.</summary>
     public string PlayerName { get; set; } = Environment.UserName;
 
+    /// <summary>Launcher L4a: start Minecraft through Prism Launcher with your own account (off: the developer test client).</summary>
+    public bool MinecraftPrism { get; set; } = true;
+
     /// <summary>The address last typed under JOIN on the Find World screen.</summary>
     public string JoinAddress { get; set; } = "";
 
