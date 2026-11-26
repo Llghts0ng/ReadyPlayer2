@@ -215,7 +215,8 @@ The window is minimized and the frame rate capped. Measure each subsystem's savi
 ## 5. Central Server Plan (PROPOSED)
 
 The Ready Player One goal eventually needs a shared place where players find worlds and where one avatar is recognized across many hosts. It never needs a central server that runs games. The plan grows in three phases, and the hub always talks to "a Nexus" through the same protocol, so each phase adds on without a rewrite.
-n**Sessions follow the host (DECIDED, owner, November 25, 2026):** a joiner joins the world the host is in now; when the host travels, everybody travels with them; a player who leaves for another world by themselves becomes the host of that world. Worlds are served by the host's own game (Minecraft's Open to LAN, Skyrim Together's server), never by a separate server started on demand; real Minecraft accounts. Open details: launcher plan, "L4 plan".
+
+**Sessions follow the host (DECIDED, owner, November 25, 2026):** a joiner joins the world the host is in now; when the host travels, everybody travels with them; a player who leaves for another world by themselves becomes the host of that world. Worlds are served by the host's own game (Minecraft's Open to LAN, Skyrim Together's server), never by a separate server started on demand; real Minecraft accounts. Open details: launcher plan, "L4 plan".
 
 | Phase | What exists | Cost | Status |
 | --- | --- | --- | --- |
