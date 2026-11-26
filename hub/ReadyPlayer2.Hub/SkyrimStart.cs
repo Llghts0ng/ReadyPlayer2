@@ -1,0 +1,121 @@
+// Starting the Ready Player-2 Skyrim copy (launcher step L6a; this was scripts\start-skyrim-test.cmd's work, which the
+// "RP2 3" and "RP2 3T" developer shortcuts still use). Works the same in the development setup and when installed; only
+// where the plugin comes from and which Skyrim copy is started differ (Install.cs).
+//
+// Order (each found the hard way, see the script's notes and docs/dev-notes.md):
+// 1. Copy our newest plugin into the copy (Skyrim is not running, so the file is free), with its symbols for Crash Logger.
+// 2. Skyrim Together's two plugins on or off in Skyrim's plugin list: on only when started through Skyrim Together, or a
+//    Skyrim started any other way shows "Skyrim Together is not running!".
+// 3. Steam running and signed in BEFORE Skyrim starts: otherwise Skyrim starts Steam, Steam restarts Skyrim, and the
+//    restarted Skyrim runs without SKSE or our plugin (owner's test, November 16, 2026).
+// 4. Skyrim Together: its local server (unless joining someone else's session), then SkyrimTogether.exe, which starts
+//    Skyrim and loads SKSE; or, without Skyrim Together, skse64_loader.exe.
+
+using System.Diagnostics;
+using Microsoft.Win32;
+
+namespace ReadyPlayer2.Launcher;
+
+static class SkyrimStart
+{
+    private static readonly string[] TogetherPlugins = ["SkyrimTogether.esp", "SkyrimTogetherQuestPatches.esp"];
+
+    /// <summary>Runs the whole start; <paramref name="status"/> gets each step in a few words. Throws
+    /// InvalidOperationException with words for the player when a step fails.</summary>
+    public static async Task Run(string copy, bool together, string? connect, bool startServer, Action<string> status)
+    {
+        if (!File.Exists(Path.Combine(copy, "SkyrimSE.exe")))
+            throw new InvalidOperationException($"the Ready Player-2 Skyrim copy was not found ({copy})");
+        CopyPlugin(copy, status);
+        status(SetTogetherPlugins(together));
+
+        if (!SteamSignedIn())
+        {
+            var steam = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamExe", null) as string;
+            if (steam is not { Length: > 0 } || !File.Exists(steam))
+                throw new InvalidOperationException("Steam was not found. Start Steam yourself, then press Play again.");
+            status("Starting Steam first, then Skyrim. Sign in to Steam if it asks.");
+            Process.Start(new ProcessStartInfo(steam, "-silent") { UseShellExecute = false });
+            var until = DateTime.Now.AddMinutes(3);
+            while (!SteamSignedIn())
+            {
+                if (DateTime.Now > until)
+                    throw new InvalidOperationException("Steam did not finish signing in within 3 minutes. Start Steam yourself, then press Play again.");
+                await Task.Delay(2000);
+            }
+        }
+        // A few more seconds so Steam is fully up before Skyrim asks it.
+        status("Steam is ready");
+        await Task.Delay(5000);
+
+        if (!together)
+        {
+            Start(Path.Combine(copy, "skse64_loader.exe"), copy, []);
+            status("Skyrim is starting through SKSE");
+            return;
+        }
+        var str = Path.Combine(copy, "Data", "SkyrimTogetherReborn");
+        if (startServer && Process.GetProcessesByName("SkyrimTogetherServer").Length == 0)
+        {
+            Start(Path.Combine(str, "SkyrimTogetherServer.exe"), str, []);  // its own console window, as before
+            status("Skyrim Together's server started");
+            await Task.Delay(3000);
+        }
+        var args = new List<string> { "--exePath", Path.Combine(copy, "SkyrimSE.exe") };
+        if (connect is { Length: > 0 }) args.AddRange(["--connect", connect]);
+        Start(Path.Combine(str, "SkyrimTogether.exe"), str, args);
+        status(connect is { Length: > 0 } ? $"Skyrim Together connects to {connect} once the save is loaded" : "Skyrim is starting through Skyrim Together");
+    }
+
+    private static void CopyPlugin(string copy, Action<string> status)
+    {
+        if (Install.SkyrimPlugin is not { } built) return;
+        var plugins = Path.Combine(copy, "Data", "SKSE", "Plugins");
+        var target = Path.Combine(plugins, "ReadyPlayer2.dll");
+        if (File.Exists(target) && File.GetLastWriteTimeUtc(target) == File.GetLastWriteTimeUtc(built)
+            && new FileInfo(target).Length == new FileInfo(built).Length) return;
+        try
+        {
+            Directory.CreateDirectory(plugins);
+            File.Copy(built, target, overwrite: true);
+            // Its symbols too, so Crash Logger's reports name our own functions (third_party/crashlogger.md).
+            var pdb = Path.ChangeExtension(built, ".pdb");
+            if (File.Exists(pdb)) File.Copy(pdb, Path.ChangeExtension(target, ".pdb"), overwrite: true);
+            status("our Skyrim plugin updated");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException("Could not update the plugin. Is Skyrim already running? Close it and try again.");
+        }
+    }
+
+    /// <summary>Skyrim's plugin list (%LOCALAPPDATA%\Skyrim Special Edition\Plugins.txt) with Skyrim Together's plugins
+    /// on or off. The list is shared with the player's Steam install, where these files do not exist; Skyrim ignores
+    /// lines for missing files there.</summary>
+    private static string SetTogetherPlugins(bool on)
+    {
+        var list = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Skyrim Special Edition", "Plugins.txt");
+        var old = File.Exists(list) ? File.ReadAllLines(list) : [];
+        var lines = old.Where(l => !TogetherPlugins.Contains(l.TrimStart('*').Trim(), StringComparer.OrdinalIgnoreCase)).ToList();
+        if (on) lines.AddRange(TogetherPlugins.Select(p => "*" + p));
+        if (!lines.SequenceEqual(old))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(list)!);
+            File.WriteAllLines(list, lines);
+        }
+        return $"Skyrim Together plugins {(on ? "on" : "off")}";
+    }
+
+    /// <summary>steam.exe runs and a user is signed in (Steam's ActiveUser is not 0).</summary>
+    private static bool SteamSignedIn() =>
+        Process.GetProcessesByName("steam").Length > 0
+        && Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam\ActiveProcess", "ActiveUser", 0) is int user && user != 0;
+
+    private static void Start(string exe, string folder, IEnumerable<string> args)
+    {
+        if (!File.Exists(exe)) throw new InvalidOperationException($"{Path.GetFileName(exe)} was not found in {folder}");
+        var info = new ProcessStartInfo(exe) { WorkingDirectory = folder, UseShellExecute = false };
+        foreach (var a in args) info.ArgumentList.Add(a);
+        Process.Start(info);
+    }
+}

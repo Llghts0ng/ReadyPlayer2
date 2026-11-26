@@ -124,12 +124,17 @@ static class MinecraftModelSampler
 
 	static bool RunModelDump(Options options, string classPath, string output)
 	{
-		var repo = Path.GetDirectoryName(options.CacheFolder)!;
-		var source = Path.Combine(repo, "importer", "minecraft-models", "ModelDump.java");
-		// TEMPORARY: the project's portable JDK runs the tool from source. For players it becomes a small compiled jar run
-		// with the Java that Minecraft's launcher installs.
-		var java = Directory.GetFiles(Path.Combine(repo, "Tools"), "java.exe", SearchOption.AllDirectories).FirstOrDefault();
-		if (java == null) { Console.WriteLine("Steve: no Java found in Tools\\ (see docs\\setup.md)."); return false; }
+		// The model tool's source: in the project, or beside the program in the player package (launcher L6a).
+		var source = Options.RepoRoot is { } repo
+			? Path.Combine(repo, "importer", "minecraft-models", "ModelDump.java")
+			: Path.Combine(AppContext.BaseDirectory, "ModelDump.java");
+		// TEMPORARY: a full JDK runs the tool from source: --java (in the player package, the Java 25 that Prism downloads
+		// for Minecraft, passed by the launcher; L6b, UNVERIFIED that it is a full JDK), else the project's portable JDK.
+		// Later it becomes a small compiled jar.
+		var java = options.JavaPath
+			?? (Options.RepoRoot is { } r && Directory.Exists(Path.Combine(r, "Tools"))
+				? Directory.GetFiles(Path.Combine(r, "Tools"), "java.exe", SearchOption.AllDirectories).FirstOrDefault() : null);
+		if (java == null) { Console.WriteLine("Steve: no Java found (pass --java, or see docs\\setup.md for Tools\\)."); return false; }
 		// Working folder: the cache, since Minecraft's logger writes a logs folder where it runs.
 		var start = new ProcessStartInfo(java) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(output)! };
 		start.ArgumentList.Add("-cp");

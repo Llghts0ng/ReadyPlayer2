@@ -122,7 +122,7 @@ public partial class MainWindow : Window
             }
             HubStatus.Text = ok ? $"HUB {BridgeServer.HubVersion}: GAMES CAN CONNECT" : "HUB NOT RUNNING: ANOTHER HUB HAS THE PORT. CLOSE IT AND RESTART.";
             HubStatus.Foreground = ok ? (IBrush)this.FindResource("Dim")! : (IBrush)this.FindResource("Red")!;
-            if (Game.RepoRoot == null) log.Write("The project folder was not found above this program, so the games cannot be started from here.");
+            log.Write($"Ready Player-2 launcher {BridgeServer.HubVersion}: {Install.Describe()}.");
         };
         Closing += (_, _) =>
         {

@@ -32,7 +32,7 @@ static class Characters
     public static bool UsePrism { get; set; }
 
     public static string? MinecraftWorlds => UsePrism ? (Prism.GameFolder is { } g ? Path.Combine(g, "saves") : null) :
-        Game.RepoRoot is { } root ? Path.Combine(root, "adapters", "minecraft", "run", "saves") : null;
+        Install.RepoRoot is { } root ? Path.Combine(root, "adapters", "minecraft", "run", "saves") : null;
 
     /// <summary>Every character on this PC, newest first within each game.</summary>
     public static List<Character> FindAll(Log log)

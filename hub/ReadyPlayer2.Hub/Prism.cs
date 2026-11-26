@@ -31,11 +31,13 @@ static class Prism
 
     private static readonly HttpClient http = new() { Timeout = TimeSpan.FromMinutes(2) };
 
-    /// <summary>prismlauncher.exe, installed the normal way (winget or its installer), or null.</summary>
+    /// <summary>prismlauncher.exe: the packaged copy when installed (L6a), else one installed the normal way (winget or
+    /// its installer), or null.</summary>
     public static string? Exe
     {
         get
         {
+            if (Install.PackagedPrism is { } packaged) return packaged;
             foreach (var root in new[]
             {
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "PrismLauncher"),
@@ -49,8 +51,11 @@ static class Prism
         }
     }
 
-    /// <summary>Prism's data folder: next to the program for a portable copy, otherwise %APPDATA%\PrismLauncher.</summary>
+    /// <summary>Prism's data folder: for the packaged copy %LOCALAPPDATA%\ReadyPlayer2\prism (passed with --dir, so
+    /// updating the program never touches the sign-in or worlds); next to the program for a portable copy; otherwise
+    /// %APPDATA%\PrismLauncher.</summary>
     public static string? DataFolder => Exe is not { } exe ? null
+        : Install.PackagedPrism != null ? Install.PackagedPrismData
         : File.Exists(Path.Combine(Path.GetDirectoryName(exe)!, "portable.txt")) ? Path.GetDirectoryName(exe)!
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PrismLauncher");
 
@@ -82,11 +87,17 @@ static class Prism
     public static async Task<string?> Prepare(Log log)
     {
         if (Exe == null) return "Prism Launcher is not installed (winget install PrismLauncher.PrismLauncher).";
-        if (!SetUp) return "Open Prism Launcher once and finish its first-start setup.";
-        if (!SignedIn) return "Sign in to your Microsoft account in Prism Launcher (Accounts, top right).";
-        if (Game.RepoRoot is not { } repo) return "The project folder was not found (development setup only).";
-        var modJar = OurModJar(repo);
-        if (modJar == null) return @"Our mod is not built yet (cd adapters\minecraft; .\gradlew build).";
+        if (!SetUp || !SignedIn)
+        {
+            // The packaged copy cannot be opened from the Start menu, so open it for the player (L6b will guide this).
+            if (Install.PackagedPrism != null) Open();
+            return !SetUp ? "Finish Prism Launcher's first-start setup in its window, sign in, then press Play again."
+                : "Sign in to your Microsoft account in Prism Launcher (Accounts, top right), then press Play again.";
+        }
+        var modJar = Install.MinecraftMod;
+        if (modJar == null) return Install.RepoRoot != null
+            ? @"Our mod is not built yet (cd adapters\minecraft; .\gradlew build)."
+            : "Our Minecraft mod is missing from the install; install Ready Player-2 again.";
 
         var instance = InstanceFolder!;
         var mods = Path.Combine(GameFolder!, "mods");
@@ -103,7 +114,7 @@ static class Prism
             ["OverrideJavaArgs"] = "true",
             // The test client's setting (build.gradle): sampled files from the repository's cache folder.
             // Forward slashes: Prism's INI file reads a backslash as an escape (C:\ReadyPlayer2\cache became "C:eadyPlayer2ache").
-            ["JvmArgs"] = $"-Dreadyplayer2.cache={Path.Combine(repo, "cache").Replace(Path.DirectorySeparatorChar, '/')}",
+            ["JvmArgs"] = $"-Dreadyplayer2.cache={Install.CacheFolder.Replace(Path.DirectorySeparatorChar, '/')}",
         };
         foreach (var (key, value) in ours)
         {
@@ -163,7 +174,16 @@ static class Prism
         var args = new List<string> { "--launch", InstanceId };
         if (join is { Length: > 0 }) args.AddRange(["--server", join]);
         else if (world is { Length: > 0 }) args.AddRange(["--world", world]);
+        return Start(args);
+    }
+
+    /// <summary>Opens Prism's own window (the packaged copy's first-start setup and Microsoft sign-in).</summary>
+    public static void Open() => Start(["--show-window"]);
+
+    private static Process Start(List<string> args)
+    {
         var info = new ProcessStartInfo(Exe!) { UseShellExecute = false };
+        if (Install.PackagedPrism != null) { info.ArgumentList.Add("--dir"); info.ArgumentList.Add(Install.PackagedPrismData); }
         foreach (var a in args) info.ArgumentList.Add(a);
         return Process.Start(info)!;
     }
@@ -177,16 +197,5 @@ static class Prism
             return (pack["components"] as JsonArray)!.All(c => have.Contains($"{c?["uid"]}={c?["version"]}"));
         }
         catch (Exception e) when (e is IOException or System.Text.Json.JsonException) { return false; }
-    }
-
-    /// <summary>adapters/minecraft/build/libs/readyplayer2-minecraft-(version in gradle.properties).jar, or null.</summary>
-    private static string? OurModJar(string repo)
-    {
-        var folder = Path.Combine(repo, "adapters", "minecraft");
-        var props = Path.Combine(folder, "gradle.properties");
-        if (!File.Exists(props)) return null;
-        var version = File.ReadLines(props).FirstOrDefault(l => l.StartsWith("version=", StringComparison.Ordinal))?["version=".Length..].Trim();
-        var jar = Path.Combine(folder, "build", "libs", $"readyplayer2-minecraft-{version}.jar");
-        return File.Exists(jar) ? jar : null;
     }
 }

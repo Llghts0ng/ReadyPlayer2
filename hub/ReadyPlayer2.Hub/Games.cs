@@ -1,8 +1,8 @@
-// Starting the games and following their state (launcher step L1, development setup; docs/research/launcher-plan.md).
+// Starting the games and following their state (launcher step L1; docs/research/launcher-plan.md).
 //
-// Development only: Skyrim starts as the "RP2 3" and "RP2 3T" shortcuts do (scripts/start-skyrim-test.cmd, which
-// handles Steam, copies the newest plugin, and starts Skyrim Together's local server), and Minecraft as "RP2 2" does
-// (Fabric's test client through Gradle). Both games connect to the hub as soon as their mod or plugin has loaded, which
+// Skyrim starts the Ready Player-2 Skyrim copy (SkyrimStart.cs: Steam first, the newest plugin, Skyrim Together and its
+// local server; since L6a, in the development setup and when installed alike). Minecraft starts through Prism Launcher
+// (L4a) or, development only, as "RP2 2" does (Fabric's test client through Gradle). Both games connect to the hub as soon as their mod or plugin has loaded, which
 // is at the main menu (time "Play pressed -> loaded and connected"); since L2b each game also says "ready" when the player is
 // in the world and can move (time "Play pressed -> ready"), which is what a player waits for.
 
@@ -30,15 +30,6 @@ sealed class Game(string id, string title, Log log)
     /// <summary>Raised on any thread when the state or detail changes.</summary>
     public event Action? Changed;
 
-    public static string? RepoRoot { get; } = FindRepoRoot();
-
-    private static string? FindRepoRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "MASTER_DESIGN.md"))) return dir.FullName;
-        return null;
-    }
-
     public bool ProcessRunning => Id switch
     {
         "skyrim" => Process.GetProcessesByName("SkyrimSE").Length > 0,
@@ -61,20 +52,26 @@ sealed class Game(string id, string title, Log log)
             log.Write("Skyrim is already running; not starting it again.");
             return;
         }
-        if (RepoRoot == null)
+        string? copy = null;
+        if (Id == "skyrim" && (copy = Install.SkyrimCopy(settings)) == null)
         {
-            Set(GameState.Failed, "the project folder was not found (development setup only)");
+            Set(GameState.Failed, "the Ready Player-2 Skyrim copy is not made yet (setup, coming in L6b)");
+            return;
+        }
+        if (Id == "minecraft" && !settings.MinecraftPrism && Install.RepoRoot == null)
+        {
+            Set(GameState.Failed, "the test client needs the project folder (development setup only); choose PRISM in Settings");
             return;
         }
         try
         {
-            if (Id == "skyrim") StartSkyrim(settings.SkyrimTogether, connect, startServer);
-            else if (settings.MinecraftPrism) StartPrism(world, connect);
-            else StartMinecraft(world, connect, settings.PlayerName);
             StartedAt = DateTime.Now;
             LoadTime = null;
             ReadyTime = null;
             Set(GameState.Starting, "");
+            if (Id == "skyrim") StartSkyrim(copy!, settings.SkyrimTogether, connect, startServer);
+            else if (settings.MinecraftPrism) StartPrism(world, connect);
+            else StartMinecraft(world, connect, settings.PlayerName);
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
         {
@@ -85,43 +82,28 @@ sealed class Game(string id, string title, Log log)
 
     /// <param name="connect">Launcher L3b: the Skyrim Together server to connect to by itself once the save is loaded
     /// (our build's --connect), or null. <paramref name="startServer"/> false: joining someone else's session.</param>
-    private void StartSkyrim(bool together, string? connect, bool startServer)
+    private void StartSkyrim(string copy, bool together, string? connect, bool startServer)
     {
-        var script = Path.Combine(RepoRoot!, "scripts", "start-skyrim-test.cmd");
         how = together ? "skyrim together" : "skyrim (skse)";
-        var args = together ? " together" : "";
-        if (together && connect is { Length: > 0 }) args += $" {connect}{(startServer ? "" : " noserver")}";
-        log.Write($"Starting Skyrim{(together ? $" through Skyrim Together{(startServer ? ", with its local server" : "")}{(connect != null ? $", connecting to {connect}" : "")}" : "")} ...");
-        var info = new ProcessStartInfo("cmd.exe", $"/s /c \"\"{script}\"{args}\"")
+        log.Write($"Starting Skyrim ({copy}){(together ? $" through Skyrim Together{(startServer ? ", with its local server" : "")}{(connect != null ? $", connecting to {connect}" : "")}" : "")} ...");
+        starter = null;  // Skyrim itself is a separate process, started by Skyrim Together or SKSE's loader
+        _ = Task.Run(async () =>
         {
-            WorkingDirectory = Path.GetDirectoryName(script)!,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        info.Environment["RP2_NOPAUSE"] = "1";  // the script must not wait for a key in a hidden window
-        var p = new Process { StartInfo = info, EnableRaisingEvents = true };
-        string lastLine = "";
-        DataReceivedEventHandler pass = (_, e) =>
-        {
-            if (string.IsNullOrWhiteSpace(e.Data)) return;
-            lastLine = e.Data.Trim();
-            log.Write($"  skyrim start: {lastLine}");
-            if (State == GameState.Starting) Set(GameState.Starting, lastLine);
-        };
-        p.OutputDataReceived += pass;
-        p.ErrorDataReceived += pass;
-        p.Exited += (_, _) =>
-        {
-            if (p.ExitCode != 0 && State == GameState.Starting)
-                Set(GameState.Failed, lastLine.Length > 0 ? lastLine : $"the start script ended with code {p.ExitCode}");
-            else if (State == GameState.Starting) Set(GameState.Starting, "Skyrim is loading");
-        };
-        p.Start();
-        p.BeginOutputReadLine();
-        p.BeginErrorReadLine();
-        starter = null;  // Skyrim itself is a separate process; the script ends once it has started it
+            try
+            {
+                await SkyrimStart.Run(copy, together, connect, startServer, step =>
+                {
+                    log.Write($"  skyrim start: {step}");
+                    if (State == GameState.Starting) Set(GameState.Starting, step);
+                });
+                if (State == GameState.Starting) Set(GameState.Starting, "Skyrim is loading");
+            }
+            catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            {
+                log.Write($"Could not start Skyrim: {e.Message}");
+                if (State == GameState.Starting) Set(GameState.Failed, e.Message);
+            }
+        });
     }
 
     /// <summary>
@@ -170,9 +152,9 @@ sealed class Game(string id, string title, Log log)
     /// <param name="playerName">The player's name in a session (the test client's offline name), or null for the client's own.</param>
     private void StartMinecraft(string? world, string? join, string? playerName)
     {
-        var folder = Path.Combine(RepoRoot!, "adapters", "minecraft");
-        var jdk = Directory.Exists(Path.Combine(RepoRoot!, "Tools"))
-            ? Directory.GetDirectories(Path.Combine(RepoRoot!, "Tools"), "jdk-*").OrderDescending().FirstOrDefault()
+        var folder = Path.Combine(Install.RepoRoot!, "adapters", "minecraft");
+        var jdk = Directory.Exists(Path.Combine(Install.RepoRoot!, "Tools"))
+            ? Directory.GetDirectories(Path.Combine(Install.RepoRoot!, "Tools"), "jdk-*").OrderDescending().FirstOrDefault()
             : null;
         if (jdk == null) throw new IOException(@"no portable JDK in Tools\ (docs\setup.md)");
         var outPath = Path.Combine(Settings.Folder, "minecraft-start.log");
@@ -271,10 +253,10 @@ sealed class Game(string id, string title, Log log)
     /// </summary>
     private void RecordTimes()
     {
-        if (RepoRoot == null || ReadyTime == null) return;
+        if (ReadyTime == null) return;
         try
         {
-            var path = Path.Combine(RepoRoot, "docs", "measurements", "launch-times.csv");
+            var path = Install.LaunchTimesFile;
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             const string header = "date,game,how,adapter,seconds_play_to_connected,seconds_play_to_ready";
             if (!File.Exists(path)) File.WriteAllText(path, header + "\n");
