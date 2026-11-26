@@ -39,3 +39,17 @@
 - Installed in the test copy: `Data\SkyrimTogetherReborn\SkyrimTogether.exe` replaced by our build; the original is kept
   as `SkyrimTogether.exe.nexus-1.8.4` (SHA-256 starts 4af87465). To undo: copy it back. The server is unchanged: both
   builds report `v1.8.4`, which is what the server checks, so players with the original build can still join.
+
+## Its menu hides Connect while the launcher connects (launcher L3d, November 25, 2026)
+
+- The launcher plan says the games' own multiplayer menus are hidden (DECIDED, owner, November 23). Added to the same
+  patch: when started with `--connect`, the client tells its menu `setConnectionManaged(true)`, and the menu hides
+  Connect, Disconnect and "Connection in progress" (Player manager, Reveal players, Settings and chat stay). If the
+  automatic connect gives up (6 attempts), or a connection made by it ends, the client sends `false` and Connect comes
+  back, so the player is never stuck. Without `--connect` (the RP2 3T test shortcut) the menu is unchanged.
+- The menu is a web page built from `Code/skyrim_ui` (Angular 16). Build (Claude Code): portable Node.js 20.20.2 in
+  `Tools\node-v20.20.2-win-x64` (official zip from nodejs.org, SHA-256 checked; upstream builds with Node 20 "iron") with
+  pnpm 9.15.9 installed into it; with that folder first on PATH: `pnpm install --frozen-lockfile`, then
+  `pnpm deploy:production` in `Code/skyrim_ui`. Output: `Code/skyrim_ui/dist/UI` (the same file list as the installed one).
+- Installed in the test copy: `Data\SkyrimTogetherReborn\UI` replaced by our build (original kept as `UI.nexus-1.8.4`),
+  and `SkyrimTogether.exe` rebuilt (the original is still `SkyrimTogether.exe.nexus-1.8.4`). To undo: copy both back.

@@ -175,7 +175,8 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     November 25 (launcher 0.4.2, mod 0.3.6; bridge messages `share` and `shared`); checked by Claude with two test clients on
     one PC (the second joined the first's world).
   - **L3d. Hide Skyrim Together's connect screen; home-network test** with a second PC, then prototype 3's two-player
-    test when a friend can join.
+    test when a friend can join. Hiding built November 25 (our Skyrim Together build, its menu rebuilt too;
+    `third_party/skyrim-together.md`): with `--connect`, Connect and Disconnect are hidden until that connection gives up or ends.
 - **Skyrim Together's connecting, from its source (master branch, read November 24, 2026):** the menu's Connect button
   sends a "connect" event (host, port, password) from its web interface to `OverlayClient::ProcessConnectMessage`, which
   queues `World::Get().GetTransport().Connect("ip:port")` (port 10578 by default). Its launcher reads only `-r` and

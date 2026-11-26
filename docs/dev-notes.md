@@ -357,6 +357,10 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     first, so capture each client's output to its own file (`> file 2>&1`) and read those, and both connect to the same hub
     as "minecraft", replacing each other (the open/closed flips in `hub.log` then are expected, only on one PC). From Git
     Bash `cmd //c gradlew.bat` is not found; start Gradle from PowerShell (`Start-Process cmd.exe` with the full path).
+60. **Skyrim Together's menu (launcher L3d):** it is an Angular web page (`Code/skyrim_ui`), not part of the xmake build;
+    rebuild it with the portable Node.js in `Tools\` (put its folder first on PATH; pnpm 9 is installed inside it) and
+    copy `dist\UI` over `Data\SkyrimTogetherReborn\UI`. A change to the game-to-menu events needs both sides: the C++
+    `ExecuteAsync("name", args)` and `skyrimtogether.on('name', ...)` plus its typing in `src/typings.d.ts`.
 
 ## Ways to check work without the owner
 

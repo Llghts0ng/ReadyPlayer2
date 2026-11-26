@@ -1,17 +1,44 @@
+diff --git a/Code/client/Services/Generic/OverlayService.cpp b/Code/client/Services/Generic/OverlayService.cpp
+index 50f2b3a..6d6a7c2 100644
+--- a/Code/client/Services/Generic/OverlayService.cpp
++++ b/Code/client/Services/Generic/OverlayService.cpp
+@@ -209,6 +209,7 @@ void OverlayService::SetInGame(bool aInGame) noexcept
+     if (m_inGame)
+     {
+         SetVersion(BUILD_COMMIT);
++        SetConnectionManaged(m_world.GetTransport().IsConnectionManaged());
+         m_pOverlay->ExecuteAsync("enterGame");
+     }
+     else
+@@ -502,3 +503,13 @@ void OverlayService::RunPlayerHealthUpdates() noexcept
+ 
+     m_transport.Send(request);
+ }
++
++void OverlayService::SetConnectionManaged(bool aManaged) noexcept
++{
++    if (!m_pOverlay)
++        return;
++
++    auto pArguments = CefListValue::Create();
++    pArguments->SetBool(0, aManaged);
++    m_pOverlay->ExecuteAsync("setConnectionManaged", pArguments);
++}
 diff --git a/Code/client/Services/Generic/TransportService.cpp b/Code/client/Services/Generic/TransportService.cpp
-index ed490d1..78a1b09 100644
+index ed490d1..17e59e2 100644
 --- a/Code/client/Services/Generic/TransportService.cpp
 +++ b/Code/client/Services/Generic/TransportService.cpp
-@@ -25,6 +25,8 @@
+@@ -25,6 +25,9 @@
  
  #include <ScriptExtender.h>
  #include <Services/DiscordService.h>
++#include <Services/OverlayService.h>
 +#include <Interface/UI.h>
 +#include <shellapi.h>
  
  // #include <imgui_internal.h>
  
-@@ -64,6 +66,76 @@ TransportService::TransportService(World& aWorld, entt::dispatcher& aDispatcher)
+@@ -64,6 +67,78 @@ TransportService::TransportService(World& aWorld, entt::dispatcher& aDispatcher)
          const auto pRealMessage = TiltedPhoques::CastUnique<AuthenticationResponse>(std::move(apMessage));
          HandleAuthenticationResponse(*pRealMessage);
      };
@@ -77,6 +104,8 @@ index ed490d1..78a1b09 100644
 +    if (m_autoConnectAttempts >= 6)
 +    {
 +        spdlog::warn("Gave up connecting to {} (--connect) after {} attempts", m_autoConnectEndpoint.c_str(), m_autoConnectAttempts);
++        m_autoConnectGaveUp = true;
++        m_world.GetOverlayService().SetConnectionManaged(false);  // the menu's Connect button comes back
 +        m_autoConnectDone = true;
 +        return;
 +    }
@@ -88,7 +117,7 @@ index ed490d1..78a1b09 100644
  }
  
  bool TransportService::Send(const ClientMessage& acMessage, const TiltedPhoques::EPacketFlags aPacketFlags) const noexcept
-@@ -190,6 +262,7 @@ void TransportService::HandleUpdate(const UpdateEvent& acEvent) noexcept
+@@ -190,6 +265,7 @@ void TransportService::HandleUpdate(const UpdateEvent& acEvent) noexcept
      m_lastPollTime = static_cast<double>(SteamNetworkingUtils()->GetLocalTimestamp()) / 1000.0;
  
      Update();
@@ -96,11 +125,48 @@ index ed490d1..78a1b09 100644
  }
  
  void TransportService::HandleConnected(const ConnectedEvent& acEvent) noexcept
+@@ -200,6 +276,13 @@ void TransportService::HandleConnected(const ConnectedEvent& acEvent) noexcept
+ void TransportService::HandleDisconnected(const DisconnectedEvent& acEvent) noexcept
+ {
+     m_localPlayerId = NULL;
++
++    // A launcher-managed connection that ended after it was made (--connect): hand connecting back to the player.
++    if (m_autoConnectDone && IsConnectionManaged())
++    {
++        m_autoConnectGaveUp = true;
++        m_world.GetOverlayService().SetConnectionManaged(false);
++    }
+ }
+ 
+ void TransportService::HandleAuthenticationResponse(const AuthenticationResponse& acMessage) noexcept
+diff --git a/Code/client/Services/OverlayService.h b/Code/client/Services/OverlayService.h
+index 3eedcae..8b482c6 100644
+--- a/Code/client/Services/OverlayService.h
++++ b/Code/client/Services/OverlayService.h
+@@ -57,6 +57,8 @@ struct OverlayService
+     [[nodiscard]] bool GetInGame() const noexcept;
+ 
+     void SetVersion(const std::string& acVersion);
++    // Tells the menu whether a launcher manages the connection (--connect), so it hides Connect and Disconnect.
++    void SetConnectionManaged(bool aManaged) noexcept;
+ 
+     OverlayApp* GetOverlayApp() const noexcept { return m_pOverlay.get(); }
+ 
 diff --git a/Code/client/Services/TransportService.h b/Code/client/Services/TransportService.h
-index 2ef91ac..99c3287 100644
+index 2ef91ac..14ece28 100644
 --- a/Code/client/Services/TransportService.h
 +++ b/Code/client/Services/TransportService.h
-@@ -63,6 +63,16 @@ private:
+@@ -35,6 +35,9 @@ struct TransportService : Client
+ 
+     [[nodiscard]] bool IsOnline() const noexcept { return m_connected; }
+     void SetServerPassword(const std::string& acPassword) noexcept { m_serverPassword = acPassword; }
++    // True while a launcher manages the connection (--connect given and not given up): the menu then hides Connect and
++    // Disconnect.
++    [[nodiscard]] bool IsConnectionManaged() const noexcept { return !m_autoConnectEndpoint.empty() && !m_autoConnectGaveUp; }
+     const uint32_t& GetLocalPlayerId() const noexcept { return m_localPlayerId; }
+ 
+     // Times below are in ms on the networking library's local clock, which keeps running while the game thread is stalled
+@@ -63,6 +66,17 @@ private:
      uint32_t m_localPlayerId;
      double m_lastPollTime{};
  
@@ -112,8 +178,133 @@ index 2ef91ac..99c3287 100644
 +    std::chrono::steady_clock::time_point m_nextAutoConnect{};
 +    bool m_inWorld{false};
 +    bool m_autoConnectDone{false};
++    bool m_autoConnectGaveUp{false};
 +    uint32_t m_autoConnectAttempts{0};
 +
      entt::scoped_connection m_updateConnection;
      entt::scoped_connection m_sendServerMessageConnection;
      entt::scoped_connection m_settingsChangeConnection;
+diff --git a/Code/skyrim_ui/src/app/components/root/root.component.html b/Code/skyrim_ui/src/app/components/root/root.component.html
+index e660fa4..ba0122e 100644
+--- a/Code/skyrim_ui/src/app/components/root/root.component.html
++++ b/Code/skyrim_ui/src/app/components/root/root.component.html
+@@ -17,7 +17,7 @@
+   >
+     <app-window border="strip" class="app-root-menu">
+       <button
+-        *ngIf="!(connected$ | async) && !(connectionInProgress$ | async)"
++        *ngIf="!(connected$ | async) && !(connectionInProgress$ | async) && !(connectionManaged$ | async)"
+         data-style-ornament="inverted"
+         [attr.data-style-active]="(view$ | async) === RootView.CONNECT"
+         (click)="setView(RootView.CONNECT)"
+@@ -26,6 +26,7 @@
+       </button>
+       <ng-container *ngIf="connected$ | async">
+         <button
++          *ngIf="!(connectionManaged$ | async)"
+           data-style-ornament="inverted"
+           [attr.data-style-active]="(view$ | async) === RootView.DISCONNECT"
+           (click)="setView(RootView.DISCONNECT)"
+@@ -76,7 +77,7 @@
+         {{ 'COMPONENT.ROOT.SETTINGS' | transloco }}
+       </button>
+       <button
+-        *ngIf="connectionInProgress$ | async"
++        *ngIf="(connectionInProgress$ | async) && !(connectionManaged$ | async)"
+         data-style-ornament="inverted"
+         [attr.data-style-active]="(view$ | async) === RootView.DISCONNECT"
+         (click)="setView(RootView.DISCONNECT)"
+diff --git a/Code/skyrim_ui/src/app/components/root/root.component.ts b/Code/skyrim_ui/src/app/components/root/root.component.ts
+index 79393f7..5e1da0d 100644
+--- a/Code/skyrim_ui/src/app/components/root/root.component.ts
++++ b/Code/skyrim_ui/src/app/components/root/root.component.ts
+@@ -44,6 +44,7 @@ export class RootComponent implements OnInit {
+   inGame$ = this.client.inGameStateChange.asObservable();
+   active$ = this.client.activationStateChange.asObservable();
+   connectionInProgress$ = this.client.isConnectionInProgressChange.asObservable();
++  connectionManaged$ = this.client.connectionManagedChange.asObservable();
+   revealingInProgress$ = false;
+ 
+   @ViewChild('chat') private chatComp!: ChatComponent;
+diff --git a/Code/skyrim_ui/src/app/services/client.service.ts b/Code/skyrim_ui/src/app/services/client.service.ts
+index cb69624..94fdad9 100644
+--- a/Code/skyrim_ui/src/app/services/client.service.ts
++++ b/Code/skyrim_ui/src/app/services/client.service.ts
+@@ -31,6 +31,9 @@ export class ClientService implements OnDestroy {
+ 
+   public isConnectionInProgressChange = new BehaviorSubject(false);
+ 
++  /** A launcher manages the connection (started with --connect), so the menu hides Connect and Disconnect. */
++  public connectionManagedChange = new BehaviorSubject(false);
++
+   /** Player name change. */
+   public nameChange = new BehaviorSubject(environment.game ? '' : 'test');
+ 
+@@ -128,6 +131,7 @@ export class ClientService implements OnDestroy {
+     skyrimtogether.on('disconnect', this.onDisconnect.bind(this));
+     skyrimtogether.on('setName', this.onSetName.bind(this)); //not wanted, we dont sync name changes
+     skyrimtogether.on('setVersion', this.onSetVersion.bind(this));
++    skyrimtogether.on('setConnectionManaged', this.onSetConnectionManaged.bind(this));
+     skyrimtogether.on('debug', this.onDebug.bind(this)); //not needed anymore
+     skyrimtogether.on('debugData', this.onUpdateDebug.bind(this));
+     skyrimtogether.on('playerConnected', this.onPlayerConnected.bind(this));
+@@ -171,6 +175,7 @@ export class ClientService implements OnDestroy {
+     skyrimtogether.off('disconnect');
+     skyrimtogether.off('setName');
+     skyrimtogether.off('setVersion');
++    skyrimtogether.off('setConnectionManaged');
+     skyrimtogether.off('debug');
+     skyrimtogether.off('debugData');
+     skyrimtogether.off('playerConnected');
+@@ -402,6 +407,12 @@ export class ClientService implements OnDestroy {
+     });
+   }
+ 
++  private onSetConnectionManaged(managed: boolean): void {
++    this.zone.run(() => {
++      this.connectionManagedChange.next(managed);
++    });
++  }
++
+   getVersion(): string {
+     return this.versionSet.value;
+   }
+diff --git a/Code/skyrim_ui/src/typings.d.ts b/Code/skyrim_ui/src/typings.d.ts
+index be77792..5da9321 100644
+--- a/Code/skyrim_ui/src/typings.d.ts
++++ b/Code/skyrim_ui/src/typings.d.ts
+@@ -43,6 +43,9 @@ declare namespace SkyrimTogetherTypes {
+   /** Version set callback */
+   type SetVersionCallback = (version: string) => void;
+ 
++  /** A launcher manages the connection (started with --connect): the menu hides Connect and Disconnect. */
++  type SetConnectionManagedCallback = (managed: boolean) => void;
++
+   /**  */
+   type OnDebugCallback = (isDebug: boolean) => void;
+ 
+@@ -143,6 +146,12 @@ interface SkyrimTogether {
+   on(event: 'setName', callback: SkyrimTogetherTypes.SetNameCallback): void;
+ 
+   /** Add listener to when the client's version is set. */
++  /** A launcher manages the connection (--connect) or no longer does. */
++  on(
++    event: 'setConnectionManaged',
++    callback: SkyrimTogetherTypes.SetConnectionManagedCallback,
++  ): void;
++
+   on(
+     event: 'setVersion',
+     callback: SkyrimTogetherTypes.SetVersionCallback,
+@@ -269,6 +278,11 @@ interface SkyrimTogether {
+   off(event: 'setName', callback?: SkyrimTogetherTypes.SetNameCallback): void;
+ 
+   /** Remove listener from when the client's version is set. */
++  off(
++    event: 'setConnectionManaged',
++    callback?: SkyrimTogetherTypes.SetConnectionManagedCallback,
++  ): void;
++
+   off(
+     event: 'setVersion',
+     callback?: SkyrimTogetherTypes.SetVersionCallback,
