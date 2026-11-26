@@ -215,7 +215,13 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     joiner joins the world the host is in now; when the host travels, everybody travels; a player who leaves by themselves
     becomes host of the world they go to. Only two games per player. Real Minecraft accounts (the account check stays on;
     `WorldShare` already turns it off in the development setup only). The host's picked world is shared. A second PC is
-    available for the home-network test. Open: backups before sharing (owner asked why), and the questions below.
+    available for the home-network test. Details below.
+  - **More answers (DECIDED, owner, November 25, 2026):** (1) each Dragonborn has one Minecraft world of his own, made
+    the first time he travels to Minecraft and kept after that (replaces the test shortcut of visiting Steve's picked
+    world). (2) A friend's Steve in the host's world has that world's inventory for now; the cross-world inventory comes
+    later. (3) Owning every game in Ready Player-2 is a requirement. (4) When a player leaves for another world by
+    themselves, the rest of the group stays with the host; any of them may leave too, to that player's world or anywhere
+    else as their own host. (5) No backups before sharing a world.
 - **L4. Minecraft for real players** through Prism Launcher; a Minecraft server with our mod, started on demand.
 - **L5. Travel overlay and loading screen**, drawn inside the games (section above), then **L6. Setup and checks** (find games, make
   the Skyrim 1.6.1170 copy, install SKSE, Address Library, Skyrim Together, Fabric and our mod; warn when an update
