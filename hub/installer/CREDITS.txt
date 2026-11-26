@@ -1,0 +1,40 @@
+Ready Player-2: credits and licences
+====================================
+
+Ready Player-2 is free, non-commercial software under the GNU General Public License version 3 (licenses\ReadyPlayer2-LICENSE.txt).
+Source code: https://github.com/Llghts0ng/ReadyPlayer2
+
+It contains no files from Skyrim or Minecraft. It reads your own game installs on your PC, and it needs you to own both
+games. Skyrim and SKSE are not included: the launcher copies your own Skyrim, gets Bethesda's files for Skyrim 1.6.1170
+through your own Steam account, and downloads SKSE from its own website (skse.silverlock.org).
+
+Programs and files included, unchanged unless said otherwise
+-------------------------------------------------------------
+
+Skyrim Together Reborn 1.8.4, by the Tilted Phoques team (https://github.com/tiltedphoques/TiltedEvolution)
+  GNU General Public License version 3 (licenses\SkyrimTogether-LICENSE.txt). Changed by Ready Player-2: its launcher
+  accepts --connect, and its menu hides Connect while the launcher connects. Our change, as a patch against tag v1.8.4:
+  https://github.com/Llghts0ng/ReadyPlayer2/blob/main/third_party/skyrim-together-connect.patch
+
+Address Library for SKSE Plugins (Skyrim 1.6.1170 files), created by meh321
+  https://www.nexusmods.com/skyrimspecialedition/mods/32444
+  Included unchanged with its creator's permission to upload it with credit.
+
+Prism Launcher 11.1.1 (portable build) (https://prismlauncher.org, source https://github.com/PrismLauncher/PrismLauncher)
+  GNU General Public License version 3; its own parts and notices in licenses\PrismLauncher-COPYING.md.
+
+DepotDownloader 3.4.0, by SteamRE (https://github.com/SteamRE/DepotDownloader)
+  GNU General Public License version 2 (licenses\DepotDownloader-LICENSE.txt).
+
+FFmpeg 9.0 (LGPL build by BtbN, https://github.com/BtbN/FFmpeg-Builds; FFmpeg source https://ffmpeg.org)
+  GNU Lesser General Public License (licenses\FFmpeg-LICENSE.txt).
+
+Press Start 2P font, The Press Start 2P Project Authors (SIL Open Font License 1.1, licenses\PressStart2P-OFL.txt)
+
+Avalonia UI (MIT), .NET and ASP.NET Core (MIT), Mutagen (GPLv3), Nifly (GPLv3), SharpGLTF (MIT), BCnEncoder.Net
+(MIT or Unlicense): libraries built into the launcher and the importer.
+
+Downloaded on your PC when needed (not included)
+------------------------------------------------
+SKSE (skse.silverlock.org), Minecraft (through your own account in Prism Launcher), Fabric Loader and Fabric API
+(fabricmc.net), Sodium and Iris (modrinth.com).

@@ -258,6 +258,13 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     and the credits and licence files. The launcher stops needing the project folder (`Game.RepoRoot`): every path comes
     from the install folder, and the batch script's work (`start-skyrim-test.cmd`) moves into the launcher. The
     development setup keeps working as it does now.
+    **BUILT (launcher 0.6.0, November 26, 2026; Claude Code):** `scripts\build-package.ps1` makes
+    `ReadyPlayer2-Setup-0.6.0.exe` (274 MB; 896 MB installed, mostly Skyrim Together's browser engine, FFmpeg and .NET).
+    The program goes into `%LOCALAPPDATA%\ReadyPlayer2\app` (PROPOSED detail: one level below the settings, logs and
+    cache, so an update or uninstall replaces only the program); Prism's data in `%LOCALAPPDATA%\ReadyPlayer2\prism`.
+    Layout and paths: `hub/ReadyPlayer2.Hub/Install.cs`; shipped tools and their checksums: `third_party/package-tools.md`.
+    Not yet: the Skyrim copy, SKSE and putting the Skyrim files in place (L6b), so an installed launcher can start
+    Minecraft through Prism but not Skyrim yet.
   - **L6b. The setup screen.** On first start (and whenever something is missing), a checklist that fixes each line
     itself: Steam and Skyrim found (Steam's library list); the Ready Player-2 Skyrim copy made (copy of the Steam install,
     then the 1.6.1170 files through DepotDownloader, after the Steam sign-in); SKSE downloaded from its site and unpacked

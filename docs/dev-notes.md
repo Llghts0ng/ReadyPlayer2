@@ -30,6 +30,7 @@ design says what was decided. Add to this file whenever something non-obvious is
 | Part | Build | Check without the owner |
 | --- | --- | --- |
 | Launcher and hub (C#) | `cd hub\ReadyPlayer2.Hub; dotnet build -c Release` (or `scripts\start-launcher.cmd`, which builds and opens it) | `scripts\launcher-screenshot.ps1 <out.png> [-Show settings or play] [-Hello]`, then look at the picture; `-Hello` also checks the bridge (a fake Minecraft adapter must show as connected) |
+| Player package (L6a) | `scripts\build-package.ps1` (about 3 minutes; `-NoInstaller` only gathers `Tools\package\app`) | Install into the scratchpad, never over the owner's shortcuts: `ReadyPlayer2-Setup-<v>.exe /VERYSILENT /SUPPRESSMSGBOXES /TASKS="" /DIR="<scratch>\rp2-install-test"`; run it as `ReadyPlayer2.exe --instance 2 ...` and read `%LOCALAPPDATA%\ReadyPlayer2\instance-2\hub.log` (first lines say "installed package"); uninstall with `unins000.exe /VERYSILENT` |
 | Importer (C#) | `cd importer\ReadyPlayer2.Importer; dotnet build -c Release` | `dotnet run -c Release --no-build -- --only body` (Dragonborn), `--only steve`, or `--only blocks` (our plugin: blocks, cells, terrain boxes); without `--only` it samples shouts too (slow). `run-importer.cmd` passes its arguments on |
 | Avatar files (.glb) | made by the importer into `cache\` | `scripts\gltf-check.cmd <file.glb> <out.png> [bone degrees]...`: validates, lists bones and size, draws front and side views; bend bones to check pivots and weights. Then look at the picture |
 | Minecraft mod | `cd adapters\minecraft`, `JAVA_HOME` set, `.\gradlew build` | Startup check: `.\gradlew runClient` in the background, wait for "Sound engine started" in `run\logs\latest.log`, search it for mixin errors, then stop only the `KnotClient` process. Mixins are `defaultRequire 1`, so a wrong target crashes at load |
@@ -370,6 +371,15 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     about 7 s. Check without clicking: `ReadyPlayer2.exe --start minecraft [world folder]`; stop the game by its command
     line (`*instances*ReadyPlayer2*`), then Prism, then the launcher. Bash heredocs and sed lost `'\'` in C# twice: use
     the editor tools (or `Path.DirectorySeparatorChar`) for backslashes.
+62. **The player package (launcher L6a; `hub/ReadyPlayer2.Hub/Install.cs`, `scripts\build-package.ps1`):** the program
+    is "development" when `MASTER_DESIGN.md` is above it, "installed" when `package.json` is beside it, so never run
+    the gathered `Tools\package\app` to test the installed mode (it sits inside the project and counts as development):
+    install it into the scratchpad. The launcher no longer runs `start-skyrim-test.cmd` (`SkyrimStart.cs` does its
+    work); the RP2 3 and 3T shortcuts still use the script, so a change to the start order goes in both. The packaged
+    Prism is started with `--dir %LOCALAPPDATA%\ReadyPlayer2\prism` (portable.txt removed); Prism writes
+    `prismlauncher.cfg` the moment it opens, so only `accounts.json` shows that setup and sign-in are done. A shell
+    whose working folder is inside `Tools\package\app` locks it and the script cannot remove it: `cd` out first. sed
+    lost a backslash in a Markdown path too (third time): use the editor tools for any text with `\`.
 
 ## Ways to check work without the owner
 

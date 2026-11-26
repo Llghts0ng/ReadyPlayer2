@@ -1,10 +1,12 @@
-# Skyrim Together Reborn (installed in the Skyrim test copy; not redistributed)
+# Skyrim Together Reborn (installed in the Skyrim test copy; shipped in the player package since L6a)
 
 - What: the Skyrim multiplayer layer chosen to try first (owner, November 23, 2026; master design 7.1,
   `docs/research/skyrim-multiplayer-layer.md`). Codename TiltedEvolution: https://github.com/tiltedphoques/TiltedEvolution
 - File: "Skyrim Together Reborn for 1.6.1170", version 1.8.4 (Nexus Mods, mod 69993, October 22, 2026), downloaded by the
   owner; for Skyrim 1.6.1170 or 1.6.1179 with SKSE 2.2.6. Needs Address Library (already in the test copy).
-- Licence: GPLv3 or later (its launcher part LGPLv2). Nothing from it is committed to this repository.
+- Licence: GPLv3 or later (its launcher part LGPLv2). Nothing from it is committed to this repository. The player
+  package (launcher L6a, `scripts\build-package.ps1`) ships every file on the list below, taken from the test copy (so
+  with our launcher and menu builds), with its licence and a link to our patch (`hub/installer/CREDITS.txt`).
 - Installed November 23, 2026, by copying the archive's contents into `C:\Games\Skyrim RP2\Data\` (no file was
   replaced). Every file added is listed in `third_party/skyrim-together-files.txt` (505 files): the plugins
   `SkyrimTogether.esp` and `SkyrimTogetherQuestPatches.esp`, loose scripts in `scripts\` (and their sources in

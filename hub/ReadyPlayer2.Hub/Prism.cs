@@ -64,10 +64,9 @@ static class Prism
     /// <summary>The instance's game folder (worlds in saves\, mods in mods\).</summary>
     public static string? GameFolder => InstanceFolder is { } i ? Path.Combine(i, "minecraft") : null;
 
-    /// <summary>Prism has been opened once (its first-start setup done), so it can start instances.</summary>
-    public static bool SetUp => DataFolder is { } d && File.Exists(Path.Combine(d, "prismlauncher.cfg"));
-
-    /// <summary>Signed in to a Microsoft account in Prism (its accounts file lists one).</summary>
+    /// <summary>Signed in to a Microsoft account in Prism (its accounts file lists one). This is also the sign that its
+    /// first-start setup is done: prismlauncher.cfg cannot tell, Prism writes it the moment it opens (seen November 26,
+    /// 2026, with a fresh --dir).</summary>
     public static bool SignedIn
     {
         get
@@ -87,12 +86,12 @@ static class Prism
     public static async Task<string?> Prepare(Log log)
     {
         if (Exe == null) return "Prism Launcher is not installed (winget install PrismLauncher.PrismLauncher).";
-        if (!SetUp || !SignedIn)
+        if (!SignedIn)
         {
             // The packaged copy cannot be opened from the Start menu, so open it for the player (L6b will guide this).
             if (Install.PackagedPrism != null) Open();
-            return !SetUp ? "Finish Prism Launcher's first-start setup in its window, sign in, then press Play again."
-                : "Sign in to your Microsoft account in Prism Launcher (Accounts, top right), then press Play again.";
+            return "In Prism Launcher's window: finish its first-start setup if it shows one, sign in to your Microsoft "
+                + "account (Accounts, top right), then press Play again.";
         }
         var modJar = Install.MinecraftMod;
         if (modJar == null) return Install.RepoRoot != null
