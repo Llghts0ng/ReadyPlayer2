@@ -114,6 +114,12 @@ public partial class MainWindow : Window
                 ShowScreen(PlayScreen);
             }
             var ok = await bridge.Start();
+            // Test option (launcher L4a): "--start minecraft [world folder]" starts Minecraft as Play As Steve would.
+            if (Array.IndexOf(args, "--start") is var st and >= 0 && st + 1 < args.Length && args[st + 1] == "minecraft")
+            {
+                ShowScreen(PlayScreen);
+                games["minecraft"].Start(settings, st + 2 < args.Length ? args[st + 2] : null, MinecraftTarget());
+            }
             HubStatus.Text = ok ? $"HUB {BridgeServer.HubVersion}: GAMES CAN CONNECT" : "HUB NOT RUNNING: ANOTHER HUB HAS THE PORT. CLOSE IT AND RESTART.";
             HubStatus.Foreground = ok ? (IBrush)this.FindResource("Dim")! : (IBrush)this.FindResource("Red")!;
             if (Game.RepoRoot == null) log.Write("The project folder was not found above this program, so the games cannot be started from here.");

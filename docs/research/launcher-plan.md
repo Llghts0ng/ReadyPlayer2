@@ -222,7 +222,7 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     later. (3) Owning every game in Ready Player-2 is a requirement. (4) When a player leaves for another world by
     themselves, the rest of the group stays with the host; any of them may leave too, to that player's world or anywhere
     else as their own host. (5) No backups before sharing a world.
-- **L4. Minecraft for real players** through Prism Launcher; a Minecraft server with our mod, started on demand.
+- **L4. Minecraft for real players** through Prism Launcher (L4a built November 25, launcher 0.5.0); the server on demand was dropped (owner); group travel follows.
 - **L5. Travel overlay and loading screen**, drawn inside the games (section above), then **L6. Setup and checks** (find games, make
   the Skyrim 1.6.1170 copy, install SKSE, Address Library, Skyrim Together, Fabric and our mod; warn when an update
   breaks something).

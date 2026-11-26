@@ -102,7 +102,8 @@ static class Prism
             ["name"] = "Ready Player-2",
             ["OverrideJavaArgs"] = "true",
             // The test client's setting (build.gradle): sampled files from the repository's cache folder.
-            ["JvmArgs"] = $"-Dreadyplayer2.cache={Path.Combine(repo, "cache")}",
+            // Forward slashes: Prism's INI file reads a backslash as an escape (C:\ReadyPlayer2\cache became "C:eadyPlayer2ache").
+            ["JvmArgs"] = $"-Dreadyplayer2.cache={Path.Combine(repo, "cache").Replace(Path.DirectorySeparatorChar, '/')}",
         };
         foreach (var (key, value) in ours)
         {

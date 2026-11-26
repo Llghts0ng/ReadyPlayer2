@@ -361,6 +361,15 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     rebuild it with the portable Node.js in `Tools\` (put its folder first on PATH; pnpm 9 is installed inside it) and
     copy `dist\UI` over `Data\SkyrimTogetherReborn\UI`. A change to the game-to-menu events needs both sides: the C++
     `ExecuteAsync("name", args)` and `skyrimtogether.on('name', ...)` plus its typing in `src/typings.d.ts`.
+61. **Prism Launcher (launcher L4a; `hub/ReadyPlayer2.Hub/Prism.cs`):** installed with winget for this Windows user
+    (`%LOCALAPPDATA%\Programs\PrismLauncher`), data in `%APPDATA%\PrismLauncher` (`prismlauncher.cfg` once its first-start
+    setup is done, `accounts.json` once signed in; never print that file, it holds tokens). Our instance:
+    `instances\ReadyPlayer2` (worlds in `minecraft\saves`, game log in `minecraft\logs\latest.log`, Prism's own log in
+    `logs\PrismLauncher-0.log`). Prism's INI files read a backslash as an escape, so paths in `instance.cfg` use forward
+    slashes. The first start downloads Minecraft, Java 25 and assets (about 2 minutes); later starts reach "connected" in
+    about 7 s. Check without clicking: `ReadyPlayer2.exe --start minecraft [world folder]`; stop the game by its command
+    line (`*instances*ReadyPlayer2*`), then Prism, then the launcher. Bash heredocs and sed lost `'\'` in C# twice: use
+    the editor tools (or `Path.DirectorySeparatorChar`) for backslashes.
 
 ## Ways to check work without the owner
 
