@@ -149,7 +149,20 @@ public partial class MainWindow : Window
             if (args.Contains("--setup-all")) { ShowScreen(SetupScreen); await SetUpAll(); }
             // Test option: "--setup-fix <line id>" presses that line's FIX (for example sample).
             if (Array.IndexOf(args, "--setup-fix") is var sf and >= 0 && sf + 1 < args.Length)
-            { ShowScreen(SetupScreen); await Task.Run(setup.CheckAll); await setup.Fix(args[sf + 1]); }
+            {
+                ShowScreen(SetupScreen);
+                await Task.Run(setup.CheckAll);
+                // "version" only with the DepotDownloader stand-in (RP2_DEPOTDOWNLOADER): a made-up sign-in, and the stand-in's
+                // question is answered by itself after 3 seconds, as if typed.
+                SteamSignIn? fake = null;
+                if (args[sf + 1] == "version" && Environment.GetEnvironmentVariable("RP2_DEPOTDOWNLOADER") is { Length: > 0 })
+                {
+                    fake = new SteamSignIn(Qr: false, "tester", "not-a-password");
+                    SteamPanel.IsVisible = true;
+                    setup.Question += _ => Dispatcher.UIThread.Post(async () => { await Task.Delay(3000); SteamCode.Text = "TEST1"; SendSteamCode(); });
+                }
+                if (args[sf + 1] != "version" || fake != null) await setup.Fix(args[sf + 1], fake);
+            }
             // Test option: "--setup-qr" presses QR CODE (the QR picture shows; nothing happens unless it is scanned).
             if (args.Contains("--setup-qr")) { ShowScreen(SetupScreen); await Task.Run(setup.CheckAll); SteamPanel.IsVisible = true; _ = FixVersion(new SteamSignIn(Qr: true)); }
             // Test option (launcher L3a): "--join <address>" joins a session at start, as JOIN does, without starting a game.
@@ -513,6 +526,9 @@ public partial class MainWindow : Window
         var version = setup.Line("version");
         if (version.State is LineState.Done) { SteamPanel.IsVisible = false; SteamQrView.Show(null); }
         if (version.State is not LineState.Working) { SteamQrView.IsVisible = false; SteamQuestionRow.IsVisible = false; }
+        // While signing in, the box says what Steam says (approve on the phone, type the emailed code, downloading ...):
+        // the line itself can be hidden under the box (owner, November 26: "says signing in and hasn't done anything").
+        else { SteamPanel.IsVisible = true; SteamStatus.Text = version.Detail.ToUpperInvariant(); }
         SetupHint.Text = setup.AllDone ? "ALL SET. PRESS PLAY."
             : setup.Busy ? "WORKING. YOU CAN WATCH THE LINES; DO NOT CLOSE THE LAUNCHER."
             : "";

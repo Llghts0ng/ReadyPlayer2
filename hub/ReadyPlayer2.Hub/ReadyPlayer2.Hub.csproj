@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Ready Player-2 launcher and hub, version 0.4.1 (launcher steps L1, L2, L3a and L3b, docs/research/launcher-plan.md).
        One program: the launcher window (Avalonia UI, MIT licence; master design 4.1) and, inside it, the bridge between
@@ -12,7 +12,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ReadyPlayer2</AssemblyName>
     <RootNamespace>ReadyPlayer2.Launcher</RootNamespace>
-    <Version>0.6.2</Version>
+    <Version>0.6.3</Version>
     <Authors>Ready Player-2 contributors</Authors>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>

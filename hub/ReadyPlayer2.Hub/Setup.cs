@@ -1,4 +1,4 @@
-// The setup checklist (launcher step L6b; launcher plan, "L6 plan"). Each line checks one thing the games need and, where
+﻿// The setup checklist (launcher step L6b; launcher plan, "L6 plan"). Each line checks one thing the games need and, where
 // it can, fixes it itself; the setup screen (MainWindow) shows the lines and their FIX buttons. Lines, in order:
 //   steam     Steam and Skyrim Special Edition found (Steam's own library list)
 //   copy      the Ready Player-2 Skyrim copy: a full copy of the Steam install (DECIDED, owner, November 26, 2026), next
@@ -377,6 +377,8 @@ sealed partial class Setup(Settings settings, Log log)
     {
         get
         {
+            // Test only: RP2_DEPOTDOWNLOADER names a stand-in (scripts\fake-depotdownloader.cmd) to check the questions.
+            if (Environment.GetEnvironmentVariable("RP2_DEPOTDOWNLOADER") is { Length: > 0 } fake && File.Exists(fake)) return fake;
             var installed = Path.Combine(Install.AppFolder, "tools", "DepotDownloader", "DepotDownloader.exe");
             if (Install.Installed && File.Exists(installed)) return installed;
             var dev = Install.RepoRoot is { } r ? Path.Combine(r, "Tools", "package", "app", "tools", "DepotDownloader", "DepotDownloader.exe") : null;
@@ -413,18 +415,21 @@ sealed partial class Setup(Settings settings, Log log)
             Set(line, LineState.Working, "connecting to Steam");
             using var p = Process.Start(info)!;
             depot = p;
-            var errors = new StringBuilder();
-            var errTask = Task.Run(async () => { string? l; while ((l = await p.StandardError.ReadLineAsync()) != null) lock (errors) errors.AppendLine(l); });
-            await ReadDepotOutput(p, line);
+            lastDepotLines.Clear();
+            // Both streams the same way: DepotDownloader writes its Steam Guard questions and sign-in errors to its
+            // error stream (ConsoleAuthenticator.cs in its source, 3.4.0), its QR code and progress to the normal one.
+            await Task.WhenAll(ReadDepotStream(p.StandardOutput, line), ReadDepotStream(p.StandardError, line));
             await p.WaitForExitAsync();
-            await errTask;
             depot = null;
             if (FileVersionInfo.GetVersionInfo(Path.Combine(copy, "SkyrimSE.exe")).FileVersion != SkyrimVersion)
             {
-                var why = lastDepotLines.LastOrDefault(l => l.Contains("fail", StringComparison.OrdinalIgnoreCase) || l.Contains("error", StringComparison.OrdinalIgnoreCase)
-                    || l.Contains("denied", StringComparison.OrdinalIgnoreCase) || l.Contains("not available", StringComparison.OrdinalIgnoreCase))
-                    ?? errors.ToString().Split('\n').FirstOrDefault(l => l.Trim().Length > 0)?.Trim() ?? $"DepotDownloader ended with code {p.ExitCode}";
-                throw new InvalidOperationException($"the download did not finish: {why}");
+                string? why;
+                lock (lastDepotLines)
+                    why = lastDepotLines.LastOrDefault(l => l.Contains("fail", StringComparison.OrdinalIgnoreCase) || l.Contains("error", StringComparison.OrdinalIgnoreCase)
+                        || l.Contains("denied", StringComparison.OrdinalIgnoreCase) || l.Contains("not available", StringComparison.OrdinalIgnoreCase)
+                        || l.Contains("unable", StringComparison.OrdinalIgnoreCase) || l.Contains("rejected", StringComparison.OrdinalIgnoreCase))
+                        ?? lastDepotLines.LastOrDefault();
+                throw new InvalidOperationException($"the download did not finish: {why ?? $"DepotDownloader ended with code {p.ExitCode}"}");
             }
             // DepotDownloader keeps its own notes in the folder it downloads to; the copy does not need them.
             var notes = Path.Combine(copy, ".DepotDownloader");
@@ -435,13 +440,12 @@ sealed partial class Setup(Settings settings, Log log)
     }
 
     private readonly List<string> lastDepotLines = [];
+    private int qrShown;
 
-    /// <summary>Reads DepotDownloader's output character by character: its questions ("Please enter ...") end without
-    /// a new line, and its QR code is a block of lines.</summary>
-    private async Task ReadDepotOutput(Process p, SetupLine line)
+    /// <summary>Reads one of DepotDownloader's streams character by character: its questions ("Please enter ...") end
+    /// without a new line, and its QR code is a block of lines.</summary>
+    private async Task ReadDepotStream(StreamReader reader, SetupLine line)
     {
-        lastDepotLines.Clear();
-        var reader = p.StandardOutput;
         var current = new StringBuilder();
         List<string>? qr = null;
         var buffer = new char[4096];
@@ -470,15 +474,24 @@ sealed partial class Setup(Settings settings, Log log)
                 if (c != '\n') { current.Append(c); continue; }
                 var text = current.ToString();
                 current.Clear();
-                // The QR code: after "...with this QR code:" (or "The QR code has changed"), a block of lines drawn
-                // with two characters per square; it ends at the first blank line after its rows.
+                // The QR code: after "Use the Steam Mobile App to sign in with this QR code:", a block of lines drawn
+                // with two characters per square, blank quiet-zone lines around it. Every refresh (about every 20 s)
+                // prints "The QR code has changed:" and then that same heading again, so any heading line starts afresh
+                // (taking the second heading as a row once squashed the picture into one line; owner, November 26).
+                if (text.Contains("QR code", StringComparison.OrdinalIgnoreCase) && text.TrimEnd().EndsWith(':')) { qr = []; continue; }
                 if (qr != null)
                 {
-                    if (text.Trim().Length > 0) { qr.Add(text); continue; }
-                    if (qr.Count > 0) { QrCode?.Invoke(ParseQr(qr)); qr = null; Set(line, LineState.Working, "scan the QR code with the Steam app on your phone"); }
-                    continue;
+                    if (text.Trim().Length > 0 && !text.Any(char.IsLetterOrDigit)) { qr.Add(text); continue; }
+                    if (text.Trim().Length == 0 && qr.Count == 0) continue;  // the quiet zone above
+                    if (qr.Count >= 21)  // the smallest QR code has 21 rows
+                    {
+                        QrCode?.Invoke(ParseQr(qr));
+                        log.Write($"  steam: QR code {++qrShown} shown ({qr.Count} rows)");
+                        Set(line, LineState.Working, "scan the QR code with the Steam app on your phone (it changes about every 20 seconds; scan the one showing now)");
+                    }
+                    qr = null;
+                    if (text.Trim().Length == 0) continue;
                 }
-                if (text.Contains("QR code", StringComparison.OrdinalIgnoreCase) && text.TrimEnd().EndsWith(':')) { qr = []; continue; }
                 OnDepotLine(text.Trim(), line);
             }
         }
@@ -490,8 +503,11 @@ sealed partial class Setup(Settings settings, Log log)
     private void OnDepotLine(string text, SetupLine line)
     {
         if (text.Length == 0) return;
-        lastDepotLines.Add(text);
-        if (lastDepotLines.Count > 40) lastDepotLines.RemoveAt(0);
+        lock (lastDepotLines)
+        {
+            lastDepotLines.Add(text);
+            if (lastDepotLines.Count > 40) lastDepotLines.RemoveAt(0);
+        }
         // Progress lines look like " 12.34% path\to\file".
         if (DepotPercent().Match(text) is { Success: true } m)
         {
@@ -505,8 +521,12 @@ sealed partial class Setup(Settings settings, Log log)
         log.Write($"  steam: {text}");
         if (text.Contains("Mobile App", StringComparison.OrdinalIgnoreCase) && !text.Contains("QR", StringComparison.OrdinalIgnoreCase))
             Set(line, LineState.Working, "confirm the sign-in in the Steam app on your phone");
-        else if (text.StartsWith("Got session token", StringComparison.OrdinalIgnoreCase) || text.Contains("Logged", StringComparison.OrdinalIgnoreCase))
-            Set(line, LineState.Working, "signed in to Steam; downloading");
+        else if (text.StartsWith("Success!", StringComparison.OrdinalIgnoreCase) || text.StartsWith("Got session token", StringComparison.OrdinalIgnoreCase)
+                 || text.StartsWith("Got ", StringComparison.Ordinal) && text.Contains("licenses", StringComparison.Ordinal))
+            Set(line, LineState.Working, "signed in to Steam; getting Skyrim 1.6.1170's file list");
+        else if (text.StartsWith("Failed to authenticate", StringComparison.OrdinalIgnoreCase) || text.StartsWith("Unable to login", StringComparison.OrdinalIgnoreCase)
+                 || text.StartsWith("Access token was rejected", StringComparison.OrdinalIgnoreCase))
+            Set(line, LineState.Working, $"Steam said: {text}");
     }
 
     [GeneratedRegex(@"^\s*(\d{1,3}(?:\.\d+)?)%\s")]

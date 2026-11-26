@@ -395,6 +395,13 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     `character.json` and `minecraft` there afterwards, never `skyrim\avatar\live`, the plugin's). Prism's library entries
     have Maven names and no paths, and LWJGL is a separate description (`meta\org.lwjgl3`); Prism's and Mojang's Java 25
     ("java-runtime-epsilon") include `jdk.compiler`, so the model tool runs from source with either.
+    **DepotDownloader's two streams (owner's L6c test, November 26):** its Steam Guard questions, "Use the Steam Mobile
+    App to confirm" and sign-in errors go to its **error** stream (`ConsoleAuthenticator.cs`, 3.4.0); QR codes and
+    progress to the normal one; both are read character by character. Every QR refresh (about every 20 s) prints "The QR
+    code has changed:" and then "Use the Steam Mobile App to sign in with this QR code:", so a heading line always starts
+    a fresh picture, and a QR row has no letters or digits. Check questions without Steam: `set RP2_DEPOTDOWNLOADER=
+    C:\ReadyPlayer2\scripts\fake-depotdownloader.cmd`, then `--instance 2 --setup-fix version` (answers "TEST1" by itself);
+    check QR refreshes with `--setup-qr -Wait 75` and count "QR code N shown" in `instance-2\hub.log`.
 
 ## Ways to check work without the owner
 
