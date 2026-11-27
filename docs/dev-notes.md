@@ -402,6 +402,9 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     a fresh picture, and a QR row has no letters or digits. Check questions without Steam: `set RP2_DEPOTDOWNLOADER=
     C:\ReadyPlayer2\scripts\fake-depotdownloader.cmd`, then `--instance 2 --setup-fix version` (answers "TEST1" by itself);
     check QR refreshes with `--setup-qr -Wait 75` and count "QR code N shown" in `instance-2\hub.log`.
+    **The copy is made only when `ReadyPlayer2-copy.txt` is in it** (written last by MakeCopy; the hand-made development
+    copy is the one exception). Never judge "made" by a file that is copied early: setup and the Skyrim start then
+    disagreed (owner, November 27). Setup and the start must read the copy's place the same way (Settings.SkyrimCopy).
 
 ## Ways to check work without the owner
 

@@ -169,7 +169,16 @@ sealed partial class Setup(Settings settings, Log log)
     {
         var dev = Install.RepoRoot != null && TestSource == null;
         var copy = CopyFolder();
-        var copyMade = copy != null && File.Exists(Path.Combine(copy, "SkyrimSE.exe"));
+        var copyStarted = copy != null && File.Exists(Path.Combine(copy, "SkyrimSE.exe"));
+        // Made = finished: MakeCopy writes its marker last (the development test copy was made by hand, without one).
+        // SkyrimSE.exe alone is not enough: it is copied early, so a copy stopped halfway looked made, while the Skyrim
+        // start (which reads the copy's place from Settings, saved only at the end) said it was missing (owner, Nov 27).
+        var copyMade = copyStarted && (File.Exists(Path.Combine(copy!, CopyMarker)) || (dev && settings.SkyrimCopy.Length == 0));
+        if (copyMade && settings.SkyrimCopy.Length == 0 && !dev)
+        {
+            settings.SkyrimCopy = copy!;
+            settings.Save();
+        }
         switch (line.Id)
         {
             case "steam":
@@ -181,6 +190,7 @@ sealed partial class Setup(Settings settings, Log log)
             case "copy":
                 if (copyMade) Set(line, LineState.Done, copy!);
                 else if (FindSkyrim().Skyrim is not { } source) Set(line, LineState.Waiting, "waits for Skyrim in Steam");
+                else if (copyStarted) Set(line, LineState.Missing, $"the copy in {copy} stopped before it finished. FIX carries on where it stopped (files already copied are kept).", canFix: true);
                 else Set(line, LineState.Missing, $"a full copy of {source} (about {Gb(FolderSize(source))}) goes to {copy}. Your Steam install is never changed.", canFix: true);
                 break;
             case "version":
@@ -357,8 +367,11 @@ sealed partial class Setup(Settings settings, Log log)
                 var to = Path.Combine(target, Path.GetRelativePath(source, f));
                 if (!SameSize(f, to))
                 {
+                    // Copied under another name, then renamed: a copy stopped in the middle never leaves a cut-off
+                    // file under the real name.
                     Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-                    File.Copy(f, to, overwrite: true);
+                    File.Copy(f, to + ".rp2part", overwrite: true);
+                    File.Move(to + ".rp2part", to, overwrite: true);
                 }
                 done += new FileInfo(f).Length;
                 if (DateTime.Now - shown > TimeSpan.FromSeconds(1))
@@ -367,11 +380,16 @@ sealed partial class Setup(Settings settings, Log log)
                     Set(line, LineState.Working, $"copying: {Gb(done)} of {Gb(total)} ({100.0 * done / Math.Max(total, 1):0}%), {Path.GetFileName(f)}");
                 }
             }
+            // Last: the marker that says the copy is complete.
+            File.WriteAllText(Path.Combine(target, CopyMarker), $"Ready Player-2 Skyrim copy of {source}, {files.Length} files, finished {DateTime.Now:yyyy-MM-dd HH:mm}.\r\n");
         });
         settings.SkyrimCopy = target;
         settings.Save();
         log.Write($"Setup: the Skyrim copy is {target}.");
     }
+
+    /// <summary>Written into the copy when every file is there.</summary>
+    public const string CopyMarker = "ReadyPlayer2-copy.txt";
 
     public string? DepotDownloaderExe
     {

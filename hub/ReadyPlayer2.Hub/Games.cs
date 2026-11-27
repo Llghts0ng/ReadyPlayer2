@@ -55,7 +55,7 @@ sealed class Game(string id, string title, Log log)
         string? copy = null;
         if (Id == "skyrim" && (copy = Install.SkyrimCopy(settings)) == null)
         {
-            Set(GameState.Failed, "the Ready Player-2 Skyrim copy is not made yet (setup, coming in L6b)");
+            Set(GameState.Failed, "the Ready Player-2 Skyrim copy is not finished: press MENU, then PLAY, and finish SETUP");
             return;
         }
         if (Id == "minecraft" && !settings.MinecraftPrism && Install.RepoRoot == null)
