@@ -90,8 +90,13 @@ static class Install
         ? Path.Combine(r, "importer", "ReadyPlayer2.Importer", "bin", "Release", "net10.0", "ReadyPlayer2.Importer.exe")
         : Path.Combine(AppFolder, "importer", "ReadyPlayer2.Importer.exe"));
 
-    /// <summary>The packaged Prism Launcher (installed only); its data lives in %LOCALAPPDATA%\ReadyPlayer2\prism.</summary>
-    public static string? PackagedPrism => Installed ? Existing(Path.Combine(AppFolder, "tools", "PrismLauncher", "prismlauncher.exe")) : null;
+    /// <summary>Where setup puts Prism Launcher when installed: downloaded from Prism's own GitHub release on the
+    /// player's PC (launcher 0.8.0; not shipped, so our installer never carries Prism's Microsoft sign-in key), outside
+    /// the app folder so updates keep it. Its data lives in %LOCALAPPDATA%\ReadyPlayer2\prism.</summary>
+    public static string PrismToolFolder => Path.Combine(UserFolder, "tools", "PrismLauncher");
+
+    /// <summary>The downloaded Prism Launcher (installed only), or null when not downloaded yet (setup's Minecraft line).</summary>
+    public static string? PackagedPrism => Installed ? Existing(Path.Combine(PrismToolFolder, "prismlauncher.exe")) : null;
 
     public static string PackagedPrismData => Path.Combine(UserFolder, "prism");
 

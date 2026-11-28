@@ -60,3 +60,11 @@ Name: "{autodesktop}\Ready Player-2"; Filename: "{app}\ReadyPlayer2.exe"; Tasks:
 
 [Run]
 Filename: "{app}\ReadyPlayer2.exe"; Description: "Start Ready Player-2"; Flags: nowait postinstall skipifsilent
+; An update started by the launcher (/SILENT /update=yes, hub/ReadyPlayer2.Hub/Updater.cs): start the launcher again.
+Filename: "{app}\ReadyPlayer2.exe"; Flags: nowait; Check: IsUpdate
+
+[Code]
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:update|no}') = 'yes';
+end;

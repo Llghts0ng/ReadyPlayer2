@@ -21,9 +21,6 @@ function Fail($text) { throw "build-package: $text" }
 
 # Files downloaded from their official releases (third_party\prism-launcher.md and the L6 findings in the launcher plan).
 $fetch = @(
-    @{ Name = 'prism'; File = 'PrismLauncher-Windows-MSVC-Portable-11.1.1.zip'
-       Url = 'https://github.com/PrismLauncher/PrismLauncher/releases/download/11.1.1/PrismLauncher-Windows-MSVC-Portable-11.1.1.zip'
-       Sha = 'ab35a770fb06d89d2ccc098079db5db329fb4e68f42b72babd8b095efde3d2d7' },
     @{ Name = 'depot'; File = 'DepotDownloader-windows-x64-3.4.0.zip'
        Url = 'https://github.com/SteamRE/DepotDownloader/releases/download/DepotDownloader_3.4.0/DepotDownloader-windows-x64.zip'
        Sha = '41c9e9f0df54b3ad02e67a11726756e5c73283bd7c2e1b04acfa5ae4c2ed3767' },
@@ -122,17 +119,6 @@ function Expand($zip, $name) {
     return $to
 }
 
-Step 'unpacking Prism Launcher'
-$prismFrom = Expand $got['prism'] 'prism'
-$prism = Join-Path $tools 'PrismLauncher'
-Copy-Item $prismFrom $prism -Recurse
-if (-not (Test-Path (Join-Path $prism 'prismlauncher.exe'))) { Fail 'prismlauncher.exe not found in the Prism zip' }
-# Not portable: the launcher passes --dir %LOCALAPPDATA%\ReadyPlayer2\prism, so its data survives updates.
-Remove-Item (Join-Path $prism 'portable.txt') -ErrorAction SilentlyContinue
-$prismCopying = Get-ChildItem $prism -Recurse -Filter 'COPYING*' | Select-Object -First 1
-if ($prismCopying) { Copy-Item $prismCopying.FullName (Join-Path $licenses 'PrismLauncher-COPYING.md') }
-else { Write-Output '   Prism zip has no COPYING file: fetching it from its source (tag 11.1.1)'
-       Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/PrismLauncher/PrismLauncher/11.1.1/COPYING.md' -OutFile (Join-Path $licenses 'PrismLauncher-COPYING.md') -UseBasicParsing }
 
 Step 'unpacking DepotDownloader'
 $depotFrom = Expand $got['depot'] 'depot'
@@ -166,7 +152,7 @@ $package = [ordered]@{
     minecraft_mod = $modVersion
     skyrim_together = '1.8.4 with Ready Player-2 --connect'
     address_library = '1.6.1170 (All in One 13)'
-    prism_launcher = '11.1.1'
+    prism_launcher = '11.1.1, downloaded by setup (not shipped)'
     depotdownloader = '3.4.0'
     ffmpeg = '9.0 LGPL (BtbN)'
 }

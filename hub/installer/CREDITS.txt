@@ -20,9 +20,6 @@ Address Library for SKSE Plugins (Skyrim 1.6.1170 files), created by meh321
   https://www.nexusmods.com/skyrimspecialedition/mods/32444
   Included unchanged with its creator's permission to upload it with credit.
 
-Prism Launcher 11.1.1 (portable build) (https://prismlauncher.org, source https://github.com/PrismLauncher/PrismLauncher)
-  GNU General Public License version 3; its own parts and notices in licenses\PrismLauncher-COPYING.md.
-
 DepotDownloader 3.4.0, by SteamRE (https://github.com/SteamRE/DepotDownloader)
   GNU General Public License version 2 (licenses\DepotDownloader-LICENSE.txt).
 
@@ -36,5 +33,7 @@ Avalonia UI (MIT), .NET and ASP.NET Core (MIT), Mutagen (GPLv3), Nifly (GPLv3), 
 
 Downloaded on your PC when needed (not included)
 ------------------------------------------------
-SKSE (skse.silverlock.org), Minecraft (through your own account in Prism Launcher), Fabric Loader and Fabric API
-(fabricmc.net), Sodium and Iris (modrinth.com).
+SKSE (skse.silverlock.org), Prism Launcher 11.1.1 (from its own GitHub page, https://prismlauncher.org; GNU General
+Public License version 3), Minecraft (through your own account in Prism Launcher), Fabric Loader and Fabric API
+(fabricmc.net), Sodium and Iris (modrinth.com), Complementary Reimagined shaders (modrinth.com, only if you switch
+shaders on).

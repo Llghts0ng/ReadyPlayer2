@@ -37,7 +37,7 @@ static class Prism
     {
         get
         {
-            if (Install.PackagedPrism is { } packaged) return packaged;
+            if (Install.Installed) return Install.PackagedPrism;  // ours only (setup downloads it), never another copy
             foreach (var root in new[]
             {
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "PrismLauncher"),
@@ -85,7 +85,7 @@ static class Prism
     /// </summary>
     public static async Task<string?> Prepare(Log log, bool shaders = false)
     {
-        if (Exe == null) return "Prism Launcher is not installed (winget install PrismLauncher.PrismLauncher).";
+        if (Exe == null) return Install.Installed ? "Prism Launcher is not downloaded yet: press MENU, then PLAY, and finish SETUP." : "Prism Launcher is not installed (winget install PrismLauncher.PrismLauncher).";
         if (!SignedIn)
         {
             // The packaged copy cannot be opened from the Start menu, so open it for the player (L6b will guide this).
@@ -166,6 +166,47 @@ static class Prism
         }
         return await SetShaders(log, shaders);
     }
+
+    // Prism itself (launcher 0.8.0): downloaded from Prism's own GitHub release on the player's PC by setup, never
+    // shipped in our installer, so Ready Player-2 never hands out Prism's Microsoft sign-in key (owner, November 28,
+    // 2026, before making the repository public). The official portable build, checked against its SHA-256.
+    private const string PrismZipUrl = "https://github.com/PrismLauncher/PrismLauncher/releases/download/11.1.1/PrismLauncher-Windows-MSVC-Portable-11.1.1.zip";
+    private const string PrismZipSha256 = "ab35a770fb06d89d2ccc098079db5db329fb4e68f42b72babd8b095efde3d2d7";
+
+    /// <summary>Downloads and unpacks Prism Launcher into Install.PrismToolFolder (installed setup only).</summary>
+    public static async Task Download(Log log, Action<string> status)
+    {
+        var downloads = Directory.CreateDirectory(Path.Combine(Install.UserFolder, "downloads")).FullName;
+        var zip = Path.Combine(downloads, Path.GetFileName(new Uri(PrismZipUrl).LocalPath));
+        if (!File.Exists(zip) || Sha256(zip) != PrismZipSha256)
+        {
+            status("downloading Prism Launcher 11.1.1 from its GitHub page (about 20 MB)");
+            var bytes = await http.GetByteArrayAsync(PrismZipUrl);
+            if (Convert.ToHexStringLower(SHA256.HashData(bytes)) != PrismZipSha256)
+                throw new InvalidOperationException("Prism Launcher's download did not match its checksum; try again.");
+            await File.WriteAllBytesAsync(zip, bytes);
+        }
+        status("unpacking Prism Launcher");
+        var target = Install.PrismToolFolder;
+        await Task.Run(() =>
+        {
+            if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+            System.IO.Compression.ZipFile.ExtractToDirectory(zip, target);
+            // A zip holding one folder: move its contents up.
+            if (Directory.GetFiles(target).Length == 0 && Directory.GetDirectories(target) is [var only])
+            {
+                foreach (var entry in Directory.GetFileSystemEntries(only))
+                    Directory.Move(entry, Path.Combine(target, Path.GetFileName(entry)));
+                Directory.Delete(only);
+            }
+            // Not portable: we pass --dir %LOCALAPPDATA%\ReadyPlayer2\prism, so its data never sits next to the program.
+            File.Delete(Path.Combine(target, "portable.txt"));
+        });
+        if (!File.Exists(Path.Combine(target, "prismlauncher.exe"))) throw new InvalidOperationException("prismlauncher.exe was not in Prism's download");
+        log.Write($"Setup: Prism Launcher 11.1.1 downloaded into {target}.");
+    }
+
+    private static string Sha256(string path) { using var s = File.OpenRead(path); return Convert.ToHexStringLower(SHA256.HashData(s)); }
 
     // Shaders (DECIDED, owner, November 28, 2026): off by default; the launcher's Settings switch turns them on, and then
     // they are on at every start. Complementary Reimagined allows personal use only, so it is never shipped: it is

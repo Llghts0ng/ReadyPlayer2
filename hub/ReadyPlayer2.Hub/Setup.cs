@@ -230,7 +230,7 @@ sealed partial class Setup(Settings settings, Log log)
                 break;
             case "prism":
                 if (!settings.MinecraftPrism) Set(line, LineState.Done, "not used: Minecraft's test client is chosen in Settings (development)");
-                else if (Prism.Exe == null) Set(line, LineState.Missing, dev ? "Prism Launcher is not installed (winget install PrismLauncher.PrismLauncher)" : "Prism Launcher is missing from the install; install Ready Player-2 again.");
+                else if (Prism.Exe == null) Set(line, LineState.Missing, dev ? "Prism Launcher is not installed (winget install PrismLauncher.PrismLauncher)" : "downloads Prism Launcher (open-source, approved by Microsoft for Minecraft sign-in) from its own GitHub page, then opens it: finish its first-start setup and sign in to your Microsoft account. Ready Player-2 never sees your password.", canFix: !dev);
                 else if (Prism.SignedIn) Set(line, LineState.Done, "signed in to Microsoft");
                 else Set(line, LineState.Missing, "opens Prism Launcher: finish its first-start setup and sign in to your Microsoft account (Accounts, top right). Prism has Microsoft's approval for this; Ready Player-2 never sees your password.", canFix: true);
                 break;
@@ -657,6 +657,9 @@ sealed partial class Setup(Settings settings, Log log)
 
     private async Task SignInPrism(SetupLine line)
     {
+        if (Prism.Exe == null && Install.Installed) await Prism.Download(log, s => Set(line, LineState.Working, s));
+        // Updated from a version that shipped Prism: the sign-in in %LOCALAPPDATA%\ReadyPlayer2\prism is still there.
+        if (Prism.SignedIn) return;
         Prism.Open();
         Set(line, LineState.Working, "in Prism Launcher's window: finish its setup and sign in to your Microsoft account (Accounts, top right)");
         var until = DateTime.Now.AddMinutes(15);

@@ -116,6 +116,7 @@ public partial class MainWindow : Window
         TogetherOff.Click += (_, _) => ChangeSettings(() => settings.SkyrimTogether = false);
         PrismOn.Click += (_, _) => ChangeSettings(() => settings.MinecraftPrism = true);
         PrismOff.Click += (_, _) => ChangeSettings(() => settings.MinecraftPrism = false);
+        UpdateButton.Click += async (_, _) => await CheckOrUpdate();
         ShadersOn.Click += (_, _) => ChangeSettings(() => settings.MinecraftShaders = true);
         ShadersOff.Click += (_, _) => ChangeSettings(() => settings.MinecraftShaders = false);
         // The name friends see in a session (launcher L3a): kept on Enter or when the box loses focus; blank goes back to it.
@@ -203,6 +204,8 @@ public partial class MainWindow : Window
             HubStatus.Text = ok ? $"HUB {BridgeServer.HubVersion}: GAMES CAN CONNECT" : "HUB NOT RUNNING: ANOTHER HUB HAS THE PORT. CLOSE IT AND RESTART.";
             HubStatus.Foreground = ok ? (IBrush)this.FindResource("Dim")! : (IBrush)this.FindResource("Red")!;
             log.Write($"Ready Player-2 launcher {BridgeServer.HubVersion}: {Install.Describe()}.");
+            // Launcher 0.8.0: the installed launcher looks for a newer release once at start (Settings, CHECK FOR UPDATES).
+            if (Install.Installed && Instance.Number == 1) await FindUpdate();
         };
         Closing += (_, _) =>
         {
@@ -777,6 +780,66 @@ public partial class MainWindow : Window
         {
             settingUpAll = false;
             RefreshSetup();
+        }
+    }
+
+    // ---- Updates (launcher 0.8.0; Updater.cs) ----
+
+    private Updater.Release? newerRelease;
+
+    /// <summary>First press: look for a newer release. Once one is found: download it, run its installer, close.</summary>
+    private async Task CheckOrUpdate()
+    {
+        if (!Install.Installed)
+        {
+            UpdateStatus.Text = "DEVELOPMENT SETUP: THIS COPY RUNS FROM THE PROJECT FOLDER AND UPDATES WITH GIT.";
+            return;
+        }
+        UpdateButton.IsEnabled = false;
+        try
+        {
+            if (newerRelease is not { } release)
+            {
+                UpdateStatus.Text = "LOOKING ON GITHUB ...";
+                await FindUpdate();
+                return;
+            }
+            var path = await Updater.Download(release, s => Dispatcher.UIThread.Post(() => UpdateStatus.Text = s));
+            UpdateStatus.Text = $"INSTALLING {release.Tag}. THE LAUNCHER CLOSES AND STARTS AGAIN BY ITSELF.";
+            log.Write($"Update: installing {release.Tag} from {path}; the launcher closes now and the installer starts it again.");
+            await Task.Delay(1500);
+            Updater.RunInstaller(path);
+            Close();
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            UpdateStatus.Text = $"COULD NOT UPDATE: {e.Message.ToUpperInvariant()}";
+            log.Write($"Update failed: {e.Message}");
+        }
+        finally { UpdateButton.IsEnabled = true; }
+    }
+
+    /// <summary>Asks GitHub for the newest release; shows the result in Settings and, when newer, on the main screen.</summary>
+    private async Task FindUpdate()
+    {
+        try
+        {
+            var latest = await Updater.Latest();
+            if (latest == null)
+                UpdateStatus.Text = "NO RELEASE FOUND ON GITHUB (NONE PUBLISHED YET, OR THE REPOSITORY IS PRIVATE).";
+            else if (latest.Version > Updater.Current)
+            {
+                newerRelease = latest;
+                UpdateButton.Content = $"INSTALL {latest.Tag.ToUpperInvariant()}";
+                UpdateStatus.Text = $"{latest.Tag.ToUpperInvariant()} IS OUT (YOU HAVE {BridgeServer.HubVersion}), {latest.Size >> 20} MB.";
+                HubStatus.Text = $"UPDATE {latest.Tag.ToUpperInvariant()} IS OUT: SETTINGS, INSTALL.";
+                log.Write($"Update: {latest.Tag} is out (this launcher is {BridgeServer.HubVersion}).");
+            }
+            else UpdateStatus.Text = $"UP TO DATE ({BridgeServer.HubVersion}).";
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            UpdateStatus.Text = $"COULD NOT REACH GITHUB: {e.Message.ToUpperInvariant()}";
         }
     }
 

@@ -50,6 +50,10 @@
           <TextBlock Classes="pixel small" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="640"
                      Text="Checks your games and Ready Player-2's files, and fixes what is missing." />
         </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <Button Name="UpdateButton" Classes="arcade" Background="{StaticResource Cyan}" MinWidth="240" Content="CHECK FOR UPDATES" />
+          <TextBlock Name="UpdateStatus" Classes="pixel small" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="640" />
+        </StackPanel>
         <TextBlock Classes="pixel" Text="SKYRIM TOGETHER" Margin="0,24,0,0" />
         <TextBlock Classes="pixel small" TextWrapping="Wrap"
                    Text="On: Skyrim starts through Skyrim Together with a local server (like RP2 3T). Off: plain SKSE (like RP2 3)." />
