@@ -22,7 +22,9 @@ if (-not $gh) {
             "$env:LOCALAPPDATA\Programs\GitHub CLI\gh.exe", "$env:ProgramFiles\GitHub CLI\gh.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 if (-not $gh) { Fail 'the GitHub CLI is not installed (winget install GitHub.cli --scope user)' }
+$ErrorActionPreference = 'Continue'  # Windows PowerShell 5.1 turns a program's error-stream text into a stop
 & $gh auth status *> $null
+$ErrorActionPreference = 'Stop'
 if ($LASTEXITCODE -ne 0) { Fail 'the GitHub CLI is not signed in: run "gh auth login" once (GitHub.com, HTTPS, log in with a web browser)' }
 
 # Releases come from committed work only, so the tag says exactly what is inside.
@@ -31,6 +33,9 @@ if ($LASTEXITCODE -ne 0) { Fail 'there are uncommitted changes in the code: comm
 
 if (-not $NoBuild) { & (Join-Path $PSScriptRoot 'build-package.ps1') }
 $package = Get-Content (Join-Path $repo 'Tools\package\app\package.json') -Raw | ConvertFrom-Json
+# From here on each program's exit code is checked; git and gh write progress to their error stream, which Windows
+# PowerShell 5.1 would otherwise treat as a stop.
+$ErrorActionPreference = 'Continue'
 $version = $package.version
 $commit = $package.commit
 $setup = Join-Path $repo "Tools\package\ReadyPlayer2-Setup-$version.exe"
