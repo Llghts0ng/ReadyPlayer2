@@ -414,6 +414,13 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     command line (`*instances*ReadyPlayer2*`), Prism and the launcher, and delete `saves\RP2 check` in the Prism instance.
     In a lambda with a parameter named `_`, `_ = Task(...)` assigns to that parameter (CS0029): name it.
 
+65. **Releases and updates (launcher 0.8.0):** `scripts\publish-release.ps1` (GitHub CLI `gh`, installed with winget
+    in `%LOCALAPPDATA%\Microsoft\WinGet\Packages\GitHub.cli_*\bin`, signed in by the owner) tags the package's commit
+    and makes the release; every release needs a higher `<Version>`. The updater reads `releases/latest` without
+    signing in, so it sees nothing while the repository is private. **Any test that starts the installed launcher
+    without `--instance 2` opens a window on the owner's screen as the real launcher:** close it by its process path
+    right away (`Get-Process ReadyPlayer2 | Where Path -like '*rp2-install-test*'`), and say so first.
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;

@@ -38,7 +38,7 @@ Where the rest stands:
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session;
   many Dragonborns and Steves, each a separate character. J and Y are test tools only.
 - **Checking (owner, November 20):** build only the part that changed; run `scripts\check-all.ps1` only with a reason.
-- Current versions: launcher and hub 0.7.3 (branch `launcher-l6`, from `launcher-l3`; 0.3.5 on main), Skyrim Together: our 1.8.4 build with `--connect`, Skyrim plugin 1.0.13, avatar link 29, Minecraft mod 0.3.8 (Minecraft 26.3; test
+- Current versions: launcher and hub 0.8.0 (branch `launcher-l6`, from `launcher-l3`; 0.3.5 on main), Skyrim Together: our 1.8.4 build with `--connect`, Skyrim plugin 1.0.13, avatar link 29, Minecraft mod 0.3.8 (Minecraft 26.3; test
   client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done earlier (details in `docs/history/2026-11.md`): Phase 0, Phase 1 (tagged `prototype-1`), Phase 1b, steps 1 to 4a, and
@@ -103,12 +103,11 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries. Start a test with the **Ready Player-2** shortcut and Play (it runs the hub); the
 other game starts from its card or its RP2 shortcut.
 
-0. [ ] **L6c, the first real install on the second PC (launcher 0.6.4; first try November 26: Steam sign-in stuck, fixed in 0.6.3; second try November 27: Skyrim "copy not made", fixed in 0.6.4):** that PC needs Steam with Skyrim Special
-   Edition installed (same account is fine). Copy `Tools\package\ReadyPlayer2-Setup-0.7.2.exe` to it (both PCs must speak the same session protocol: 0.7.x
-   speaks 0.2, 0.6.x spoke 0.1; owner saw the "0.1, yours 0.2" refusal on November 28) (USB stick or a
-   shared folder; 275 MB), run it, then Play, SET UP ALL. Sign in to Steam (QR code), then to Microsoft in Prism. Note
-   every confusing moment, how long the copy and downloads took, and send `%LOCALAPPDATA%\ReadyPlayer2\hub.log` from
-   that PC.
+0. [ ] **Updater, first release (launcher 0.8.0):** (1) owner: `gh auth login` once in a terminal on this PC (GitHub.com,
+   HTTPS, log in with a web browser); (2) owner makes the repository public on GitHub; (3) Claude runs
+   `scripts\publish-release.ps1 -NoBuild` (release v0.8.0); (4) the last USB install: `ReadyPlayer2-Setup-0.8.0.exe` on
+   the second PC (Play: the Minecraft line downloads Prism again, the sign-in is kept). From then on: Settings, CHECK
+   FOR UPDATES. (L6c on the second PC: setup passed through 0.6.4 and multiplayer Skyrim worked, owner, November 28.)
 0b. [ ] **Shaders switch (launcher 0.7.3):** close Minecraft. SETTINGS, scroll down, MINECRAFT SHADERS: ON. Start
    Minecraft from the launcher: shaders on (Complementary Reimagined; on another PC it downloads first). OFF: next start
    without shaders. (L4b-2 start on travel PASSED, owner, November 28: same world on the second trip; Skyrim multiplayer
