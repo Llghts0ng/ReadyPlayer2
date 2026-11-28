@@ -74,7 +74,7 @@ sealed class Game(string id, string title, Log log)
             ReadyTime = null;
             Set(GameState.Starting, "");
             if (Id == "skyrim") StartSkyrim(copy!, settings.SkyrimTogether, connect, startServer);
-            else if (settings.MinecraftPrism) StartPrism(world, connect);
+            else if (settings.MinecraftPrism) StartPrism(world, connect, settings.MinecraftShaders);
             else StartMinecraft(world, connect, settings.PlayerName);
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
@@ -127,14 +127,14 @@ sealed class Game(string id, string title, Log log)
     /// process and may end at once (or pass the start to a Prism already open), so the state follows the bridge: the
     /// game is "connected" when our mod says hello.
     /// </summary>
-    private void StartPrism(string? world, string? join)
+    private void StartPrism(string? world, string? join, bool shaders)
     {
         how = "prism launcher" + (join is { Length: > 0 } ? " joining a session" : world is { Length: > 0 } ? " straight into a world" : "");
         starter = null;
         _ = Task.Run(async () =>
         {
             Set(GameState.Starting, "preparing the Prism instance");
-            if (await Prism.Prepare(log) is { } problem)
+            if (await Prism.Prepare(log, shaders) is { } problem)
             {
                 log.Write($"Minecraft through Prism Launcher: {problem}");
                 Set(GameState.Failed, problem);

@@ -1,4 +1,4 @@
-# Iris, Sodium and Complementary Reimagined (Minecraft test client only; not redistributed)
+# Iris, Sodium and Complementary Reimagined (Iris and Sodium downloaded into the Prism instance; Complementary downloaded only when the player switches shaders on; none shipped)
 
 Added November 20, 2026, at the owner's request ("lets try shaders right now"), to see whether shaders work with our mod and
 make the lighting more realistic.
@@ -17,3 +17,12 @@ Dragonborn visits, keys go to Skyrim, so use them outside a visit.
 
 Known harmless warning at start: "Failed to resolve uniform inIceCaves ... Unknown variable: BIOME_ICE_CAVES" (the pack names
 a biome Minecraft 26.3 does not have).
+
+## Players (launcher 0.7.3, November 28, 2026)
+
+Shaders are off by default; the launcher's Settings switch MINECRAFT SHADERS turns them on, and then they are on at
+every Minecraft start (DECIDED, owner, November 28, 2026). Complementary Reimagined's licence allows personal use only,
+so it is never in the installer: when shaders are on and the pack is missing, the launcher downloads r5.10 from Modrinth
+(`https://cdn.modrinth.com/data/HVnmMxH1/versions/RKfUB9VC/ComplementaryReimagined_r5.10.zip`, SHA-1 ce5f3039...) into
+the Prism instance's `shaderpacks\` and writes `enableShaders` and `shaderPack` in its `config\iris.properties`
+(`hub/ReadyPlayer2.Hub/Prism.cs`, `SetShaders`). Off writes `enableShaders=false` and keeps the pack.

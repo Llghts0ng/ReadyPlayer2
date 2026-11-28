@@ -83,7 +83,7 @@ static class Prism
     /// <summary>
     /// Makes or updates the instance. Returns null when it is ready, or what is wrong (for the player).
     /// </summary>
-    public static async Task<string?> Prepare(Log log)
+    public static async Task<string?> Prepare(Log log, bool shaders = false)
     {
         if (Exe == null) return "Prism Launcher is not installed (winget install PrismLauncher.PrismLauncher).";
         if (!SignedIn)
@@ -164,6 +164,54 @@ static class Prism
                 return $"Could not download {file}: {e.Message}";
             }
         }
+        return await SetShaders(log, shaders);
+    }
+
+    // Shaders (DECIDED, owner, November 28, 2026): off by default; the launcher's Settings switch turns them on, and then
+    // they are on at every start. Complementary Reimagined allows personal use only, so it is never shipped: it is
+    // downloaded from Modrinth onto the player's PC when first switched on, checked against Modrinth's SHA-1.
+    private const string ShaderPack = "ComplementaryReimagined_r5.10.zip";
+    private const string ShaderPackUrl = "https://cdn.modrinth.com/data/HVnmMxH1/versions/RKfUB9VC/ComplementaryReimagined_r5.10.zip";
+    private const string ShaderPackSha1 = "ce5f303920c12f858c6b4c27a521fe7a1ba70aea";
+
+    /// <summary>Writes Iris's switch (config\iris.properties) from the launcher's setting, downloading the pack first
+    /// when shaders are on and it is missing. Null, or what went wrong.</summary>
+    private static async Task<string?> SetShaders(Log log, bool on)
+    {
+        var game = GameFolder!;
+        if (on)
+        {
+            var pack = Path.Combine(game, "shaderpacks", ShaderPack);
+            if (!File.Exists(pack))
+            {
+                log.Write($"Prism instance: downloading the shader pack {ShaderPack} from Modrinth ...");
+                try
+                {
+                    var bytes = await http.GetByteArrayAsync(ShaderPackUrl);
+                    if (Convert.ToHexStringLower(SHA1.HashData(bytes)) != ShaderPackSha1)
+                        return "The shader pack's download did not match its checksum; try again, or switch shaders off in Settings.";
+                    Directory.CreateDirectory(Path.GetDirectoryName(pack)!);
+                    await File.WriteAllBytesAsync(pack, bytes);
+                }
+                catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
+                {
+                    return $"Could not download the shader pack: {e.Message}. Switch shaders off in Settings to play without them.";
+                }
+            }
+        }
+        var cfg = Path.Combine(game, "config", "iris.properties");
+        var lines = File.Exists(cfg) ? File.ReadAllLines(cfg).ToList() : ["#This file stores configuration options for Iris, such as the currently active shaderpack"];
+        void Put(string key, string value)
+        {
+            var i = lines.FindIndex(l => l.StartsWith(key + "=", StringComparison.Ordinal));
+            if (i >= 0) lines[i] = $"{key}={value}";
+            else lines.Add($"{key}={value}");
+        }
+        Put("enableShaders", on ? "true" : "false");
+        if (on) Put("shaderPack", ShaderPack);
+        Directory.CreateDirectory(Path.GetDirectoryName(cfg)!);
+        File.WriteAllLines(cfg, lines);
+        log.Write($"Prism instance: shaders {(on ? $"on ({ShaderPack})" : "off")} (launcher Settings).");
         return null;
     }
 

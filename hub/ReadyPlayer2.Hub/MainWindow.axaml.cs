@@ -116,6 +116,8 @@ public partial class MainWindow : Window
         TogetherOff.Click += (_, _) => ChangeSettings(() => settings.SkyrimTogether = false);
         PrismOn.Click += (_, _) => ChangeSettings(() => settings.MinecraftPrism = true);
         PrismOff.Click += (_, _) => ChangeSettings(() => settings.MinecraftPrism = false);
+        ShadersOn.Click += (_, _) => ChangeSettings(() => settings.MinecraftShaders = true);
+        ShadersOff.Click += (_, _) => ChangeSettings(() => settings.MinecraftShaders = false);
         // The name friends see in a session (launcher L3a): kept on Enter or when the box loses focus; blank goes back to it.
         void KeepName()
         {
@@ -803,6 +805,8 @@ public partial class MainWindow : Window
         Mark(TogetherOff, !settings.SkyrimTogether);
         Mark(PrismOn, settings.MinecraftPrism);
         Mark(PrismOff, !settings.MinecraftPrism);
+        Mark(ShadersOn, settings.MinecraftShaders);
+        Mark(ShadersOff, !settings.MinecraftShaders);
         Characters.UsePrism = settings.MinecraftPrism;
         if (!PlayerNameBox.IsFocused) PlayerNameBox.Text = settings.PlayerName;
         PlayHint.Text = settings.CharacterGame switch

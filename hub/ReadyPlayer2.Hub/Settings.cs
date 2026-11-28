@@ -31,6 +31,10 @@ sealed class Settings
     /// <summary>Launcher L4a: start Minecraft through Prism Launcher with your own account (off: the developer test client).</summary>
     public bool MinecraftPrism { get; set; } = true;
 
+    /// <summary>Minecraft shaders (Iris with Complementary Reimagined, downloaded from Modrinth when switched on). Off by
+    /// default; when on, they are on at every start (DECIDED, owner, November 28, 2026).</summary>
+    public bool MinecraftShaders { get; set; }
+
     /// <summary>The address last typed under JOIN on the Find World screen.</summary>
     public string JoinAddress { get; set; } = "";
 

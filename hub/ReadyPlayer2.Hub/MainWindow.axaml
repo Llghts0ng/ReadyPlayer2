@@ -64,6 +64,13 @@
           <Button Name="PrismOn" Classes="arcade" Background="{StaticResource Yellow}" MinWidth="240" Content="PRISM" />
           <Button Name="PrismOff" Classes="arcade" Background="{StaticResource Pink}" MinWidth="240" Content="TEST CLIENT" />
         </StackPanel>
+        <TextBlock Classes="pixel" Text="MINECRAFT SHADERS" Margin="0,24,0,0" />
+        <TextBlock Classes="pixel small" TextWrapping="Wrap"
+                   Text="On: realistic light and shadows (Complementary Reimagined, downloaded the first time). Heavy on slower PCs. Takes effect the next time Minecraft starts." />
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <Button Name="ShadersOn" Classes="arcade" Background="{StaticResource Yellow}" MinWidth="240" Content="ON" />
+          <Button Name="ShadersOff" Classes="arcade" Background="{StaticResource Pink}" MinWidth="240" Content="OFF" />
+        </StackPanel>
         <TextBlock Classes="pixel" Text="YOUR NAME IN A SESSION" Margin="0,24,0,0" />
         <TextBlock Classes="pixel small" TextWrapping="Wrap"
                    Text="What friends see when you host or join (Find World). Press Enter to keep it." />

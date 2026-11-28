@@ -38,7 +38,7 @@ Where the rest stands:
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session;
   many Dragonborns and Steves, each a separate character. J and Y are test tools only.
 - **Checking (owner, November 20):** build only the part that changed; run `scripts\check-all.ps1` only with a reason.
-- Current versions: launcher and hub 0.7.2 (branch `launcher-l6`, from `launcher-l3`; 0.3.5 on main), Skyrim Together: our 1.8.4 build with `--connect`, Skyrim plugin 1.0.13, avatar link 29, Minecraft mod 0.3.8 (Minecraft 26.3; test
+- Current versions: launcher and hub 0.7.3 (branch `launcher-l6`, from `launcher-l3`; 0.3.5 on main), Skyrim Together: our 1.8.4 build with `--connect`, Skyrim plugin 1.0.13, avatar link 29, Minecraft mod 0.3.8 (Minecraft 26.3; test
   client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done earlier (details in `docs/history/2026-11.md`): Phase 0, Phase 1 (tagged `prototype-1`), Phase 1b, steps 1 to 4a, and
@@ -109,10 +109,10 @@ other game starts from its card or its RP2 shortcut.
    shared folder; 275 MB), run it, then Play, SET UP ALL. Sign in to Steam (QR code), then to Microsoft in Prism. Note
    every confusing moment, how long the copy and downloads took, and send `%LOCALAPPDATA%\ReadyPlayer2\hub.log` from
    that PC.
-0b. [ ] **L4b-2, start on travel (this PC, launcher 0.7.1; `scripts\start-launcher.cmd`):** close Minecraft. PLAY AS a
-   Dragonborn (alone is fine). In Skyrim, open the launcher's GAMES screen and type `portal skyrim minecraft` in the HUB
-   box. Expected: Minecraft starts by itself, makes "<his name>'s world" (first time only), and he arrives there. Then
-   `portal minecraft skyrim` (home), and `portal skyrim minecraft` again: the same world, no new one.
+0b. [ ] **Shaders switch (launcher 0.7.3):** close Minecraft. SETTINGS, scroll down, MINECRAFT SHADERS: ON. Start
+   Minecraft from the launcher: shaders on (Complementary Reimagined; on another PC it downloads first). OFF: next start
+   without shaders. (L4b-2 start on travel PASSED, owner, November 28: same world on the second trip; Skyrim multiplayer
+   worked; shaders were missing in Prism's Minecraft, which led to this switch.)
 1. [ ] **6d-3 polish (plugin 1.0.2 or later), later (owner):** a survival world, J. (b) Hold block (right click) facing a
    zombie: less damage; from behind: full. (c) Heavier armour: less damage. (f) Optional: sleep in a bed (E), die, respawn
    there. Known: fire and lava are plain damage; Minecraft's own hurt sound plays too; his Skyrim items do not drop yet.
