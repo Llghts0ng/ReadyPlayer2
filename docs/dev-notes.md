@@ -406,6 +406,14 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     copy is the one exception). Never judge "made" by a file that is copied early: setup and the Skyrim start then
     disagreed (owner, November 27). Setup and the start must read the copy's place the same way (Settings.SkyrimCopy).
 
+64. **Group travel (launcher L4b):** a host and a joiner on one PC (`--host local --run "where minecraft"`, then
+    `--instance 2 --join 127.0.0.1`) check the session part only: games always connect to instance 1, so following with
+    games needs two PCs. Minecraft's `--quickPlaySingleplayer` cannot make a world (a missing one shows an error screen),
+    so a new world comes from our mod (`WorldStart.java`, bridge `start` with `world`); check it with
+    `ReadyPlayer2.exe --make-world "RP2 check" --start minecraft` (through Prism: about 25 s), then stop the game by its
+    command line (`*instances*ReadyPlayer2*`), Prism and the launcher, and delete `saves\RP2 check` in the Prism instance.
+    In a lambda with a parameter named `_`, `_ = Task(...)` assigns to that parameter (CS0029): name it.
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;

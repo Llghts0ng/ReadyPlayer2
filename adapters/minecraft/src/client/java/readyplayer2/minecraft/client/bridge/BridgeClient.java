@@ -193,6 +193,11 @@ public final class BridgeClient {
 					message.has("character") && !message.get("character").isJsonNull() ? message.get("character").getAsString() : "");
 			// Launcher L3c: share this world with the session while the launcher hosts (WorldShare).
 			case "share" -> WorldShare.want(message.has("port") && !message.get("port").isJsonNull() ? message.get("port").getAsInt() : 0);
+			// Launcher L4b-2: open (or first make) a world the launcher names, for example the Dragonborn's own world.
+			case "start" -> {
+				if (message.has("world") && !message.get("world").isJsonNull())
+					WorldStart.want(message.get("world").getAsString(), message.has("name") && !message.get("name").isJsonNull() ? message.get("name").getAsString() : null);
+			}
 			case "background" -> runCommand("rp2 background " + (message.get("on").getAsBoolean() ? "on" : "off"));
 			case "travel" -> chat(name(from) + " asked Minecraft to travel; Minecraft has no safe home yet (background mode stands in: /rp2 background on).");
 			case "error" -> chat("Hub: " + message.get("text").getAsString());

@@ -107,6 +107,10 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
 
     public void SetLocation(string? game) => Location = game;
 
+    /// <summary>Launcher L4b-2: starts a game that a trip leads to but is not running; true once the player could move
+    /// there. Set by the launcher window.</summary>
+    public Func<string, Task<bool>>? StartForTrip { get; set; }
+
     /// <summary>A trip from where the player is now to <paramref name="destination"/>, as if they walked into a portal
     /// (joiners following their host, launcher L4b). False when it could not run.</summary>
     public async Task<bool> TripTo(string destination)
@@ -249,7 +253,13 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
         }
         if (type == "portal")
         {
-            if (message["destination"]?.GetValue<string>() is { Length: > 0 } destination) await Trip(from, destination);
+            // Not awaited: a trip may wait minutes for a game to start (L4b-2), and this game's messages must keep flowing.
+            if (message["destination"]?.GetValue<string>() is { Length: > 0 } destination)
+                _ = Task.Run(async () =>
+                {
+                    try { await Trip(from, destination); }
+                    catch (Exception e) when (e is WebSocketException or ObjectDisposedException or InvalidOperationException) { log.Write($"  TRIP {from} -> {destination} stopped: {e.Message}"); }
+                });
             else log.Write($"  (portal from {from} has no destination)");
             return;
         }
@@ -284,6 +294,15 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
         {
             log.Write($"  TRIP refused: {from} is already the destination");
             return false;
+        }
+        // Launcher L4b-2, start on travel: the launcher starts a game that is not running (and waits until the player
+        // could move there) before the trip goes on.
+        if (!games.ContainsKey(destination) && StartForTrip is { } start)
+        {
+            log.Write($"TRIP {from} -> {destination}: {destination} is not running; starting it first.");
+            if (games.TryGetValue(from, out var waiting))
+                await waiting.Send(new JsonObject { ["type"] = "notice", ["from"] = "hub", ["text"] = $"Starting {destination}; the trip follows when it is ready." });
+            if (!await start(destination)) log.Write($"  {destination} could not be started for the trip.");
         }
         if (!games.TryGetValue(destination, out var target))
         {

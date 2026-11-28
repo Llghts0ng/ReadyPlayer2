@@ -234,12 +234,18 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
   - **L4b-2. Start on travel, and the Dragonborn's own Minecraft world.** A trip to a game that is not running starts it
     first (today a trip needs both games running: "START on the other card"). The Dragonborn's world is made the first
     time he travels to Minecraft and kept (DECIDED, November 25); until then he visits Steve's picked world.
+    **BUILT (launcher 0.7.1, mod 0.3.7):** a trip to a game that is not running starts it, waits for "ready", then runs
+    (the hub's portal handling no longer blocks the game's messages while it waits). A Dragonborn going to Minecraft
+    gets his own world, folder `RP2 <name> <6-letter tag from his character id>`, shown as "<name>'s world": the
+    launcher sends `start` with `world`, and our mod opens it at the title screen or makes it first (Minecraft's own
+    `createFreshLevel`, survival, normal, random seed). Checked by Claude through Prism: made in 23 s, opened again in
+    15 s. Steve into Skyrim answers "comes in L4b-4".
   - **L4b-3. Minecraft changes worlds by itself:** a bridge message that makes our mod leave its world and join the host's
     (today a joiner's Minecraft already in its own world must be closed first).
   - **L4b-4. Steve follows into Skyrim:** Skyrim must load a save before Skyrim Together can connect; which save is the
     owner's question below.
   - **L4b-5. Leaving alone:** a player who travels by themselves leaves the group and hosts the world they go to.
-  - **Questions for the owner:** (1) Steve's Skyrim save for visits: (a, recommended) the launcher makes a hidden
+  - **Owner's answers (DECIDED, November 28, 2026): (1) a hidden visitor character, (2) survival, normal, random seed.** Were: (1) Steve's Skyrim save for visits: (a, recommended) the launcher makes a hidden
     "visitor" Skyrim character the first time (our plugin starts a new game, skips the opening, saves); (b) Steve's Skyrim
     loads the player's newest Dragonborn save, who stays hidden; (c) Steve players wait in Minecraft. (2) The Dragonborn's
     own Minecraft world: survival, normal difficulty, random seed, named after him (recommended)?

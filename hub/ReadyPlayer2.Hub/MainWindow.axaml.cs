@@ -58,6 +58,7 @@ public partial class MainWindow : Window
         bridge.Hub.GameDisconnected += name => { if (name == "minecraft") _ = sessionHost.SetMinecraftOpen(false); };
         // Launcher L4b, group travel: the host's trips move the session; a joiner's launcher follows the host.
         bridge.Hub.Travelled += (from, to) => _ = sessionHost.SetHostWorld(to);
+        bridge.Hub.StartForTrip = StartForTrip;
         sessionClient.HostTravelled += game => Dispatcher.UIThread.Post(() => _ = FollowHost(game));
 
         // Launcher L6b: Play checks the setup first; anything missing opens the setup screen instead.
@@ -183,6 +184,10 @@ public partial class MainWindow : Window
                 ShowScreen(PlayScreen);
             }
             var ok = await bridge.Start();
+            // Test option (launcher L4b-2): "--make-world <folder>" tells Minecraft to open that world, making it first if
+            // missing (as a Dragonborn's first trip does); use with "--start minecraft" and no world.
+            if (Array.IndexOf(args, "--make-world") is var mw and >= 0 && mw + 1 < args.Length)
+                await bridge.Hub.SetStart("minecraft", new System.Text.Json.Nodes.JsonObject { ["type"] = "start", ["world"] = args[mw + 1], ["name"] = args[mw + 1] });
             // Test option (launcher L4a): "--start minecraft [world folder]" starts Minecraft as Play As Steve would.
             if (Array.IndexOf(args, "--start") is var st and >= 0 && st + 1 < args.Length && args[st + 1] == "minecraft")
             {
@@ -345,6 +350,7 @@ public partial class MainWindow : Window
         ShowScreen(PlayScreen);
         SetTraveller(character.Game);
         // Launcher L4b: the player starts in their home game; a host's session says so, and joiners follow there.
+        playing = character;
         bridge.Hub.SetLocation(character.Game);
         _ = sessionHost.SetHostWorld(character.Game);
         if (character.Game == "skyrim")
@@ -441,6 +447,55 @@ public partial class MainWindow : Window
     }
 
     // ---- Group travel (launcher L4b): a joiner follows the host ----
+
+    /// <summary>The character being played (set by PLAY AS); trips and following use it.</summary>
+    private Character? playing;
+
+    /// <summary>
+    /// Launcher L4b-2, start on travel: a trip leads to a game that is not running. A Dragonborn going to Minecraft gets
+    /// his own world, made on his first trip and kept (DECIDED, owner, November 25 and 28, 2026). True once the player
+    /// can move there (the game says ready).
+    /// </summary>
+    private async Task<bool> StartForTrip(string destination)
+    {
+        var game = games[destination];
+        if (destination == "minecraft" && playing is { Game: "skyrim" } dragonborn)
+        {
+            var (folder, name) = DragonbornWorld(dragonborn);
+            log.Write($"Starting Minecraft for {dragonborn.Name}'s trip: his own world \"{name}\" (folder {folder}; made now if this is his first trip).");
+            await bridge.Hub.SetStart("minecraft", new System.Text.Json.Nodes.JsonObject { ["type"] = "start", ["world"] = folder, ["name"] = name });
+            if (game.State is GameState.NotRunning or GameState.Failed)
+                await Dispatcher.UIThread.InvokeAsync(() => game.Start(settings, null, null));
+        }
+        else if (destination == "skyrim" && playing is { Game: "minecraft" })
+        {
+            log.Write("Steve's trip into Skyrim needs his hidden visitor character (DECIDED, owner, November 28), which comes in step L4b-4.");
+            return false;
+        }
+        else if (game.State is GameState.NotRunning or GameState.Failed) return false;
+        // Prism's first start downloads Minecraft (about 2 minutes, launcher L4a), so allow 5.
+        var deadline = DateTime.Now.AddMinutes(5);
+        while (game.State != GameState.Ready)
+        {
+            if (game.State == GameState.Failed || DateTime.Now > deadline)
+            {
+                log.Write($"{destination} did not get ready for the trip ({game.Detail}).");
+                return false;
+            }
+            await Task.Delay(1000);
+        }
+        return true;
+    }
+
+    /// <summary>The Dragonborn's own Minecraft world: a folder named after him (with a short tag from his character id, as
+    /// two Dragonborns can share a name), and the name Minecraft shows.</summary>
+    private static (string Folder, string Name) DragonbornWorld(Character dragonborn)
+    {
+        var safe = new string(dragonborn.Name.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c is '\'' or '"' ? '_' : c).ToArray()).Trim();
+        if (safe.Length == 0) safe = "Dragonborn";
+        var tag = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(dragonborn.Id)))[..6];
+        return ($"RP2 {safe} {tag}", $"{dragonborn.Name}'s world");
+    }
 
     private bool following;
 
