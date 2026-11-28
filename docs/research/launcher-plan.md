@@ -241,10 +241,15 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     `createFreshLevel`, survival, normal, random seed). Checked by Claude through Prism: made in 23 s, opened again in
     15 s. Steve into Skyrim answers "comes in L4b-4".
   - **L4b-3. Minecraft changes worlds by itself:** a bridge message that makes our mod leave its world and join the host's
-    (today a joiner's Minecraft already in its own world must be closed first).
+    (today a joiner's Minecraft already in its own world must be closed first). **BUILT (launcher 0.7.2, mod 0.3.8):**
+    bridge `join` (`WorldJoin.java`: Minecraft's own "Save and Quit", then quick-play's connect). Checked by Claude: the
+    world saved and left, the connection tried (to an empty address on purpose: Minecraft's own error screen, no crash).
   - **L4b-4. Steve follows into Skyrim:** Skyrim must load a save before Skyrim Together can connect; which save is the
     owner's question below.
   - **L4b-5. Leaving alone:** a player who travels by themselves leaves the group and hosts the world they go to.
+    **BUILT (launcher 0.7.2):** after a trip that was not following the host, a joiner's launcher leaves the session and
+    hosts its own there (checked on one PC: the host saw the joiner leave). Known gap: a Minecraft still in the old
+    host's world is not moved to the player's own world yet.
   - **Owner's answers (DECIDED, November 28, 2026): (1) a hidden visitor character, (2) survival, normal, random seed.** Were: (1) Steve's Skyrim save for visits: (a, recommended) the launcher makes a hidden
     "visitor" Skyrim character the first time (our plugin starts a new game, skips the opening, saves); (b) Steve's Skyrim
     loads the player's newest Dragonborn save, who stays hidden; (c) Steve players wait in Minecraft. (2) The Dragonborn's

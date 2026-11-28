@@ -193,6 +193,10 @@ public final class BridgeClient {
 					message.has("character") && !message.get("character").isJsonNull() ? message.get("character").getAsString() : "");
 			// Launcher L3c: share this world with the session while the launcher hosts (WorldShare).
 			case "share" -> WorldShare.want(message.has("port") && !message.get("port").isJsonNull() ? message.get("port").getAsInt() : 0);
+			// Launcher L4b-3: leave this world and join the session host's (a joiner follows the host).
+			case "join" -> {
+				if (message.has("address") && !message.get("address").isJsonNull()) WorldJoin.join(message.get("address").getAsString());
+			}
 			// Launcher L4b-2: open (or first make) a world the launcher names, for example the Dragonborn's own world.
 			case "start" -> {
 				if (message.has("world") && !message.get("world").isJsonNull())

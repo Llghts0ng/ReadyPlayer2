@@ -58,6 +58,9 @@ public partial class MainWindow : Window
         bridge.Hub.GameDisconnected += name => { if (name == "minecraft") _ = sessionHost.SetMinecraftOpen(false); };
         // Launcher L4b, group travel: the host's trips move the session; a joiner's launcher follows the host.
         bridge.Hub.Travelled += (from, to) => _ = sessionHost.SetHostWorld(to);
+        // L4b-5: a joiner who travels by themselves (not following the host) leaves the group and hosts where they go;
+        // the others stay with their host, and anyone may join this player there (DECIDED, owner, November 25, 2026).
+        bridge.Hub.Travelled += (from, to) => Dispatcher.UIThread.Post(() => _ = LeftAlone(to));
         bridge.Hub.StartForTrip = StartForTrip;
         sessionClient.HostTravelled += game => Dispatcher.UIThread.Post(() => _ = FollowHost(game));
 
@@ -156,7 +159,8 @@ public partial class MainWindow : Window
             if (Array.IndexOf(args, "--run") is var rn and >= 0 && rn + 1 < args.Length)
             {
                 var command = args[rn + 1];
-                _ = Task.Run(async () => { await Task.Delay(8000); log.Write($"HUB > {command} (--run)"); await bridge.Hub.RunCommand(command); });
+                var delay = Array.IndexOf(args, "--run-delay") is var rd and >= 0 && rd + 1 < args.Length && int.TryParse(args[rd + 1], out var s) ? s : 8;
+                _ = Task.Run(async () => { await Task.Delay(delay * 1000); log.Write($"HUB > {command} (--run)"); await bridge.Hub.RunCommand(command); });
             }
             // Test option: "--setup-fix <line id>" presses that line's FIX (for example sample).
             if (Array.IndexOf(args, "--setup-fix") is var sf and >= 0 && sf + 1 < args.Length)
@@ -192,7 +196,7 @@ public partial class MainWindow : Window
             if (Array.IndexOf(args, "--start") is var st and >= 0 && st + 1 < args.Length && args[st + 1] == "minecraft")
             {
                 ShowScreen(PlayScreen);
-                games["minecraft"].Start(settings, st + 2 < args.Length ? args[st + 2] : null, MinecraftTarget());
+                games["minecraft"].Start(settings, st + 2 < args.Length && !args[st + 2].StartsWith("--", StringComparison.Ordinal) ? args[st + 2] : null, MinecraftTarget());
             }
             HubStatus.Text = ok ? $"HUB {BridgeServer.HubVersion}: GAMES CAN CONNECT" : "HUB NOT RUNNING: ANOTHER HUB HAS THE PORT. CLOSE IT AND RESTART.";
             HubStatus.Foreground = ok ? (IBrush)this.FindResource("Dim")! : (IBrush)this.FindResource("Red")!;
@@ -499,6 +503,18 @@ public partial class MainWindow : Window
 
     private bool following;
 
+    /// <summary>L4b-5: after a trip, a joiner that was not following its host has left the group: leave the session and
+    /// host the world this player is in now.</summary>
+    private async Task LeftAlone(string game)
+    {
+        if (following || !sessionClient.Joined || sessionClient.Current is not { } s || s.HostWorld == game) return;
+        log.Write($"You travelled to {game} by yourself, so you leave {s.Host}'s group (the others stay with {s.Host}) and host your own session there; friends can join you.");
+        await sessionClient.Leave();
+        if (playing is { } p && await sessionHost.Start(settings.PlayerName, TravellerOf(p.Game)))
+            await sessionHost.SetHostWorld(game);
+        RefreshSession();
+    }
+
     /// <summary>
     /// The host is now in <paramref name="game"/>: start that game here in the host's world if it is not running, wait until
     /// the player can move there, then make the same trip. Runs once at a time; if the host moves again meanwhile, this
@@ -550,16 +566,22 @@ public partial class MainWindow : Window
                 }
                 await Task.Delay(1000);
             }
-            if (game.State is GameState.Connected or GameState.Ready or GameState.Starting)
+            if (game.State is GameState.Connected or GameState.Ready)
             {
                 if (game.Joined != world.Address)
                 {
-                    // L4b later: our mod leaves its world and joins the host's (bridge message to be added).
-                    log.Write($"Following: your Minecraft is in another world, not the host's ({world.Address}). Moving it there by itself comes in a later step; for now close Minecraft and the launcher starts it in the host's world on the next move.");
-                    return false;
+                    // L4b-3: our mod leaves the world it is in (saving it) and joins the host's (bridge message "join").
+                    log.Write($"Following: Minecraft leaves its world and joins the host's at {world.Address}.");
+                    game.Rejoined(world.Address);
+                    await bridge.Hub.SendTo("minecraft", new System.Text.Json.Nodes.JsonObject { ["type"] = "join", ["address"] = world.Address });
                 }
             }
-            else game.Start(settings, null, world.Address);
+            else if (game.State == GameState.Starting && game.Joined != world.Address)
+            {
+                log.Write("Following: Minecraft is still starting into another world; follow again once it is in.");
+                return false;
+            }
+            else if (game.State != GameState.Starting) game.Start(settings, null, world.Address);
         }
         else if (game.State is GameState.NotRunning or GameState.Failed)
         {

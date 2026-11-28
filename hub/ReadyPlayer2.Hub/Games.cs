@@ -213,6 +213,14 @@ sealed class Game(string id, string title, Log log)
         starter = p;
     }
 
+    /// <summary>Launcher L4b-3: the running game was told to go into another world (Minecraft's "join"): it counts as
+    /// not ready until it says ready there.</summary>
+    public void Rejoined(string address)
+    {
+        Joined = address;
+        if (State == GameState.Ready) Set(GameState.Connected, $"joining {address}");
+    }
+
     /// <summary>The game said hello to the hub (it has loaded, at its main menu or title screen).</summary>
     public void OnConnected(string adapterVersion)
     {

@@ -153,6 +153,17 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
 
     public bool IsConnected(string game) => games.ContainsKey(game);
 
+    /// <summary>Sends one message from the hub to a connected game (for example Minecraft's "join", launcher L4b-3).
+    /// False when that game is not connected.</summary>
+    public async Task<bool> SendTo(string game, JsonObject message)
+    {
+        if (!games.TryGetValue(game, out var connection)) return false;
+        message["from"] = "hub";
+        log.Write($"hub -> {game}: {message.ToJsonString()}");
+        await connection.Send(message);
+        return true;
+    }
+
     /// <summary>
     /// How a game should start (launcher L2b; protocol/launcher-adapter.md, section 3), for example Skyrim's
     /// {"type":"start","save":"..."}: sent as soon as the game connects, or now if it already is. Null forgets it.
@@ -389,6 +400,10 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
                 log.Write($"hub: the player is now in {parts[1]} (test, no trip run)");
                 Travelled?.Invoke(was, parts[1]);
                 return true;
+            case "join" when parts.Length == 2:
+                // Test (launcher L4b-3): Minecraft leaves its world and joins the server at that address.
+                message = new JsonObject { ["type"] = "join", ["to"] = "minecraft", ["address"] = parts[1] };
+                break;
             case "bg" when parts.Length == 3 && parts[2] is "on" or "off":
                 message = new JsonObject { ["type"] = "background", ["to"] = parts[1], ["on"] = parts[2] == "on" };
                 break;
@@ -400,6 +415,7 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
                 log.Write("  bg <game> on|off              background mode on or off");
                 log.Write("  portal <from> <to>            a trip, as if the player walked into a portal in <from>");
                 log.Write("  where <game>                  test: as if a trip had ended in <game> (a host's joiners follow)");
+                log.Write("  join <ip:port>                test: Minecraft leaves its world and joins that server");
                 log.Write("  quit                          close the launcher (stops the hub)");
                 return true;
         }
