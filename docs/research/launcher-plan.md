@@ -321,6 +321,28 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
   - **Owner's answers (DECIDED, November 26, 2026):** one `Setup.exe` (Inno Setup; for the Windows user only, Start
     menu and Desktop shortcut); the Skyrim copy is a full copy (about 20 GB) next to the player's Steam library, never
     shared files; the Steam sign-in offers both a QR code (Steam phone app) and name and password as the fallback.
+- **CSVO option: Skyrim with the CSVO graphics modlist (owner, November 28, 2026: "lets try it"; plan PROPOSED, Claude
+  Code).** CSVO (https://inthebottle.github.io/CSVO/) is a Wabbajack modlist of about 150 visual mods built on Community
+  Shaders, for Skyrim 1.6.1170; about 57 GB of downloads, 82 GB installed, SSD, roughly an RTX 2060 at 1080p; licence
+  CC BY-NC-SA 4.0. It runs through its own Mod Organizer 2 (MO2) instance. Findings:
+  - **Never bundled:** its mods have their own authors' permissions (many forbid re-uploading) and our releases are
+    public. The owner's second PC reuses this PC's Wabbajack downloads folder (copied once between the owner's own PCs),
+    so Wabbajack there skips the downloads.
+  - **Steam version:** this PC's Steam Skyrim is 1.7.104 (auto-updated). Current Wabbajack lists expect a clean 1.7.104
+    and make their own 1.6.1170 "Stock Game" copy inside the list's folder (seen for other lists; UNVERIFIED for CSVO
+    until installed). If so, the launcher can use that copy instead of the Ready Player-2 copy.
+  - **MO2:** Skyrim Together allows MO2 (`bAllowMO2=true` in our server's settings). Needed in the launcher: start Skyrim
+    through MO2 (MO2's command-line option for a configured executable); write the plugin list in CSVO's MO2 profile
+    instead of `%LOCALAPPDATA%\Skyrim Special Edition\Plugins.txt` (Skyrim Together's plugins, `ReadyPlayer2.esl`); put our
+    files (plugin, Skyrim Together, the importer's `ReadyPlayer2.esl` and Steve's blocks) into a "Ready Player-2" mod in
+    that instance instead of the copy's Data folder.
+  - **Multiplayer:** our server's mod check is off (`bEnableModCheck=false`), so joining works with different lists, but
+    Skyrim Together warns that mismatched mods can desync: both PCs run the same CSVO version.
+  - **Unknowns:** Community Shaders and our own drawing (Steve, the Dragonborn exporter, the Present hook) together;
+    performance with Minecraft running as well.
+  - **Steps:** (1) owner installs CSVO with Wabbajack on this PC and starts it once through MO2; (2) hand test inside its
+    MO2: our files as a mod, Skyrim Together as an executable, single player, then Steve; (3) if it works, a launcher
+    Settings choice "Skyrim: Ready Player-2 copy / CSVO (MO2)"; (4) second PC: copied downloads, same CSVO, multiplayer.
 - **L5. Travel overlay and loading screen**, drawn inside the games (section above), then **L6. Setup and checks** (find games, make
   the Skyrim 1.6.1170 copy, install SKSE, Address Library, Skyrim Together, Fabric and our mod; warn when an update
   breaks something).

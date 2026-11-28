@@ -103,6 +103,9 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries. Start a test with the **Ready Player-2** shortcut and Play (it runs the hub); the
 other game starts from its card or its RP2 shortcut.
 
+0c. [ ] **CSVO, step 1 (owner):** install CSVO with Wabbajack on this PC (launcher plan, "CSVO option"; instructions in the
+   conversation of November 28 and on https://inthebottle.github.io/CSVO/getting-started), start it once through its
+   Mod Organizer 2, and tell Claude the install folder. Keep the Wabbajack downloads folder (for the second PC).
 0. [ ] **Updater, first release (launcher 0.8.0):** done: `gh` signed in, repository public (owner, November 28),
    release v0.8.0 published (https://github.com/Llghts0ng/ReadyPlayer2/releases/tag/v0.8.0; SHA-256 matches). Left: the
    last USB install of `ReadyPlayer2-Setup-0.8.0.exe` on the second PC (or download it from that release page there);
