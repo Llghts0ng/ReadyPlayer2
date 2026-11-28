@@ -103,11 +103,10 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries. Start a test with the **Ready Player-2** shortcut and Play (it runs the hub); the
 other game starts from its card or its RP2 shortcut.
 
-0. [ ] **Updater, first release (launcher 0.8.0):** (1) owner: `gh auth login` once in a terminal on this PC (GitHub.com,
-   HTTPS, log in with a web browser); (2) owner makes the repository public on GitHub; (3) Claude runs
-   `scripts\publish-release.ps1 -NoBuild` (release v0.8.0); (4) the last USB install: `ReadyPlayer2-Setup-0.8.0.exe` on
-   the second PC (Play: the Minecraft line downloads Prism again, the sign-in is kept). From then on: Settings, CHECK
-   FOR UPDATES. (L6c on the second PC: setup passed through 0.6.4 and multiplayer Skyrim worked, owner, November 28.)
+0. [ ] **Updater, first release (launcher 0.8.0):** done: `gh` signed in, repository public (owner, November 28),
+   release v0.8.0 published (https://github.com/Llghts0ng/ReadyPlayer2/releases/tag/v0.8.0; SHA-256 matches). Left: the
+   last USB install of `ReadyPlayer2-Setup-0.8.0.exe` on the second PC (or download it from that release page there);
+   Play: the Minecraft line downloads Prism again, the sign-in is kept. From then on: Settings, CHECK FOR UPDATES. (L6c on the second PC: setup passed through 0.6.4 and multiplayer Skyrim worked, owner, November 28.)
 0b. [ ] **Shaders switch (launcher 0.7.3):** close Minecraft. SETTINGS, scroll down, MINECRAFT SHADERS: ON. Start
    Minecraft from the launcher: shaders on (Complementary Reimagined; on another PC it downloads first). OFF: next start
    without shaders. (L4b-2 start on travel PASSED, owner, November 28: same world on the second trip; Skyrim multiplayer
