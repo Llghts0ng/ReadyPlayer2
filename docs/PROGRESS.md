@@ -104,7 +104,8 @@ is in the history file's session entries. Start a test with the **Ready Player-2
 other game starts from its card or its RP2 shortcut.
 
 0. [ ] **L6c, the first real install on the second PC (launcher 0.6.4; first try November 26: Steam sign-in stuck, fixed in 0.6.3; second try November 27: Skyrim "copy not made", fixed in 0.6.4):** that PC needs Steam with Skyrim Special
-   Edition installed (same account is fine). Copy `Tools\package\ReadyPlayer2-Setup-0.6.4.exe` to it (USB stick or a
+   Edition installed (same account is fine). Copy `Tools\package\ReadyPlayer2-Setup-0.7.2.exe` to it (both PCs must speak the same session protocol: 0.7.x
+   speaks 0.2, 0.6.x spoke 0.1; owner saw the "0.1, yours 0.2" refusal on November 28) (USB stick or a
    shared folder; 275 MB), run it, then Play, SET UP ALL. Sign in to Steam (QR code), then to Microsoft in Prism. Note
    every confusing moment, how long the copy and downloads took, and send `%LOCALAPPDATA%\ReadyPlayer2\hub.log` from
    that PC.
