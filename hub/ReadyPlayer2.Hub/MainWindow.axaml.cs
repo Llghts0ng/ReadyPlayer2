@@ -56,6 +56,9 @@ public partial class MainWindow : Window
         sessionHost.Changed += () => _ = bridge.Hub.SetShare(sessionHost.Running ? SessionProtocol.MinecraftLanPort : 0);
         bridge.Hub.WorldShared += (name, open) => { if (name == "minecraft") _ = sessionHost.SetMinecraftOpen(open); };
         bridge.Hub.GameDisconnected += name => { if (name == "minecraft") _ = sessionHost.SetMinecraftOpen(false); };
+        // Launcher L4b, group travel: the host's trips move the session; a joiner's launcher follows the host.
+        bridge.Hub.Travelled += (from, to) => _ = sessionHost.SetHostWorld(to);
+        sessionClient.HostTravelled += game => Dispatcher.UIThread.Post(() => _ = FollowHost(game));
 
         // Launcher L6b: Play checks the setup first; anything missing opens the setup screen instead.
         // Test option: "--setup-source <folder>" uses that folder as Steam's Skyrim (use it with --instance 2).
@@ -147,6 +150,13 @@ public partial class MainWindow : Window
             else if (show == "setup") { ShowScreen(SetupScreen); await Task.Run(setup.CheckAll); }
             // Test option (launcher L6b): "--setup-all" presses SET UP ALL at start (with --setup-source and --instance 2).
             if (args.Contains("--setup-all")) { ShowScreen(SetupScreen); await SetUpAll(); }
+            // Test option (launcher L4b): "--run <hub command>" types that hub command 8 seconds after start (for example
+            // "where minecraft" on a hosting launcher, so its joiners follow without games).
+            if (Array.IndexOf(args, "--run") is var rn and >= 0 && rn + 1 < args.Length)
+            {
+                var command = args[rn + 1];
+                _ = Task.Run(async () => { await Task.Delay(8000); log.Write($"HUB > {command} (--run)"); await bridge.Hub.RunCommand(command); });
+            }
             // Test option: "--setup-fix <line id>" presses that line's FIX (for example sample).
             if (Array.IndexOf(args, "--setup-fix") is var sf and >= 0 && sf + 1 < args.Length)
             {
@@ -334,6 +344,9 @@ public partial class MainWindow : Window
         if (Picked() is not { } character || SaveOf(character) is not { } save) return;
         ShowScreen(PlayScreen);
         SetTraveller(character.Game);
+        // Launcher L4b: the player starts in their home game; a host's session says so, and joiners follow there.
+        bridge.Hub.SetLocation(character.Game);
+        _ = sessionHost.SetHostWorld(character.Game);
         if (character.Game == "skyrim")
         {
             log.Write($"Playing as the Dragonborn {character.Name}; picked save: {save.Start} ({save.Name}, {save.Detail}).");
@@ -423,6 +436,95 @@ public partial class MainWindow : Window
         }
         log.Write("Skyrim Together connects to the session's Skyrim server by itself once your save is loaded (L3b); Minecraft joins the host's world when it is open (L3c).");
         PlayAsPicked();
+        // A joiner joins the world the host is in now (DECIDED, owner, November 25, 2026).
+        if (sessionClient.Current is { HostWorld.Length: > 0 } s && s.HostWorld != character.Game) _ = FollowHost(s.HostWorld);
+    }
+
+    // ---- Group travel (launcher L4b): a joiner follows the host ----
+
+    private bool following;
+
+    /// <summary>
+    /// The host is now in <paramref name="game"/>: start that game here in the host's world if it is not running, wait until
+    /// the player can move there, then make the same trip. Runs once at a time; if the host moves again meanwhile, this
+    /// follows to the newest place.
+    /// </summary>
+    private async Task FollowHost(string game)
+    {
+        if (!sessionClient.Joined || following) return;
+        following = true;
+        try
+        {
+            for (var tries = 0; tries < 5; tries++)
+            {
+                var target = sessionClient.Current?.HostWorld is { Length: > 0 } h ? h : game;
+                if (bridge.Hub.Location is null) { log.Write("Following: not playing yet, so nothing to follow."); return; }
+                if (bridge.Hub.Location == target) return;
+                var host = sessionClient.Current?.Host ?? "the host";
+                log.Write($"FOLLOWING {host} to {target}.");
+                SessionLine.Text = $"FOLLOWING {host.ToUpperInvariant()} TO {target.ToUpperInvariant()} ...";
+                if (!await PrepareToFollow(target)) return;
+                if (sessionClient.Current?.HostWorld != target) continue;  // the host moved on meanwhile
+                if (await bridge.Hub.TripTo(target)) log.Write($"Followed {host} to {target}.");
+                else log.Write($"Could not follow {host} to {target}: the trip did not run (see above).");
+                return;
+            }
+        }
+        finally
+        {
+            following = false;
+            RefreshSession();
+        }
+    }
+
+    /// <summary>Gets <paramref name="target"/> running in the host's world here. True when the trip can run.</summary>
+    private async Task<bool> PrepareToFollow(string target)
+    {
+        var game = games[target];
+        if (target == "minecraft")
+        {
+            // The host's Minecraft world: open once the host's Minecraft is in it (our mod shares it, L3c).
+            var until = DateTime.Now.AddSeconds(60);
+            SessionWorld? world;
+            while ((world = sessionClient.Current?.Worlds.FirstOrDefault(w => w.Game == "minecraft")) is not { Open: true })
+            {
+                if (!sessionClient.Joined || DateTime.Now > until)
+                {
+                    log.Write("Following: the host's Minecraft world did not open within a minute, so Minecraft was not started.");
+                    return false;
+                }
+                await Task.Delay(1000);
+            }
+            if (game.State is GameState.Connected or GameState.Ready or GameState.Starting)
+            {
+                if (game.Joined != world.Address)
+                {
+                    // L4b later: our mod leaves its world and joins the host's (bridge message to be added).
+                    log.Write($"Following: your Minecraft is in another world, not the host's ({world.Address}). Moving it there by itself comes in a later step; for now close Minecraft and the launcher starts it in the host's world on the next move.");
+                    return false;
+                }
+            }
+            else game.Start(settings, null, world.Address);
+        }
+        else if (game.State is GameState.NotRunning or GameState.Failed)
+        {
+            // Skyrim not running here means the player is Steve: Skyrim needs a save loaded before Skyrim Together can
+            // connect, and which save Steve's Skyrim loads is waiting for the owner's decision (launcher plan, "L4b").
+            log.Write("Following: Steve into the host's Skyrim needs a Skyrim save for Steve's visit, which is not decided yet (launcher plan, L4b). Steve stays in Minecraft.");
+            return false;
+        }
+        // Wait until the player can move there (the game says ready; launcher L2b).
+        var deadline = DateTime.Now.AddMinutes(3);
+        while (game.State != GameState.Ready)
+        {
+            if (game.State == GameState.Failed || DateTime.Now > deadline || !sessionClient.Joined)
+            {
+                log.Write($"Following: {target} did not get ready ({game.Detail}).");
+                return false;
+            }
+            await Task.Delay(1000);
+        }
+        return true;
     }
 
     /// <summary>The play screen's session line: hosting (with the address and players), joined, or playing alone.</summary>

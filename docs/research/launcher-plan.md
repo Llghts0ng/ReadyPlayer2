@@ -223,6 +223,26 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     themselves, the rest of the group stays with the host; any of them may leave too, to that player's world or anywhere
     else as their own host. (5) No backups before sharing a world.
 - **L4. Minecraft for real players** through Prism Launcher (L4a built November 25, launcher 0.5.0); the server on demand was dropped (owner); group travel follows.
+- **L4b plan: group travel (PROPOSED, Claude Code, November 28, 2026; follows the owner's DECIDED rules above).** Each
+  player runs two games: the home game, always, and the one being visited. Steps:
+  - **L4b-1. The session follows the host. BUILT (launcher 0.7.0):** the session carries the game the host is in
+    (`host_world`, session protocol 0.2); the host's launcher updates it on every trip; a joiner's launcher follows: it
+    starts that game in the host's world if it is not running (Minecraft: once the host's world is open), waits until the
+    player can move there, then makes the same trip. A joiner also goes straight to where the host is when joining.
+    Checked by Claude on one PC without games (`--host local --run "where minecraft"` and `--instance 2 --join 127.0.0.1`).
+    The game part needs two PCs.
+  - **L4b-2. Start on travel, and the Dragonborn's own Minecraft world.** A trip to a game that is not running starts it
+    first (today a trip needs both games running: "START on the other card"). The Dragonborn's world is made the first
+    time he travels to Minecraft and kept (DECIDED, November 25); until then he visits Steve's picked world.
+  - **L4b-3. Minecraft changes worlds by itself:** a bridge message that makes our mod leave its world and join the host's
+    (today a joiner's Minecraft already in its own world must be closed first).
+  - **L4b-4. Steve follows into Skyrim:** Skyrim must load a save before Skyrim Together can connect; which save is the
+    owner's question below.
+  - **L4b-5. Leaving alone:** a player who travels by themselves leaves the group and hosts the world they go to.
+  - **Questions for the owner:** (1) Steve's Skyrim save for visits: (a, recommended) the launcher makes a hidden
+    "visitor" Skyrim character the first time (our plugin starts a new game, skips the opening, saves); (b) Steve's Skyrim
+    loads the player's newest Dragonborn save, who stays hidden; (c) Steve players wait in Minecraft. (2) The Dragonborn's
+    own Minecraft world: survival, normal difficulty, random seed, named after him (recommended)?
 - **L6 findings (Claude Code, November 25, 2026; owner's aim: install in as few steps as possible).**
   - **Prism Launcher can be shipped with Ready Player-2.** Its README: "All launcher code is available under the
     GPL-3.0-only license" and "You are free to fork, redistribute and provide custom builds as long as you follow the

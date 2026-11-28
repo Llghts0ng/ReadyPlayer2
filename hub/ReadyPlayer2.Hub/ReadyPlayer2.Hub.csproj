@@ -12,7 +12,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ReadyPlayer2</AssemblyName>
     <RootNamespace>ReadyPlayer2.Launcher</RootNamespace>
-    <Version>0.6.4</Version>
+    <Version>0.7.0</Version>
     <Authors>Ready Player-2 contributors</Authors>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>

@@ -97,6 +97,26 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
     public string? Character { get; private set; }
 
     /// <summary>
+    /// Group travel (launcher L4b): the game the player is in now. Set to the home game when a character starts playing,
+    /// then to each trip's destination. Null: not playing yet.
+    /// </summary>
+    public string? Location { get; private set; }
+
+    /// <summary>A trip ended in a new game (from, to). Raised on a background thread. The host's launcher tells its session.</summary>
+    public event Action<string, string>? Travelled;
+
+    public void SetLocation(string? game) => Location = game;
+
+    /// <summary>A trip from where the player is now to <paramref name="destination"/>, as if they walked into a portal
+    /// (joiners following their host, launcher L4b). False when it could not run.</summary>
+    public async Task<bool> TripTo(string destination)
+    {
+        var from = Location ?? (destination == "skyrim" ? "minecraft" : "skyrim");
+        if (from == destination) return true;
+        return await Trip(from, destination);
+    }
+
+    /// <summary>
     /// Sets who travels and tells every connected game ({"type":"traveller","character":...}), so a game can prepare the
     /// traveller's body before any world opens (Minecraft loads the Dragonborn's at its title screen). Games that connect
     /// later are told right after their welcome.
@@ -258,19 +278,19 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
     /// The player walked into a portal in <paramref name="from"/> leading to <paramref name="destination"/>
     /// (protocol/bridge.md, "Trips"). Each game decides for itself how to arrive and how to depart.
     /// </summary>
-    private async Task Trip(string from, string destination)
+    private async Task<bool> Trip(string from, string destination)
     {
         if (from == destination)
         {
             log.Write($"  TRIP refused: {from} is already the destination");
-            return;
+            return false;
         }
         if (!games.TryGetValue(destination, out var target))
         {
             log.Write($"  TRIP {from} -> {destination} refused: {destination} is not connected");
             if (games.TryGetValue(from, out var sender))
                 await sender.Send(new JsonObject { ["type"] = "error", ["text"] = $"The portal leads to {destination}, which is not running or not connected to the hub" });
-            return;
+            return false;
         }
         await tripGate.WaitAsync();
         try
@@ -284,8 +304,11 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
             // Minecraft does not open its pause menu (which would pause a single-player world).
             await Task.Delay(TimeSpan.FromMilliseconds(500));
             SwapWindows(from, destination);
+            Location = destination;
         }
         finally { tripGate.Release(); }
+        Travelled?.Invoke(from, destination);
+        return true;
     }
 
     private void SwapWindows(string from, string destination)
@@ -339,6 +362,14 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
                 log.Write($"hub: as if the player walked into a portal in {parts[1]} leading to {parts[2]}");
                 await Trip(parts[1], parts[2]);
                 return true;
+            case "where" when parts.Length == 2:
+                // Test (launcher L4b): as if a trip had just ended in that game, without games: a hosting launcher
+                // tells its session, so joiners follow.
+                var was = Location ?? "nowhere";
+                Location = parts[1];
+                log.Write($"hub: the player is now in {parts[1]} (test, no trip run)");
+                Travelled?.Invoke(was, parts[1]);
+                return true;
             case "bg" when parts.Length == 3 && parts[2] is "on" or "off":
                 message = new JsonObject { ["type"] = "background", ["to"] = parts[1], ["on"] = parts[2] == "on" };
                 break;
@@ -349,6 +380,7 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
                 log.Write("  travel <game> away|back       send the character to the safe home, or back");
                 log.Write("  bg <game> on|off              background mode on or off");
                 log.Write("  portal <from> <to>            a trip, as if the player walked into a portal in <from>");
+                log.Write("  where <game>                  test: as if a trip had ended in <game> (a host's joiners follow)");
                 log.Write("  quit                          close the launcher (stops the hub)");
                 return true;
         }

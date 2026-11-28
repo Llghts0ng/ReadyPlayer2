@@ -18,6 +18,9 @@ sealed class Game(string id, string title, Log log)
     public string Id { get; } = id;
     public string Title { get; } = title;
     public GameState State { get; private set; } = GameState.NotRunning;
+    /// <summary>The session world this game was started into (Minecraft: the host's world "ip:port"; Skyrim: the Skyrim
+    /// Together server), or null for the player's own world. Launcher L4b: a joiner follows only into the host's world.</summary>
+    public string? Joined { get; private set; }
     /// <summary>Short words for the status line, for example why a start failed.</summary>
     public string Detail { get; private set; } = "";
     public DateTime? StartedAt { get; private set; }
@@ -65,6 +68,7 @@ sealed class Game(string id, string title, Log log)
         }
         try
         {
+            Joined = connect;
             StartedAt = DateTime.Now;
             LoadTime = null;
             ReadyTime = null;

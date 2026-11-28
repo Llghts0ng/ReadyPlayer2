@@ -32,11 +32,12 @@ static class Instance
 
 sealed record SessionPlayer(string Name, string Character);
 sealed record SessionWorld(string Game, string Address, bool Open);
-sealed record SessionInfo(string Host, IReadOnlyList<SessionPlayer> Players, IReadOnlyList<SessionWorld> Worlds);
+/// <param name="HostWorld">Launcher L4b: the game the host is in now ("skyrim", "minecraft", or "" before the host plays).</param>
+sealed record SessionInfo(string Host, IReadOnlyList<SessionPlayer> Players, IReadOnlyList<SessionWorld> Worlds, string HostWorld = "");
 
 static class SessionProtocol
 {
-    public const string Version = "0.1";
+    public const string Version = "0.2";  // 0.2: host_world (launcher L4b, group travel)
     public const int BasePort = 47683;
     public const int SkyrimTogetherPort = 10578;  // its default (STServer.ini)
     public const int MinecraftLanPort = 25565;    // our mod opens the host's world on it (L3c)
@@ -45,6 +46,7 @@ static class SessionProtocol
     {
         ["type"] = "session",
         ["host"] = s.Host,
+        ["host_world"] = s.HostWorld,
         ["players"] = new JsonArray(s.Players.Select(p => (JsonNode)new JsonObject { ["name"] = p.Name, ["character"] = p.Character }).ToArray()),
         ["worlds"] = new JsonArray(s.Worlds.Select(w => (JsonNode)new JsonObject { ["game"] = w.Game, ["address"] = w.Address, ["open"] = w.Open }).ToArray()),
     };
@@ -56,7 +58,7 @@ static class SessionProtocol
             .Select(p => new SessionPlayer(p["name"]?.GetValue<string>() ?? "?", p["character"]?.GetValue<string>() ?? "?")).ToList();
         var worlds = (m["worlds"] as JsonArray ?? []).OfType<JsonObject>()
             .Select(w => new SessionWorld(w["game"]?.GetValue<string>() ?? "?", w["address"]?.GetValue<string>() ?? "", w["open"]?.GetValue<bool>() ?? false)).ToList();
-        return new SessionInfo(m["host"]?.GetValue<string>() ?? "?", players, worlds);
+        return new SessionInfo(m["host"]?.GetValue<string>() ?? "?", players, worlds, m["host_world"]?.GetValue<string>() ?? "");
     }
 
     /// <summary>This PC's IPv4 addresses on its working network adapters (what friends type to join).</summary>
@@ -158,7 +160,21 @@ sealed class SessionHost(Log log)
     [
         new SessionWorld("skyrim", $"{localAddress}:{SessionProtocol.SkyrimTogetherPort}", skyrimOpen),
         new SessionWorld("minecraft", $"{localAddress}:{SessionProtocol.MinecraftLanPort}", minecraftOpen),
-    ]);
+    ], hostWorld);
+
+    private string hostWorld = "";
+
+    /// <summary>Launcher L4b: the host is now in <paramref name="game"/> (its home game when it starts playing, then each
+    /// trip's destination). Joiners follow (sessions follow the host, DECIDED, owner, November 25, 2026).</summary>
+    public async Task SetHostWorld(string game)
+    {
+        if (game == hostWorld) return;
+        hostWorld = game;
+        if (app == null) return;
+        log.Write($"Session: the host is now in {game}; joiners follow.");
+        Changed?.Invoke();
+        await Broadcast();
+    }
 
     /// <summary>Launcher L3c: our mod opened (or closed) the host's Minecraft world to the session.</summary>
     public async Task SetMinecraftOpen(bool open)
@@ -240,6 +256,8 @@ sealed class SessionClient(Log log)
     public bool Joined => connection != null;
     /// <summary>The session changed or ended. Raised on a background thread.</summary>
     public event Action? Changed;
+    /// <summary>Launcher L4b: the host went to another game (its name); this launcher follows. Raised on a background thread.</summary>
+    public event Action<string>? HostTravelled;
 
     /// <summary>Joins the session at <paramref name="address"/> ("ip" or "ip:port"). Returns null, or why it failed.</summary>
     public async Task<string?> Join(string address, string name, string character)
@@ -298,7 +316,7 @@ sealed class SessionClient(Log log)
     }
 
     public static string Describe(SessionInfo s) =>
-        $"Players: {string.Join(", ", s.Players.Select(p => $"{p.Name} ({p.Character})"))}. Worlds: " +
+        $"Players: {string.Join(", ", s.Players.Select(p => $"{p.Name} ({p.Character})"))}. Host in: {(s.HostWorld.Length > 0 ? s.HostWorld : "not playing yet")}. Worlds: " +
         string.Join(", ", s.Worlds.Select(w => $"{w.Game} at {w.Address} {(w.Open ? "open" : "closed")}"));
 
     private async Task Listen(Connection c)
@@ -308,9 +326,15 @@ sealed class SessionClient(Log log)
             while (await c.Receive(CancellationToken.None) is { } message)
                 if (SessionProtocol.FromJson(message) is { } info)
                 {
+                    var before = Current?.HostWorld ?? "";
                     Current = info;
                     log.Write($"Session update. {Describe(info)}");
                     Changed?.Invoke();
+                    if (info.HostWorld.Length > 0 && info.HostWorld != before)
+                    {
+                        log.Write($"{info.Host} travelled to {info.HostWorld}.");
+                        HostTravelled?.Invoke(info.HostWorld);
+                    }
                 }
         }
         catch (Exception e) when (e is WebSocketException or OperationCanceledException) { }

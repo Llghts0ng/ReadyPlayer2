@@ -1,4 +1,4 @@
-# Session messages, version 0.1 (PROPOSED)
+# Session messages, version 0.2 (PROPOSED)
 
 How Ready Player-2 launchers on different PCs form one play session (launcher step L3a; master design section 5,
 phase 1: no central server, the host's launcher runs the session; joining by the host's IP address, DECIDED by the
@@ -17,8 +17,8 @@ owner, November 24, 2026). The bridge (`bridge.md`) links the games on one PC to
 
 | type | direction | fields | meaning |
 | --- | --- | --- | --- |
-| `join` | joiner to host | `name` (the player's name), `character` (`dragonborn` or `steve`), `launcher_version`, `protocol` (`"0.1"`) | "Let me into your session." |
-| `session` | host to joiners | `host` (the host's name), `players` (list of `{name, character}`, host first), `worlds` (list of `{game, address, open}`) | The session as it is now; sent after `join` and whenever it changes |
+| `join` | joiner to host | `name` (the player's name), `character` (`dragonborn` or `steve`), `launcher_version`, `protocol` (`"0.2"`) | "Let me into your session." |
+| `session` | host to joiners | `host` (the host's name), `host_world` (since 0.2: the game the host is in now, `skyrim` or `minecraft`, empty before the host plays), `players` (list of `{name, character}`, host first), `worlds` (list of `{game, address, open}`) | The session as it is now; sent after `join` and whenever it changes. When `host_world` changes, every joiner follows the host there (launcher L4b; sessions follow the host, DECIDED, owner, November 25, 2026) |
 | `refused` | host to joiner | `text` | The host does not accept the join (for example a different protocol version); the host then closes the connection |
 
 `worlds`: one entry per world the session offers. `address` is `ip:port` as the joiner reaches it (the host uses the
@@ -32,7 +32,7 @@ address the joiner connected to), `open` says whether its server runs now.
 ## Example
 
 ```
-joiner: {"type":"join","name":"Sam","character":"steve","launcher_version":"0.4.0","protocol":"0.1"}
-host:   {"type":"session","host":"Lightsong","players":[{"name":"Lightsong","character":"dragonborn"},{"name":"Sam","character":"steve"}],
+joiner: {"type":"join","name":"Sam","character":"steve","launcher_version":"0.7.0","protocol":"0.2"}
+host:   {"type":"session","host":"Lightsong","host_world":"skyrim","players":[{"name":"Lightsong","character":"dragonborn"},{"name":"Sam","character":"steve"}],
          "worlds":[{"game":"skyrim","address":"192.168.1.20:10578","open":true},{"game":"minecraft","address":"192.168.1.20:25565","open":false}]}
 ```
