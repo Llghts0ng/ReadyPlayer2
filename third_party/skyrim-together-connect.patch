@@ -226,6 +226,62 @@ index 2ef91ac..eca5fb7 100644
      entt::scoped_connection m_updateConnection;
      entt::scoped_connection m_sendServerMessageConnection;
      entt::scoped_connection m_settingsChangeConnection;
+diff --git a/Code/immersive_launcher/stubs/FileMapping.cpp b/Code/immersive_launcher/stubs/FileMapping.cpp
+index 278bc8b..15f637a 100644
+--- a/Code/immersive_launcher/stubs/FileMapping.cpp
++++ b/Code/immersive_launcher/stubs/FileMapping.cpp
+@@ -27,6 +27,8 @@ DWORD(WINAPI* RealGetModuleFileNameW)(HMODULE, LPWSTR, DWORD) = nullptr;
+ DWORD(WINAPI* RealGetModuleFileNameA)(HMODULE, LPSTR, DWORD) = nullptr;
+ HMODULE(WINAPI* RealGetModuleHandleW)(LPCWSTR) = nullptr;
+ HMODULE(WINAPI* RealGetModuleHandleA)(LPCSTR) = nullptr;
++BOOL(WINAPI* RealGetModuleHandleExW)(DWORD, LPCWSTR, HMODULE*) = nullptr;
++BOOL(WINAPI* RealGetModuleHandleExA)(DWORD, LPCSTR, HMODULE*) = nullptr;
+ NTSTATUS(WINAPI* RealLdrLoadDll)(const wchar_t*, uint32_t*, UNICODE_STRING*, HANDLE*) = nullptr;
+ NTSTATUS(WINAPI* RealLdrGetDllHandle)(PWSTR, PULONG, PUNICODE_STRING, PVOID*) = nullptr;
+ NTSTATUS(WINAPI* RealLdrGetDllFullName)(HMODULE, PUNICODE_STRING) = nullptr;
+@@ -109,6 +111,25 @@ HMODULE WINAPI TP_GetModuleHandleA(LPCSTR lpModuleName)
+     return RealGetModuleHandleA(lpModuleName);
+ }
+ 
++// Ready Player-2: GetModuleHandleEx("SkyrimSE.exe") too, case-insensitive like Windows, for completeness (Community
++// Shaders imports it). The real cause of its "Failed to obtain module handle for SkyrimSE.exe" was where the hooks sat:
++// see the KernelBase.dll hooks in CoreStubsInit.
++BOOL WINAPI TP_GetModuleHandleExW(DWORD dwFlags, LPCWSTR lpModuleName, HMODULE* phModule)
++{
++    constexpr auto pTarget = TARGET_NAME L".exe";
++    if (lpModuleName && !(dwFlags & GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS) && _wcsicmp(pTarget, lpModuleName) == 0)
++        lpModuleName = nullptr;
++    return RealGetModuleHandleExW(dwFlags, lpModuleName, phModule);
++}
++
++BOOL WINAPI TP_GetModuleHandleExA(DWORD dwFlags, LPCSTR lpModuleName, HMODULE* phModule)
++{
++    constexpr auto pTarget = TARGET_NAME_A ".exe";
++    if (lpModuleName && !(dwFlags & GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS) && _stricmp(pTarget, lpModuleName) == 0)
++        lpModuleName = nullptr;
++    return RealGetModuleHandleExA(dwFlags, lpModuleName, phModule);
++}
++
+ // some mods do GetModuleHandle("SkyrimSE.exe") for some reason instead of GetModuleHandle(nullptr)
+ NTSTATUS WINAPI TP_LdrGetDllHandle(PWSTR DllPath, PULONG DllCharacteristics, PUNICODE_STRING DllName, PVOID* DllHandle)
+ {
+@@ -284,8 +305,14 @@ void CoreStubsInit()
+ 
+     // Starting with Windows 11 24H2 the call stack has changed and GetModuleHandle() no longer
+     // downcalls to LdrGetDllHandleEx, so we have to hook this too.
+-    VALIDATE(MH_CreateHookApi(L"kernel32.dll", "GetModuleHandleW", &TP_GetModuleHandleW, (void**)&RealGetModuleHandleW));
+-    VALIDATE(MH_CreateHookApi(L"kernel32.dll", "GetModuleHandleA", &TP_GetModuleHandleA, (void**)&RealGetModuleHandleA));
++    // Ready Player-2: hooked in KernelBase.dll, where kernel32's functions lead too: mods built against the API set
++    // api-ms-win-core-libraryloader-l1-2-0.dll (Community Shaders 1.8.4, so CSVO) import straight from KernelBase and
++    // passed a kernel32 hook by ("Failed to obtain module handle for SkyrimSE.exe", owner's test, November 28, 2026).
++    VALIDATE(MH_CreateHookApi(L"KernelBase.dll", "GetModuleHandleW", &TP_GetModuleHandleW, (void**)&RealGetModuleHandleW));
++    VALIDATE(MH_CreateHookApi(L"KernelBase.dll", "GetModuleHandleA", &TP_GetModuleHandleA, (void**)&RealGetModuleHandleA));
++    // Ready Player-2: the Ex variants as well (see TP_GetModuleHandleExW).
++    VALIDATE(MH_CreateHookApi(L"KernelBase.dll", "GetModuleHandleExW", &TP_GetModuleHandleExW, (void**)&RealGetModuleHandleExW));
++    VALIDATE(MH_CreateHookApi(L"KernelBase.dll", "GetModuleHandleExA", &TP_GetModuleHandleExA, (void**)&RealGetModuleHandleExA));
+ 
+     VALIDATE(MH_EnableHook(nullptr));
+ }
 diff --git a/Code/skyrim_ui/src/app/components/root/root.component.html b/Code/skyrim_ui/src/app/components/root/root.component.html
 index e660fa4..ba0122e 100644
 --- a/Code/skyrim_ui/src/app/components/root/root.component.html

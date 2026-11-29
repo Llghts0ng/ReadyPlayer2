@@ -64,3 +64,15 @@
   session, so Steve appears next to the host. UNVERIFIED: that the host is the party leader (the server's
   `bAutoPartyJoin` joins players to the only party there is; if the host has no party yet, nothing happens).
 - Rebuilt (`xmake build -y SkyrimImmersiveLauncher`, 53 s) and installed in the test copy (November 28, 17:04).
+
+## Community Shaders under Skyrim Together (CSVO, November 28, 2026)
+
+- Symptom: started through Skyrim Together (with or without Mod Organizer), CSVO's Community Shaders 1.8.4 stopped with
+  "REL/Module.h(300): Failed to obtain module handle for: SkyrimSE.exe". Plain SKSE was fine.
+- Cause: Skyrim Together runs the game inside `SkyrimTogether.exe` and answers `GetModuleHandle("SkyrimSE.exe")` with
+  hooks (`immersive_launcher/stubs/FileMapping.cpp`), but hooked kernel32's entry points. Community Shaders imports those
+  functions from the API set `api-ms-win-core-libraryloader-l1-2-0.dll`, which leads straight to KernelBase.dll, so its
+  call never met the hook. (Checked with dumpbin: our plugin imports from KERNEL32 and got Skyrim's address there.)
+- Fix, in the same patch: the `GetModuleHandleW`/`A` hooks sit in KernelBase.dll (where kernel32's lead too), plus
+  `GetModuleHandleExW`/`A` (case-insensitive). Checked by Claude: Community Shaders loaded under our build in the test
+  copy (its files added for the check and removed after). Worth offering to the Skyrim Together project.

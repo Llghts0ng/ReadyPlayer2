@@ -421,6 +421,11 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     without `--instance 2` opens a window on the owner's screen as the real launcher:** close it by its process path
     right away (`Get-Process ReadyPlayer2 | Where Path -like '*rp2-install-test*'`), and say so first.
 
+66. **A hook in kernel32.dll misses mods that import from an API set** (`api-ms-win-core-*.dll`, straight to
+    KernelBase.dll): Community Shaders under Skyrim Together failed that way. Check where a DLL imports a function from
+    with `dumpbin /imports` (Visual Studio Build Tools, `Hostx64d`), reading the DLL name line above each function.
+    To see what a call returns inside the running game, a TEMPORARY log line in our plugin is quicker than guessing.
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;

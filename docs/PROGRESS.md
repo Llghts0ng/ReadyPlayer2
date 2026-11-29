@@ -38,7 +38,7 @@ Where the rest stands:
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session;
   many Dragonborns and Steves, each a separate character. J and Y are test tools only.
 - **Checking (owner, November 20):** build only the part that changed; run `scripts\check-all.ps1` only with a reason.
-- Current versions: launcher and hub 0.8.2 (branch `launcher-l6`, from `launcher-l3`; 0.3.5 on main), Skyrim Together: our 1.8.4 build with `--connect`, Skyrim plugin 1.0.14, avatar link 29, Minecraft mod 0.3.8 (Minecraft 26.3; test
+- Current versions: launcher and hub 0.8.2 (branch `launcher-l6`, from `launcher-l3`; 0.3.5 on main), Skyrim Together: our 1.8.4 build with `--connect`, Skyrim plugin 1.0.16, avatar link 29, Minecraft mod 0.3.8 (Minecraft 26.3; test
   client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done earlier (details in `docs/history/2026-11.md`): Phase 0, Phase 1 (tagged `prototype-1`), Phase 1b, steps 1 to 4a, and
