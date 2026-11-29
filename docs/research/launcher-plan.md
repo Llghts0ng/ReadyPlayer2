@@ -395,7 +395,9 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     (`LocalSaves`), setup's copy, version, SKSE and files lines check the list instead (no fixes: the list is made with
     its own tools), the settings line reads the profile's `skyrim.ini`/`skyrimprefs.ini`, and sampling puts the blocks
     into our mod. Checked by Claude: Settings shows "READY (PROFILE BOTTLERIM)", setup all OK, the character screen shows
-    CSVO's Skyman. Not yet run: the start through MO2 itself (owner's test).
+    CSVO's Skyman. **PASSED (owner, November 29, 2026: "skyrim booted from launcher without issue"):** hosting as
+    Skyman, connected 79.7 s and READY 90.7 s after Play (Steam had to start first); Skyrim Together connected to the
+    local server on attempt 1.
 - **L5. Travel overlay and loading screen**, drawn inside the games (section above), then **L6. Setup and checks** (find games, make
   the Skyrim 1.6.1170 copy, install SKSE, Address Library, Skyrim Together, Fabric and our mod; warn when an update
   breaks something).
