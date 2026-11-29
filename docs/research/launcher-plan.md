@@ -358,6 +358,14 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     `profiles\BottleRim\saves`, so the character screen must read those) and already has `bAlwaysActive=1`.
     Claude prepared a mod `mods\Ready Player-2` (switched off): plugin 1.0.14, our Skyrim Together build (505 files from
     the test copy), `ReadyPlayer2.esl` with its meshes and textures; not Address Library (CSVO has it).
+  - **Switched on (November 28, Claude Code, MO2 closed; each file backed up as `*.rp2-backup-20261128`):** `+Ready
+    Player-2` in `profiles\BottleRim\modlist.txt` (top line, highest priority); `SkyrimTogether.esp`,
+    `SkyrimTogetherQuestPatches.esp`, `ReadyPlayer2.esl` in `plugins.txt` and `loadorder.txt` before the generated
+    `PG_1.esp`, `DynDOLOD.esp`, `Occlusion.esp`; `ModOrganizer.ini` programs 16 "Skyrim Together" (our build in the mod,
+    `--exePath \"C:\\Modlists\\CSVO\\Game Root\\SkyrimSE.exe\"`; MO2 writes quotes as `\"`, backslashes doubled) and 17
+    "Skyrim Together server" (`size=17`). With Skyrim Together's plugins always on, plain "SKSE" from MO2 now shows
+    "Skyrim Together is not running!": start "Skyrim Together" instead. The second PC gets the same by copying
+    `C:\Modlists\CSVO` (without `downloads`) to the same path (robocopy from `\\ODYSSEUS\Modlists`).
   - **Steps:** (1) owner installs CSVO with Wabbajack on this PC and starts it once through MO2; (2) hand test inside its
     MO2: our files as a mod, Skyrim Together as an executable, single player, then Steve; (3) if it works, a launcher
     Settings choice "Skyrim: Ready Player-2 copy / CSVO (MO2)"; (4) second PC: copied downloads, same CSVO, multiplayer.
