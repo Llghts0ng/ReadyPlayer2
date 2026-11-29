@@ -219,6 +219,12 @@ namespace
 SKSEPluginLoad(const SKSE::LoadInterface* skse)
 {
 	SKSE::Init(skse);
+	// One trampoline for every hook written through it (Main::RenderWorld, the main-loop update, up to 4 camera calls, up to
+	// 8 item-menu call sites: at most 196 bytes), set up first. It used to be set up only once Main::RenderWorld's call was
+	// found; under CSVO another mod has taken that call, so Steve's camera hook then found no trampoline and the game
+	// stopped with "Failed to handle allocation request" (owner's test, November 28, 2026). Early is also when the most
+	// memory near the game's code is still free.
+	SKSE::AllocTrampoline(512);
 	const auto runtime = REL::Module::get().version();
 	SKSE::log::info("Ready Player-2 {} loaded in Skyrim {}", SKSE::GetPluginVersion().string(), runtime.string());
 

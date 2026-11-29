@@ -1202,7 +1202,7 @@ namespace McBlockCollision
 			std::int32_t rel = 0;
 			std::memcpy(&rel, code + 1, 4);
 			const auto target = site.address() + 5 + static_cast<std::intptr_t>(rel);
-			SKSE::AllocTrampoline(256);  // shared with AvatarRender and SteveCamera (set up once)
+			// The trampoline is set up once at start (plugin.cpp).
 			MainUpdateHook::func = SKSE::GetTrampoline().write_call<5>(site.address(), MainUpdateHook::thunk);
 			SKSE::log::info("Minecraft terrain: the visit's work runs from the main-loop update (call at SkyrimSE.exe+{:X} to SkyrimSE.exe+{:X})",
 				site.address() - REL::Module::get().base(), target - REL::Module::get().base());

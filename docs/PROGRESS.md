@@ -38,7 +38,7 @@ Where the rest stands:
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session;
   many Dragonborns and Steves, each a separate character. J and Y are test tools only.
 - **Checking (owner, November 20):** build only the part that changed; run `scripts\check-all.ps1` only with a reason.
-- Current versions: launcher and hub 0.8.2 (branch `launcher-l6`, from `launcher-l3`; 0.3.5 on main), Skyrim Together: our 1.8.4 build with `--connect`, Skyrim plugin 1.0.16, avatar link 29, Minecraft mod 0.3.8 (Minecraft 26.3; test
+- Current versions: launcher and hub 0.8.2 (branch `launcher-l6`, from `launcher-l3`; 0.3.5 on main), Skyrim Together: our 1.8.4 build with `--connect`, Skyrim plugin 1.0.17, avatar link 29, Minecraft mod 0.3.8 (Minecraft 26.3; test
   client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done earlier (details in `docs/history/2026-11.md`): Phase 0, Phase 1 (tagged `prototype-1`), Phase 1b, steps 1 to 4a, and
@@ -58,6 +58,9 @@ Prototype 3 leftovers (plugin 1.0.9):
 - [ ] One "left the space (a save was loaded?)" visit end before the death tests (owner asked; cause not found).
 
 Step 5 (avatar rendering):
+- [ ] **Under CSVO, Steve is not drawn:** another mod (likely Community Shaders) has already taken the call to
+  Main::RenderWorld in the frame function, so AvatarRender finds 0 calls (plugin 1.0.17 log). Follow that mod's jump to
+  hook after it, or hook elsewhere. The game itself starts since 1.0.17 (trampoline set up at start).
 - [ ] Bones (5d-3 and 5d-6a follow-up; owner, November 20: skip fingers for now): the skeleton file has all 99 bones, but
   the running player 3D has 50 named nodes (no fingers, toes, forearm twists). Find what drops them (0.66 logs every
   object under the right hand), then send and map all of them; the nearest-bone stopgap (0.65) then goes.
