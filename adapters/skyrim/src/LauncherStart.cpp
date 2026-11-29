@@ -24,6 +24,78 @@ namespace LauncherStart
 		std::atomic_bool gMainMenuUp{ false };
 		std::atomic_bool gWaitingForReady{ false };
 
+		// Launcher L4b-4: Steve's hidden visitor character (DECIDED, owner, November 28, 2026). Skyrim Together can only
+		// connect with a game loaded, and a Steve player may have no Skyrim character, so the first visit makes one: from
+		// the main menu, the console's "coc <cell>" starts a new game straight in that cell, without the Helgen opening
+		// (the long-known developer way in; UNVERIFIED in this setup until the owner's test). Once the player can move,
+		// it is saved under the launcher's name; later visits just load that save. The player never plays it: Steve's
+		// body is shown instead (as a trip with Steve does).
+		constexpr const char* kVisitorName = "RP2 Visitor";  // Characters.cs in the launcher hides this name
+		std::string gPendingVisitor;       // the save name to make, empty when none
+		std::string gVisitorCell;
+		std::atomic_bool gSavingVisitor{ false };
+
+		void RunConsole(const std::string& command)
+		{
+			auto* factory = RE::IFormFactory::GetConcreteFormFactoryByType<RE::Script>();
+			auto* script = factory ? factory->Create() : nullptr;
+			if (!script) {
+				SKSE::log::warn("Launcher: could not make a console script for '{}'", command);
+				return;
+			}
+			script->SetCommand(command);
+			script->CompileAndRun(nullptr);
+			delete script;
+		}
+
+		void MakeVisitorNow()
+		{
+			std::string save, cell;
+			{
+				std::lock_guard lock(gLock);
+				save.swap(gPendingVisitor);
+				cell = gVisitorCell;
+			}
+			if (save.empty()) return;
+			std::thread([save, cell] {
+				std::this_thread::sleep_for(std::chrono::milliseconds(kSettleMs));
+				SKSE::GetTaskInterface()->AddTask([save, cell] {
+					auto* player = RE::PlayerCharacter::GetSingleton();
+					if (player && player->GetParentCell()) {
+						SKSE::log::info("Launcher: a game is already loaded; not making the visitor {}", save);
+						return;
+					}
+					SKSE::log::info("Launcher: making Steve's visitor character: a new game in {} (coc), saved as {}", cell, save);
+					{
+						std::lock_guard lock(gLock);
+						gPendingVisitor = save;  // kept until it is saved (SaveVisitorIfMaking)
+					}
+					gSavingVisitor = true;
+					gWaitingForReady = true;  // a game started by coc may not send SKSE's new-game message
+					RunConsole("coc " + cell);
+				});
+			}).detach();
+		}
+
+		/// On the main thread, once the player can move: saves the visitor if one is being made.
+		void SaveVisitorIfMaking()
+		{
+			if (!gSavingVisitor) return;
+			gSavingVisitor = false;
+			std::string save;
+			{
+				std::lock_guard lock(gLock);
+				save.swap(gPendingVisitor);
+			}
+			auto* manager = RE::BGSSaveLoadManager::GetSingleton();
+			if (save.empty() || !manager) return;
+			// Named so the launcher's character screen can leave the visitor (and Skyrim's own autosaves of him) out.
+			if (auto* base = RE::PlayerCharacter::GetSingleton()->GetActorBase()) base->SetFullName(kVisitorName);
+			SKSE::log::info("Launcher: saving Steve's visitor character ({}) as {}", kVisitorName, save);
+			manager->Save(save.c_str());
+			Bridge::ReportVisitorSaved(save);
+		}
+
 		void LoadNow()
 		{
 			std::string save;
@@ -58,7 +130,10 @@ namespace LauncherStart
 			{
 				if (event && event->menuName == RE::MainMenu::MENU_NAME) {
 					gMainMenuUp = event->opening;
-					if (event->opening) LoadNow();
+					if (event->opening) {
+						LoadNow();
+						MakeVisitorNow();
+					}
 				}
 				return RE::BSEventNotifyControl::kContinue;
 			}
@@ -85,6 +160,7 @@ namespace LauncherStart
 						if (!gWaitingForReady || !PlayerCanMove()) return;
 						gWaitingForReady = false;
 						SKSE::log::info("Launcher: ready (in the world, able to move)");
+						SaveVisitorIfMaking();
 						Bridge::ReportReady();
 					});
 				}
@@ -108,6 +184,18 @@ namespace LauncherStart
 			gPendingSave = std::move(save);
 		}
 		if (gMainMenuUp) LoadNow();
+	}
+
+	void MakeVisitorWhenReady(std::string save, std::string cell)
+	{
+		if (save.empty()) return;
+		SKSE::log::info("Launcher: asked to make the visitor {} in {} {}", save, cell, gMainMenuUp ? "now" : "once the main menu opens");
+		{
+			std::lock_guard lock(gLock);
+			gPendingVisitor = std::move(save);
+			gVisitorCell = cell.empty() ? "Riverwood" : std::move(cell);
+		}
+		if (gMainMenuUp) MakeVisitorNow();
 	}
 
 	void OnGameLoaded()

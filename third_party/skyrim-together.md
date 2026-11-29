@@ -55,3 +55,12 @@
   `pnpm deploy:production` in `Code/skyrim_ui`. Output: `Code/skyrim_ui/dist/UI` (the same file list as the installed one).
 - Installed in the test copy: `Data\SkyrimTogetherReborn\UI` replaced by our build (original kept as `UI.nexus-1.8.4`),
   and `SkyrimTogether.exe` rebuilt (the original is still `SkyrimTogether.exe.nexus-1.8.4`). To undo: copy both back.
+
+## Visitors go to the host (launcher L4b-4, November 28, 2026)
+
+- Added to the same patch: `--go-to-leader` (with `--connect`) makes the client send its menu's "teleport to player"
+  request (`TeleportRequest`) for the party leader once, when it joins the party after the automatic connect
+  (`PartyService::OnPartyJoined`). The launcher passes it only for Steve's hidden visitor character joining someone's
+  session, so Steve appears next to the host. UNVERIFIED: that the host is the party leader (the server's
+  `bAutoPartyJoin` joins players to the only party there is; if the host has no party yet, nothing happens).
+- Rebuilt (`xmake build -y SkyrimImmersiveLauncher`, 53 s) and installed in the test copy (November 28, 17:04).

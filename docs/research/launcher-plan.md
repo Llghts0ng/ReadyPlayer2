@@ -245,7 +245,12 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     bridge `join` (`WorldJoin.java`: Minecraft's own "Save and Quit", then quick-play's connect). Checked by Claude: the
     world saved and left, the connection tried (to an empty address on purpose: Minecraft's own error screen, no crash).
   - **L4b-4. Steve follows into Skyrim:** Skyrim must load a save before Skyrim Together can connect; which save is the
-    owner's question below.
+    owner's question below. **BUILT (launcher 0.8.2, plugin 1.0.14, our Skyrim Together build with `--go-to-leader`):**
+    the first visit's bridge `start` carries `visitor`: our plugin runs `coc Riverwood` from the main menu (a new game
+    without the opening), names the player "RP2 Visitor" (the character screen hides that name), saves `RP2_Visitor`;
+    later visits load it. Skyrim Together connects to the host's server as before and then teleports to the party
+    leader. Builds only; needs the owner's two-PC test. Known gap: other players see the visitor's own Skyrim body, not
+    Steve (Steve is drawn only on the visitor's own PC until avatars go through our coordinator).
   - **L4b-5. Leaving alone:** a player who travels by themselves leaves the group and hosts the world they go to.
     **BUILT (launcher 0.7.2):** after a trip that was not following the host, a joiner's launcher leaves the session and
     hosts its own there (checked on one PC: the host saw the joiner leave). Known gap: a Minecraft still in the old

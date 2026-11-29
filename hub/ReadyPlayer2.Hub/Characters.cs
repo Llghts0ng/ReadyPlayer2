@@ -25,6 +25,11 @@ sealed record Character(string Game, string Id, string Name, string Detail, Date
 
 static class Characters
 {
+    /// <summary>Launcher L4b-4: Steve's hidden visitor character, made by our Skyrim plugin for his visits to Skyrim
+    /// (LauncherStart.cpp names him and saves him as VisitorSave). Never shown on the character screen.</summary>
+    public const string VisitorName = "RP2 Visitor";
+    public const string VisitorSave = "RP2_Visitor";
+
     public static string SkyrimSaves { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Skyrim Special Edition", "Saves");
 
@@ -75,6 +80,8 @@ static class Characters
                     file.LastWriteTime, Path.GetFileNameWithoutExtension(file.Name), header.Picture));
             }
             if (newest == null) { log.Write($"No readable save for the Skyrim character {key}."); continue; }
+            // Launcher L4b-4: Steve's hidden visitor character (our plugin names him) is never offered as a Dragonborn.
+            if (newest.Name == VisitorName) continue;
             found.Add(new Character("skyrim", key, newest.Name, $"LEVEL {newest.Level}, {newest.Location.ToUpperInvariant()}",
                 saves[0].LastPlayed, saves, newest.Picture));
         }

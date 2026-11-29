@@ -24,8 +24,37 @@ index 50f2b3a..6d6a7c2 100644
 +    pArguments->SetBool(0, aManaged);
 +    m_pOverlay->ExecuteAsync("setConnectionManaged", pArguments);
 +}
+diff --git a/Code/client/Services/Generic/PartyService.cpp b/Code/client/Services/Generic/PartyService.cpp
+index 60d17fc..8fd3e3f 100644
+--- a/Code/client/Services/Generic/PartyService.cpp
++++ b/Code/client/Services/Generic/PartyService.cpp
+@@ -18,6 +18,7 @@
+ #include <Messages/PartyCreateRequest.h>
+ #include <Messages/PartyChangeLeaderRequest.h>
+ #include <Messages/PartyKickRequest.h>
++#include <Messages/TeleportRequest.h>
+ 
+ #include <OverlayApp.hpp>
+ 
+@@ -161,6 +162,16 @@ void PartyService::OnPartyJoined(const NotifyPartyJoined& acPartyJoined) noexcep
+     m_partyMembers = acPartyJoined.PlayerIds;
+ 
+     m_world.GetDispatcher().trigger(PartyJoinedEvent(m_isLeader));
++
++    // Ready Player-2 (--go-to-leader): a visitor joins the host where the host is, as the menu's "teleport to player"
++    // does (OverlayClient::ProcessTeleportMessage).
++    if (!m_isLeader && m_transport.TakeGoToLeader())
++    {
++        spdlog::info("Going to the party leader {} (--go-to-leader)", m_leaderPlayerId);
++        TeleportRequest request{};
++        request.PlayerId = m_leaderPlayerId;
++        m_transport.Send(request);
++    }
+ }
+ 
+ void PartyService::OnPartyLeft(const NotifyPartyLeft& acPartyLeft) noexcept
 diff --git a/Code/client/Services/Generic/TransportService.cpp b/Code/client/Services/Generic/TransportService.cpp
-index ed490d1..17e59e2 100644
+index ed490d1..f572e5e 100644
 --- a/Code/client/Services/Generic/TransportService.cpp
 +++ b/Code/client/Services/Generic/TransportService.cpp
 @@ -25,6 +25,9 @@
@@ -38,7 +67,7 @@ index ed490d1..17e59e2 100644
  
  // #include <imgui_internal.h>
  
-@@ -64,6 +67,78 @@ TransportService::TransportService(World& aWorld, entt::dispatcher& aDispatcher)
+@@ -64,6 +67,83 @@ TransportService::TransportService(World& aWorld, entt::dispatcher& aDispatcher)
          const auto pRealMessage = TiltedPhoques::CastUnique<AuthenticationResponse>(std::move(apMessage));
          HandleAuthenticationResponse(*pRealMessage);
      };
@@ -63,6 +92,11 @@ index ed490d1..17e59e2 100644
 +            else if (wcscmp(argv[i], L"--password") == 0)
 +                m_autoConnectPassword = narrow(argv[i + 1]).c_str();
 +        }
++        // Ready Player-2 (group travel, a visitor following the session's host): "--go-to-leader" moves this player to
++        // the party leader once, when the party is joined after the automatic connect (PartyService).
++        for (int i = 1; i < argc; ++i)
++            if (wcscmp(argv[i], L"--go-to-leader") == 0)
++                m_goToLeader = true;
 +        LocalFree(argv);
 +    }
 +    if (!m_autoConnectEndpoint.empty())
@@ -117,7 +151,7 @@ index ed490d1..17e59e2 100644
  }
  
  bool TransportService::Send(const ClientMessage& acMessage, const TiltedPhoques::EPacketFlags aPacketFlags) const noexcept
-@@ -190,6 +265,7 @@ void TransportService::HandleUpdate(const UpdateEvent& acEvent) noexcept
+@@ -190,6 +270,7 @@ void TransportService::HandleUpdate(const UpdateEvent& acEvent) noexcept
      m_lastPollTime = static_cast<double>(SteamNetworkingUtils()->GetLocalTimestamp()) / 1000.0;
  
      Update();
@@ -125,7 +159,7 @@ index ed490d1..17e59e2 100644
  }
  
  void TransportService::HandleConnected(const ConnectedEvent& acEvent) noexcept
-@@ -200,6 +276,13 @@ void TransportService::HandleConnected(const ConnectedEvent& acEvent) noexcept
+@@ -200,6 +281,13 @@ void TransportService::HandleConnected(const ConnectedEvent& acEvent) noexcept
  void TransportService::HandleDisconnected(const DisconnectedEvent& acEvent) noexcept
  {
      m_localPlayerId = NULL;
@@ -153,20 +187,27 @@ index 3eedcae..8b482c6 100644
      OverlayApp* GetOverlayApp() const noexcept { return m_pOverlay.get(); }
  
 diff --git a/Code/client/Services/TransportService.h b/Code/client/Services/TransportService.h
-index 2ef91ac..14ece28 100644
+index 2ef91ac..eca5fb7 100644
 --- a/Code/client/Services/TransportService.h
 +++ b/Code/client/Services/TransportService.h
-@@ -35,6 +35,9 @@ struct TransportService : Client
+@@ -35,6 +35,16 @@ struct TransportService : Client
  
      [[nodiscard]] bool IsOnline() const noexcept { return m_connected; }
      void SetServerPassword(const std::string& acPassword) noexcept { m_serverPassword = acPassword; }
 +    // True while a launcher manages the connection (--connect given and not given up): the menu then hides Connect and
 +    // Disconnect.
 +    [[nodiscard]] bool IsConnectionManaged() const noexcept { return !m_autoConnectEndpoint.empty() && !m_autoConnectGaveUp; }
++    // Ready Player-2: true once if started with --go-to-leader (the caller then teleports to the party leader).
++    [[nodiscard]] bool TakeGoToLeader() noexcept
++    {
++        const bool go = m_goToLeader;
++        m_goToLeader = false;
++        return go;
++    }
      const uint32_t& GetLocalPlayerId() const noexcept { return m_localPlayerId; }
  
      // Times below are in ms on the networking library's local clock, which keeps running while the game thread is stalled
-@@ -63,6 +66,17 @@ private:
+@@ -63,6 +73,18 @@ private:
      uint32_t m_localPlayerId;
      double m_lastPollTime{};
  
@@ -180,6 +221,7 @@ index 2ef91ac..14ece28 100644
 +    bool m_autoConnectDone{false};
 +    bool m_autoConnectGaveUp{false};
 +    uint32_t m_autoConnectAttempts{0};
++    bool m_goToLeader{false};
 +
      entt::scoped_connection m_updateConnection;
      entt::scoped_connection m_sendServerMessageConnection;

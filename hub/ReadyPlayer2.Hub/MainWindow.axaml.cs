@@ -478,8 +478,22 @@ public partial class MainWindow : Window
         }
         else if (destination == "skyrim" && playing is { Game: "minecraft" })
         {
-            log.Write("Steve's trip into Skyrim needs his hidden visitor character (DECIDED, owner, November 28), which comes in step L4b-4.");
-            return false;
+            // L4b-4: Skyrim needs a game loaded before Skyrim Together can connect, so Steve's visits load his hidden
+            // visitor character; the first visit has our plugin make him (a new game without the opening, saved).
+            var hasVisitor = File.Exists(Path.Combine(Characters.SkyrimSaves, Characters.VisitorSave + ".ess"));
+            var start = new System.Text.Json.Nodes.JsonObject { ["type"] = "start" };
+            if (hasVisitor) start["save"] = Characters.VisitorSave;
+            else { start["visitor"] = Characters.VisitorSave; start["cell"] = "Riverwood"; }
+            log.Write(hasVisitor
+                ? "Starting Skyrim for Steve's visit with his visitor character."
+                : "Starting Skyrim for Steve's first visit: Skyrim makes his hidden visitor character (a new game in Riverwood, no opening) and saves it.");
+            await bridge.Hub.SetStart("skyrim", start);
+            if (game.State is GameState.NotRunning or GameState.Failed)
+            {
+                var (connect, ownServer) = SkyrimTarget();
+                game.GoToLeader = !ownServer;  // joining someone's session: appear next to the host
+                await Dispatcher.UIThread.InvokeAsync(() => game.Start(settings, null, connect, ownServer));
+            }
         }
         else if (game.State is GameState.NotRunning or GameState.Failed) return false;
         // Prism's first start downloads Minecraft (about 2 minutes, launcher L4a), so allow 5.
@@ -590,10 +604,9 @@ public partial class MainWindow : Window
         }
         else if (game.State is GameState.NotRunning or GameState.Failed)
         {
-            // Skyrim not running here means the player is Steve: Skyrim needs a save loaded before Skyrim Together can
-            // connect, and which save Steve's Skyrim loads is waiting for the owner's decision (launcher plan, "L4b").
-            log.Write("Following: Steve into the host's Skyrim needs a Skyrim save for Steve's visit, which is not decided yet (launcher plan, L4b). Steve stays in Minecraft.");
-            return false;
+            // Skyrim not running here means the player is Steve: his hidden visitor character (L4b-4), connected to the
+            // host's Skyrim Together server (SkyrimTarget), then the trip.
+            return await StartForTrip("skyrim");
         }
         // Wait until the player can move there (the game says ready; launcher L2b).
         var deadline = DateTime.Now.AddMinutes(3);

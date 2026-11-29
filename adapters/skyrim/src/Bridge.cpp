@@ -128,7 +128,10 @@ namespace Bridge
 					message.value("on", false) ? "on" : "off");
 			} else if (type == "start") {
 				// Launcher step L2b: load the save picked on the character screen (LauncherStart.cpp).
-				LauncherStart::LoadWhenReady(message.value("save", ""));
+				// Launcher L4b-4: or make Steve's hidden visitor character first (no "save" then, "visitor" names its save).
+				if (message.contains("visitor") && message["visitor"].is_string())
+					LauncherStart::MakeVisitorWhenReady(message.value("visitor", ""), message.value("cell", "Riverwood"));
+				else LauncherStart::LoadWhenReady(message.value("save", ""));
 			} else if (type == "error") {
 				Notify("Hub: " + message.value("text", ""));
 			} else {
@@ -189,6 +192,11 @@ namespace Bridge
 	void ReportTravelState(bool away)
 	{
 		SendTravelState(away);
+	}
+
+	void ReportVisitorSaved(const std::string& save)
+	{
+		Send({ { "type", "visitor_saved" }, { "save", save } });
 	}
 
 	void ReportReady()

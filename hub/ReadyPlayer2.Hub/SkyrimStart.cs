@@ -22,7 +22,7 @@ static class SkyrimStart
 
     /// <summary>Runs the whole start; <paramref name="status"/> gets each step in a few words. Throws
     /// InvalidOperationException with words for the player when a step fails.</summary>
-    public static async Task Run(string copy, bool together, string? connect, bool startServer, Action<string> status)
+    public static async Task Run(string copy, bool together, string? connect, bool startServer, Action<string> status, bool goToLeader = false)
     {
         if (!File.Exists(Path.Combine(copy, "SkyrimSE.exe")))
             throw new InvalidOperationException($"the Ready Player-2 Skyrim copy was not found ({copy})");
@@ -64,6 +64,8 @@ static class SkyrimStart
         }
         var args = new List<string> { "--exePath", Path.Combine(copy, "SkyrimSE.exe") };
         if (connect is { Length: > 0 }) args.AddRange(["--connect", connect]);
+        // L4b-4: Steve's visitor character goes to the party leader (the host) once connected (our build's option).
+        if (goToLeader && connect is { Length: > 0 }) args.Add("--go-to-leader");
         Start(Path.Combine(str, "SkyrimTogether.exe"), str, args);
         status(connect is { Length: > 0 } ? $"Skyrim Together connects to {connect} once the save is loaded" : "Skyrim is starting through Skyrim Together");
     }

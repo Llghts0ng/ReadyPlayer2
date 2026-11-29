@@ -257,6 +257,12 @@ sealed class Hub(Log log, string hubVersion, string protocolVersion)
             GameReady?.Invoke(from);
             return;
         }
+        if (type == "visitor_saved")
+        {
+            // Launcher L4b-4: Skyrim made and saved Steve's hidden visitor character; later visits load it.
+            log.Write($"Skyrim saved Steve's visitor character as {message["save"]?.GetValue<string>()}.");
+            return;
+        }
         if (type == "shared")
         {
             WorldShared?.Invoke(from, message["open"]?.GetValue<bool>() ?? false);

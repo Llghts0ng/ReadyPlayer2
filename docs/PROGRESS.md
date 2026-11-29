@@ -38,7 +38,7 @@ Where the rest stands:
 - **Characters (DECIDED, owner, November 19; master design 4.4 item 1e):** chosen in the launcher, fixed for the session;
   many Dragonborns and Steves, each a separate character. J and Y are test tools only.
 - **Checking (owner, November 20):** build only the part that changed; run `scripts\check-all.ps1` only with a reason.
-- Current versions: launcher and hub 0.8.0 (branch `launcher-l6`, from `launcher-l3`; 0.3.5 on main), Skyrim Together: our 1.8.4 build with `--connect`, Skyrim plugin 1.0.13, avatar link 29, Minecraft mod 0.3.8 (Minecraft 26.3; test
+- Current versions: launcher and hub 0.8.2 (branch `launcher-l6`, from `launcher-l3`; 0.3.5 on main), Skyrim Together: our 1.8.4 build with `--connect`, Skyrim plugin 1.0.14, avatar link 29, Minecraft mod 0.3.8 (Minecraft 26.3; test
   client with Iris 1.11.7 and Sodium 0.9.2), importer (C#, .NET 10).
 
 Done earlier (details in `docs/history/2026-11.md`): Phase 0, Phase 1 (tagged `prototype-1`), Phase 1b, steps 1 to 4a, and
@@ -103,6 +103,11 @@ Most important first. Tick a line when the owner has reported, then move it to t
 is in the history file's session entries. Start a test with the **Ready Player-2** shortcut and Play (it runs the hub); the
 other game starts from its card or its RP2 shortcut.
 
+0d. [ ] **L4b-4 and group travel on two PCs (launcher 0.8.2, plugin 1.0.14; both PCs updated):** this PC hosts as a
+   Dragonborn (PLAY AS, HOST); the second PC joins as Steve. Host: `portal skyrim minecraft` in the HUB box, then back
+   with `portal minecraft skyrim`. Expected: the second PC follows each move by itself; on its first Skyrim visit, Skyrim
+   makes "RP2 Visitor" (a new game in Riverwood, no opening), connects and appears next to the host, with Steve shown on
+   that PC. Send both PCs' `hub.log` and say what each screen showed.
 0c. [ ] **CSVO, step 1 (owner):** install CSVO with Wabbajack on this PC (launcher plan, "CSVO option"; instructions in the
    conversation of November 28 and on https://inthebottle.github.io/CSVO/getting-started), start it once through its
    Mod Organizer 2, and tell Claude the install folder. Keep the Wabbajack downloads folder (for the second PC).

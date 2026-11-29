@@ -21,6 +21,8 @@ sealed class Game(string id, string title, Log log)
     /// <summary>The session world this game was started into (Minecraft: the host's world "ip:port"; Skyrim: the Skyrim
     /// Together server), or null for the player's own world. Launcher L4b: a joiner follows only into the host's world.</summary>
     public string? Joined { get; private set; }
+    /// <summary>L4b-4: the next Skyrim start goes to the party leader once connected (Steve's visits). Cleared after use.</summary>
+    public bool GoToLeader { get; set; }
     /// <summary>Short words for the status line, for example why a start failed.</summary>
     public string Detail { get; private set; } = "";
     public DateTime? StartedAt { get; private set; }
@@ -88,6 +90,8 @@ sealed class Game(string id, string title, Log log)
     /// (our build's --connect), or null. <paramref name="startServer"/> false: joining someone else's session.</param>
     private void StartSkyrim(string copy, bool together, string? connect, bool startServer)
     {
+        var leader = GoToLeader;  // this start only (L4b-4)
+        GoToLeader = false;
         how = together ? "skyrim together" : "skyrim (skse)";
         log.Write($"Starting Skyrim ({copy}){(together ? $" through Skyrim Together{(startServer ? ", with its local server" : "")}{(connect != null ? $", connecting to {connect}" : "")}" : "")} ...");
         starter = null;  // Skyrim itself is a separate process, started by Skyrim Together or SKSE's loader
@@ -95,7 +99,7 @@ sealed class Game(string id, string title, Log log)
         {
             try
             {
-                await SkyrimStart.Run(copy, together, connect, startServer, step =>
+                await SkyrimStart.Run(copy, together, connect, startServer, goToLeader: leader, status: step =>
                 {
                     log.Write($"  skyrim start: {step}");
                     if (State == GameState.Starting) Set(GameState.Starting, step);
