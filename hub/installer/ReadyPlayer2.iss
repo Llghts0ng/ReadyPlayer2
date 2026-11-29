@@ -39,6 +39,8 @@ SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName=Ready Player-2
 UninstallDisplayIcon={app}\ReadyPlayer2.exe
+; Setup.exe's own icon: the portal sprite (scripts\make-icon.ps1); the shortcuts take it from ReadyPlayer2.exe.
+SetupIconFile=..\ReadyPlayer2.Hub\Assets\portal.ico
 ; Our licence (GPLv3), shown before installing.
 LicenseFile={#Stage}\licenses\ReadyPlayer2-LICENSE.txt
 ; The launcher must be closed to be updated.

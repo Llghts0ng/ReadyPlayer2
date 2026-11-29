@@ -6,7 +6,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 $desktop = [Environment]::GetFolderPath('Desktop')
 $shell = New-Object -ComObject WScript.Shell
 $links = @(
-    @{ Name = 'Ready Player-2';         Target = "$repo\scripts\start-launcher.cmd";       Icon = "$env:SystemRoot\System32\shell32.dll,18"; Minimized = $true },
+    @{ Name = 'Ready Player-2';         Target = "$repo\scripts\start-launcher.cmd";       Icon = "$repo\hub\ReadyPlayer2.Hub\Assets\portal.ico,0"; Minimized = $true },
     @{ Name = 'RP2 2 - Minecraft test'; Target = "$repo\adapters\minecraft\run-test-client.cmd"; Icon = "$env:SystemRoot\System32\shell32.dll,41" },
     @{ Name = 'RP2 3 - Skyrim test';    Target = "$repo\scripts\start-skyrim-test.cmd";    Icon = 'C:\Games\Skyrim RP2\SkyrimSE.exe,0' },
     @{ Name = 'RP2 3T - Skyrim Together test'; Target = "$repo\scripts\start-skyrim-test.cmd"; Arguments = 'together'; Icon = 'C:\Games\Skyrim RP2\Data\SkyrimTogetherReborn\SkyrimTogether.exe,0' }

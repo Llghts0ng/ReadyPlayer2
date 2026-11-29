@@ -13,6 +13,8 @@
     <AssemblyName>ReadyPlayer2</AssemblyName>
     <RootNamespace>ReadyPlayer2.Launcher</RootNamespace>
     <Version>0.8.3</Version>
+    <!-- The portal sprite as the program's icon (Explorer, Desktop shortcuts, taskbar); made by scripts\make-icon.ps1. -->
+    <ApplicationIcon>Assets\portal.ico</ApplicationIcon>
     <Authors>Ready Player-2 contributors</Authors>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>

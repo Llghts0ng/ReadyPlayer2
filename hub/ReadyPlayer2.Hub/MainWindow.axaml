@@ -5,6 +5,7 @@
         xmlns:rp="clr-namespace:ReadyPlayer2.Launcher"
         x:Class="ReadyPlayer2.Launcher.MainWindow"
         Title="Ready Player-2"
+        Icon="/Assets/portal.ico"
         Width="1200" Height="760" MinWidth="1040" MinHeight="680"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource Night}"
