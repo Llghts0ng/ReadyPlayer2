@@ -340,6 +340,12 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     Skyrim Together warns that mismatched mods can desync: both PCs run the same CSVO version.
   - **Unknowns:** Community Shaders and our own drawing (Steve, the Dragonborn exporter, the Present hook) together;
     performance with Minecraft running as well.
+  - **Install notes (November 28, owner's install of CSVO 2.3.3 into `C:\Modlists\CSVO`, Wabbajack 4.3.2.2):** it needs
+    the *Skyrim Special Edition* Creation Kit (Steam app 1946180; "Skyrim Creation Kit", app 202480, is the 2011 game's
+    and closes at once), run once to unpack scripts. Preflight wanted the older Rare Curios (`ccbgssse037-curios.bsa`,
+    xxHash64 `DG3YZQj7xwk=`), which Bethesda no longer serves (its current one hashes `FQbA20bA5Dw=`); the Ready Player-2
+    copy's Rare Curios (from Bethesda's 1.6.1170 files) is exactly that one: copied into the list's downloads folder as
+    `Data_ccbgssse037-curios.bsa` and `.esl`, "I fixed it, check again" passed. The second PC needs the same.
   - **Steps:** (1) owner installs CSVO with Wabbajack on this PC and starts it once through MO2; (2) hand test inside its
     MO2: our files as a mod, Skyrim Together as an executable, single player, then Steve; (3) if it works, a launcher
     Settings choice "Skyrim: Ready Player-2 copy / CSVO (MO2)"; (4) second PC: copied downloads, same CSVO, multiplayer.
