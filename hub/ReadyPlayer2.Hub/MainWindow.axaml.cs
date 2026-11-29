@@ -112,6 +112,13 @@ public partial class MainWindow : Window
         HostButton.Click += async (_, _) => await HostAndPlay();
         JoinButton.Click += async (_, _) => await JoinAndPlay();
         JoinAddress.KeyDown += async (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; await JoinAndPlay(); } };
+        SkyrimCopyOn.Click += (_, _) => ChangeSettings(() => settings.SkyrimFromModlist = false);
+        SkyrimModlistOn.Click += async (_, _) =>
+        {
+            if (settings.SkyrimModlist.Length == 0 && !await PickModlist()) return;
+            ChangeSettings(() => settings.SkyrimFromModlist = true);
+        };
+        SkyrimModlistPick.Click += async (_, _) => { if (await PickModlist()) ChangeSettings(() => settings.SkyrimFromModlist = true); };
         TogetherOn.Click += (_, _) => ChangeSettings(() => settings.SkyrimTogether = true);
         TogetherOff.Click += (_, _) => ChangeSettings(() => settings.SkyrimTogether = false);
         PrismOn.Click += (_, _) => ChangeSettings(() => settings.MinecraftPrism = true);
@@ -875,6 +882,27 @@ public partial class MainWindow : Window
         RefreshSettings();
     }
 
+    /// <summary>Asks for the modlist's folder (the one with ModOrganizer.exe); true when a usable one was picked.</summary>
+    private async Task<bool> PickModlist()
+    {
+        var start = settings.SkyrimModlist.Length > 0 ? settings.SkyrimModlist : Directory.Exists(@"C:\Modlists") ? @"C:\Modlists" : null;
+        var options = new Avalonia.Platform.Storage.FolderPickerOpenOptions
+        {
+            Title = "The modlist's folder (where ModOrganizer.exe is)",
+            SuggestedStartLocation = start != null ? await StorageProvider.TryGetFolderFromPathAsync(new Uri(start)) : null,
+        };
+        var picked = await StorageProvider.OpenFolderPickerAsync(options);
+        if (picked.Count == 0 || Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(picked[0]) is not { } folder) return false;
+        if (!Modlist.Looks(folder))
+        {
+            SkyrimModlistStatus.Text = $"NO MOD ORGANIZER 2 IN {folder.ToUpperInvariant()}: CHOOSE THE FOLDER WITH MODORGANIZER.EXE";
+            return false;
+        }
+        settings.SkyrimModlist = folder;
+        log.Write($"Skyrim modlist chosen: {folder}");
+        return true;
+    }
+
     private void RefreshSettings()
     {
         Mark(TogetherOn, settings.SkyrimTogether);
@@ -884,6 +912,13 @@ public partial class MainWindow : Window
         Mark(ShadersOn, settings.MinecraftShaders);
         Mark(ShadersOff, !settings.MinecraftShaders);
         Characters.UsePrism = settings.MinecraftPrism;
+        Modlist.Folder = settings.SkyrimFromModlist && settings.SkyrimModlist.Length > 0 ? settings.SkyrimModlist : null;
+        Mark(SkyrimCopyOn, Modlist.Folder == null);
+        Mark(SkyrimModlistOn, Modlist.Folder != null);
+        SkyrimModlistStatus.Text = settings.SkyrimModlist.Length == 0 ? "NO MODLIST CHOSEN YET"
+            : Modlist.Problems(settings.SkyrimModlist) is { Count: > 0 } problems
+                ? $"MODLIST {settings.SkyrimModlist.ToUpperInvariant()}: NOT READY ({string.Join("; ", problems).ToUpperInvariant()})"
+                : $"MODLIST {settings.SkyrimModlist.ToUpperInvariant()}: READY (PROFILE {Modlist.Profile(settings.SkyrimModlist)?.ToUpperInvariant()})";
         if (!PlayerNameBox.IsFocused) PlayerNameBox.Text = settings.PlayerName;
         PlayHint.Text = settings.CharacterGame switch
         {

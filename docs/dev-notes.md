@@ -426,6 +426,17 @@ Axes and units everywhere: glTF's, Y up, front +Z, 1 metre = 1 block = 70 Skyrim
     with `dumpbin /imports` (Visual Studio Build Tools, `Hostx64d`), reading the DLL name line above each function.
     To see what a call returns inside the running game, a TEMPORARY log line in our plugin is quicker than guessing.
 
+67. **Skyrim from an MO2 modlist (CSVO; launcher 0.8.3, `Modlist.cs`):** MO2 2.5's command line is
+    `ModOrganizer.exe [-p profile] run -e -a "<arguments>" "<program title>"` (source: `src/commandline.cpp`); `-a`
+    **replaces** the configured arguments, so `--exePath` must be given again. MO2's ini values look like
+    `selected_profile=@ByteArray(BottleRim)` and `gamePath=@ByteArray(C:\\Modlists\\...)` (backslashes doubled). A profile
+    with `LocalSaves=true` / `LocalSettings=true` (its `settings.ini`) keeps saves in `profiles\<p>\saves` and its own
+    `skyrim.ini`/`skyrimprefs.ini`; CSVO's bAlwaysActive is in `skyrim.ini`. Check the launcher side without starting
+    the game: `instance-2\settings.json` with `{"SkyrimFromModlist": true, "SkyrimModlist": "C:\\Modlists\\CSVO"}`, then
+    `scripts\launcher-screenshot.ps1 <png> -Show setup -Extra "--instance","2"` (also `-Show characters`); delete the
+    file afterwards. Avalonia 12: `TryGetFolderFromPathAsync` takes a `Uri`; `TryGetLocalPath` is in
+    `StorageProviderExtensions`.
+
 ## Ways to check work without the owner
 
 - Self-checks in code that print one line in the log, with the expected value in the text (bind check in the importer;

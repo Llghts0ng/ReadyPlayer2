@@ -58,7 +58,7 @@ sealed class Game(string id, string title, Log log)
             return;
         }
         string? copy = null;
-        if (Id == "skyrim" && (copy = Install.SkyrimCopy(settings)) == null)
+        if (Id == "skyrim" && Modlist.Folder == null && (copy = Install.SkyrimCopy(settings)) == null)
         {
             Set(GameState.Failed, "the Ready Player-2 Skyrim copy is not finished: press MENU, then PLAY, and finish SETUP");
             return;
@@ -75,7 +75,7 @@ sealed class Game(string id, string title, Log log)
             LoadTime = null;
             ReadyTime = null;
             Set(GameState.Starting, "");
-            if (Id == "skyrim") StartSkyrim(copy!, settings.SkyrimTogether, connect, startServer);
+            if (Id == "skyrim") StartSkyrim(copy, settings.SkyrimTogether, connect, startServer);
             else if (settings.MinecraftPrism) StartPrism(world, connect, settings.MinecraftShaders);
             else StartMinecraft(world, connect, settings.PlayerName);
         }
@@ -88,22 +88,28 @@ sealed class Game(string id, string title, Log log)
 
     /// <param name="connect">Launcher L3b: the Skyrim Together server to connect to by itself once the save is loaded
     /// (our build's --connect), or null. <paramref name="startServer"/> false: joining someone else's session.</param>
-    private void StartSkyrim(string copy, bool together, string? connect, bool startServer)
+    /// <param name="copy">The Ready Player-2 copy, or null when Skyrim runs from the modlist chosen in Settings (Modlist.cs),
+    /// which is always through Skyrim Together.</param>
+    private void StartSkyrim(string? copy, bool together, string? connect, bool startServer)
     {
         var leader = GoToLeader;  // this start only (L4b-4)
         GoToLeader = false;
-        how = together ? "skyrim together" : "skyrim (skse)";
-        log.Write($"Starting Skyrim ({copy}){(together ? $" through Skyrim Together{(startServer ? ", with its local server" : "")}{(connect != null ? $", connecting to {connect}" : "")}" : "")} ...");
+        var modlist = copy == null ? Modlist.Folder : null;
+        if (modlist != null) together = true;
+        how = modlist != null ? "skyrim together (modlist)" : together ? "skyrim together" : "skyrim (skse)";
+        log.Write($"Starting Skyrim ({modlist ?? copy}{(modlist != null ? ", a Mod Organizer 2 modlist" : "")}){(together ? $" through Skyrim Together{(startServer ? ", with its local server" : "")}{(connect != null ? $", connecting to {connect}" : "")}" : "")} ...");
         starter = null;  // Skyrim itself is a separate process, started by Skyrim Together or SKSE's loader
         _ = Task.Run(async () =>
         {
             try
             {
-                await SkyrimStart.Run(copy, together, connect, startServer, goToLeader: leader, status: step =>
+                void Status(string step)
                 {
                     log.Write($"  skyrim start: {step}");
                     if (State == GameState.Starting) Set(GameState.Starting, step);
-                });
+                }
+                if (modlist != null) await SkyrimStart.RunModlist(modlist, connect, startServer, Status, goToLeader: leader);
+                else await SkyrimStart.Run(copy!, together, connect, startServer, Status, goToLeader: leader);
                 if (State == GameState.Starting) Set(GameState.Starting, "Skyrim is loading");
             }
             catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)

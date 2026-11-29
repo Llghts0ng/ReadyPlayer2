@@ -29,25 +29,7 @@ static class SkyrimStart
         CopyPlugin(copy, status);
         status(SetTogetherPlugins(together));
         MoveContentCatalog(status);
-
-        if (!SteamSignedIn())
-        {
-            var steam = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamExe", null) as string;
-            if (steam is not { Length: > 0 } || !File.Exists(steam))
-                throw new InvalidOperationException("Steam was not found. Start Steam yourself, then press Play again.");
-            status("Starting Steam first, then Skyrim. Sign in to Steam if it asks.");
-            Process.Start(new ProcessStartInfo(steam, "-silent") { UseShellExecute = false });
-            var until = DateTime.Now.AddMinutes(3);
-            while (!SteamSignedIn())
-            {
-                if (DateTime.Now > until)
-                    throw new InvalidOperationException("Steam did not finish signing in within 3 minutes. Start Steam yourself, then press Play again.");
-                await Task.Delay(2000);
-            }
-        }
-        // A few more seconds so Steam is fully up before Skyrim asks it.
-        status("Steam is ready");
-        await Task.Delay(5000);
+        await WaitForSteam(status);
 
         if (!together)
         {
@@ -70,10 +52,64 @@ static class SkyrimStart
         status(connect is { Length: > 0 } ? $"Skyrim Together connects to {connect} once the save is loaded" : "Skyrim is starting through Skyrim Together");
     }
 
-    private static void CopyPlugin(string copy, Action<string> status)
+    /// <summary>Step 3: Steam running and signed in before Skyrim starts (started here if needed).</summary>
+    private static async Task WaitForSteam(Action<string> status)
+    {
+        if (!SteamSignedIn())
+        {
+            var steam = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamExe", null) as string;
+            if (steam is not { Length: > 0 } || !File.Exists(steam))
+                throw new InvalidOperationException("Steam was not found. Start Steam yourself, then press Play again.");
+            status("Starting Steam first, then Skyrim. Sign in to Steam if it asks.");
+            Process.Start(new ProcessStartInfo(steam, "-silent") { UseShellExecute = false });
+            var until = DateTime.Now.AddMinutes(3);
+            while (!SteamSignedIn())
+            {
+                if (DateTime.Now > until)
+                    throw new InvalidOperationException("Steam did not finish signing in within 3 minutes. Start Steam yourself, then press Play again.");
+                await Task.Delay(2000);
+            }
+        }
+        // A few more seconds so Steam is fully up before Skyrim asks it.
+        status("Steam is ready");
+        await Task.Delay(5000);
+    }
+
+    /// <summary>Skyrim from an MO2 modlist (Modlist.cs): our newest plugin into the list's "Ready Player-2" mod, Steam,
+    /// Skyrim Together's server from that mod (it needs no mods, so not through MO2), then MO2 runs its "Skyrim Together"
+    /// program with this start's arguments. Always through Skyrim Together: its plugins stay on in the profile.</summary>
+    public static async Task RunModlist(string modlist, string? connect, bool startServer, Action<string> status, bool goToLeader = false)
+    {
+        if (Modlist.Problems(modlist) is { Count: > 0 } problems)
+            throw new InvalidOperationException($"the modlist in {modlist} is not ready: {string.Join("; ", problems)}");
+        var root = Modlist.GameRoot(modlist)!;
+        CopyPluginTo(Path.Combine(Modlist.Mod(modlist), "SKSE", "Plugins"), status);
+        MoveContentCatalog(status);
+        await WaitForSteam(status);
+
+        var str = Modlist.Together(modlist);
+        if (startServer && Process.GetProcessesByName("SkyrimTogetherServer").Length == 0)
+        {
+            Start(Path.Combine(str, "SkyrimTogetherServer.exe"), str, []);
+            status("Skyrim Together's server started");
+            await Task.Delay(3000);
+        }
+        // -a replaces the program's own arguments, so --exePath is given again. One string, MO2 splits it like Windows does.
+        var together = $"--exePath \"{Path.Combine(root, "SkyrimSE.exe")}\"";
+        if (connect is { Length: > 0 }) together += $" --connect {connect}";
+        if (goToLeader && connect is { Length: > 0 }) together += " --go-to-leader";
+        var args = new List<string>();
+        if (Modlist.Profile(modlist) is { } profile) args.AddRange(["-p", profile]);
+        args.AddRange(["run", "-e", "-a", together, Modlist.Program]);
+        Start(Modlist.Exe(modlist), modlist, args);
+        status(connect is { Length: > 0 } ? $"Skyrim starts through the modlist (Mod Organizer 2) and connects to {connect} once the save is loaded" : "Skyrim is starting through the modlist (Mod Organizer 2) and Skyrim Together");
+    }
+
+    private static void CopyPlugin(string copy, Action<string> status) => CopyPluginTo(Path.Combine(copy, "Data", "SKSE", "Plugins"), status);
+
+    private static void CopyPluginTo(string plugins, Action<string> status)
     {
         if (Install.SkyrimPlugin is not { } built) return;
-        var plugins = Path.Combine(copy, "Data", "SKSE", "Plugins");
         var target = Path.Combine(plugins, "ReadyPlayer2.dll");
         if (File.Exists(target) && File.GetLastWriteTimeUtc(target) == File.GetLastWriteTimeUtc(built)
             && new FileInfo(target).Length == new FileInfo(built).Length) return;

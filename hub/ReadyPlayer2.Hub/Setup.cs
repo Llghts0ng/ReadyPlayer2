@@ -1,4 +1,4 @@
-﻿// The setup checklist (launcher step L6b; launcher plan, "L6 plan"). Each line checks one thing the games need and, where
+// The setup checklist (launcher step L6b; launcher plan, "L6 plan"). Each line checks one thing the games need and, where
 // it can, fixes it itself; the setup screen (MainWindow) shows the lines and their FIX buttons. Lines, in order:
 //   steam     Steam and Skyrim Special Edition found (Steam's own library list)
 //   copy      the Ready Player-2 Skyrim copy: a full copy of the Steam install (DECIDED, owner, November 26, 2026), next
@@ -136,7 +136,9 @@ sealed partial class Setup(Settings settings, Log log)
         return FindSkyrim().Library is { } lib ? Path.Combine(lib, "ReadyPlayer2 Skyrim") : null;
     }
 
-    public static string SkyrimPrefs => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+    public static string SkyrimPrefs => DocumentsPrefs;
+
+    public static string DocumentsPrefs { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
         "My Games", "Skyrim Special Edition", "SkyrimPrefs.ini");
 
     // ---------------------------------------------------------------- checking
@@ -179,6 +181,7 @@ sealed partial class Setup(Settings settings, Log log)
             settings.SkyrimCopy = copy!;
             settings.Save();
         }
+        if (Modlist.Folder is { } modlist && CheckModlistLine(line, modlist)) return;
         switch (line.Id)
         {
             case "steam":
@@ -250,6 +253,50 @@ sealed partial class Setup(Settings settings, Log log)
         }
     }
 
+    /// <summary>Skyrim from an MO2 modlist (Modlist.cs): the copy's four lines become checks of the list (it is made with
+    /// its own tools, so they only check), the settings line reads the profile's ini files and the blocks are looked
+    /// for in our mod. False: the line is not one of these (checked as usual).</summary>
+    private bool CheckModlistLine(SetupLine line, string modlist)
+    {
+        switch (line.Id)
+        {
+            case "copy":
+                var problems = Modlist.Problems(modlist);
+                if (problems.Count == 0) Set(line, LineState.Done, $"not needed: Skyrim runs from the modlist in {modlist} (Settings)");
+                else Set(line, LineState.Missing, $"the modlist in {modlist}: {string.Join("; ", problems)}. Or choose RP2 COPY in Settings.");
+                return true;
+            case "version":
+                var exe = Modlist.GameRoot(modlist) is { } root ? Path.Combine(root, "SkyrimSE.exe") : null;
+                var version = exe != null && File.Exists(exe) ? FileVersionInfo.GetVersionInfo(exe).FileVersion ?? "?" : null;
+                if (version == SkyrimVersion) Set(line, LineState.Done, $"Skyrim {version} (the modlist's own)");
+                else Set(line, LineState.Missing, version == null ? "the modlist's Skyrim was not found" : $"the modlist's Skyrim is {version}; Ready Player-2 needs {SkyrimVersion}");
+                return true;
+            case "skse":
+                var loader = Modlist.GameRoot(modlist) is { } r ? Path.Combine(r, "skse64_loader.exe") : null;
+                if (loader != null && File.Exists(loader)) Set(line, LineState.Done, "SKSE (the modlist's own)");
+                else Set(line, LineState.Missing, "the modlist's Skyrim has no SKSE (skse64_loader.exe)");
+                return true;
+            case "files":
+                var mod = Modlist.Mod(modlist);
+                if (File.Exists(Path.Combine(mod, "SKSE", "Plugins", "ReadyPlayer2.dll"))) Set(line, LineState.Done, $"in the mod \"{Modlist.ModName}\" (our plugin is updated there at each start)");
+                else Set(line, LineState.Missing, $"the mod \"{Modlist.ModName}\" has no plugin (see the modlist line)");
+                return true;
+            case "settings":
+                if (Modlist.Inis(modlist).Any(f => File.Exists(f) && AlwaysActive(File.ReadAllLines(f)))) Set(line, LineState.Done, "bAlwaysActive=1 (in the modlist's profile)");
+                else Set(line, LineState.Missing, $"adds bAlwaysActive=1 to {Modlist.Inis(modlist)[0]}, so Skyrim keeps running behind Minecraft (a backup is made first)", canFix: true);
+                return true;
+            case "sample":
+                if (File.Exists(Path.Combine(Install.CacheFolder, "skyrim", "shout_settings.json"))
+                    && File.Exists(Path.Combine(Modlist.Mod(modlist), "ReadyPlayer2.esl"))
+                    && File.Exists(Path.Combine(Install.CacheFolder, "minecraft", "avatar", "steve.glb")))
+                    Set(line, LineState.Done, "shouts, Minecraft's blocks for Skyrim (in the mod), and Steve (from your own games)");
+                else if (Install.ImporterExe == null) Set(line, LineState.Missing, "the importer is not built (development: cd importer\\ReadyPlayer2.Importer; dotnet build -c Release)");
+                else Set(line, LineState.Missing, "reads your own Skyrim and Minecraft (never changing them) to make shouts, blocks and Steve; the blocks go into the modlist's mod. Takes a few minutes.", canFix: true);
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>The importer, run twice: everything but Steve (shouts, the blocks plugin in the copy), then Steve. Minecraft's
     /// files and Java are Mojang's own, downloaded first (MojangFiles.cs).</summary>
     private async Task Sample(SetupLine line)
@@ -257,13 +304,30 @@ sealed partial class Setup(Settings settings, Log log)
         var version = Prism.MinecraftVersion;
         if (!MojangFiles.Ready(version)) await MojangFiles.Get(version, s => Set(line, LineState.Working, s));
         var skyrim = FindSkyrim().Skyrim ?? throw new InvalidOperationException("Skyrim was not found in Steam");
+        // A modlist: the blocks are written into a staging "copy" (the importer writes into <copy>\Data), then copied
+        // into our mod, which is the modlist's equivalent of the Data folder.
+        var staging = Modlist.Folder != null ? Path.Combine(Install.UserFolder, "modlist-blocks") : null;
+        if (staging != null) Directory.CreateDirectory(Path.Combine(staging, "Data"));
         var common = new List<string>
         {
             "--skyrim", skyrim, "--cache", Install.CacheFolder, "--minecraft", MojangFiles.Folder,
-            "--play-copy", CopyFolder()!, "--java", MojangFiles.Java!,
+            "--play-copy", staging ?? CopyFolder()!, "--java", MojangFiles.Java!,
         };
         await RunImporter(line, common, "shouts and blocks");
+        if (staging != null && Modlist.Folder is { } modlist) CopyTree(Path.Combine(staging, "Data"), Modlist.Mod(modlist));
         await RunImporter(line, [.. common, "--only", "steve"], "Steve");
+    }
+
+    private void CopyTree(string from, string to)
+    {
+        var files = Directory.GetFiles(from, "*", SearchOption.AllDirectories);
+        foreach (var f in files)
+        {
+            var target = Path.Combine(to, Path.GetRelativePath(from, f));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(f, target, overwrite: true);
+        }
+        log.Write($"Setup: {files.Length} sampled block files put into {to}.");
     }
 
     private async Task RunImporter(SetupLine line, List<string> args, string what)
@@ -644,15 +708,17 @@ sealed partial class Setup(Settings settings, Log log)
 
     private void FixSettings(SetupLine line)
     {
-        var lines = File.ReadAllLines(SkyrimPrefs).ToList();
-        var backup = $"{SkyrimPrefs}.rp2-backup-{DateTime.Now:yyyyMMdd-HHmmss}";
-        File.Copy(SkyrimPrefs, backup);
+        // A modlist's profile keeps its own ini files (Modlist.Inis); bAlwaysActive goes into the first (skyrim.ini).
+        var prefs = Modlist.Folder is { } m ? Modlist.Inis(m)[0] : SkyrimPrefs;
+        var lines = File.ReadAllLines(prefs).ToList();
+        var backup = $"{prefs}.rp2-backup-{DateTime.Now:yyyyMMdd-HHmmss}";
+        File.Copy(prefs, backup);
         lines.RemoveAll(l => l.Trim().StartsWith("bAlwaysActive", StringComparison.OrdinalIgnoreCase));
         var general = lines.FindIndex(l => l.Trim().Equals("[General]", StringComparison.OrdinalIgnoreCase));
         if (general < 0) { lines.Insert(0, "[General]"); general = 0; }
         lines.Insert(general + 1, "bAlwaysActive=1");
-        File.WriteAllLines(SkyrimPrefs, lines);
-        log.Write($"Setup: bAlwaysActive=1 added to {SkyrimPrefs} (backup {Path.GetFileName(backup)}).");
+        File.WriteAllLines(prefs, lines);
+        log.Write($"Setup: bAlwaysActive=1 added to {prefs} (backup {Path.GetFileName(backup)}).");
     }
 
     private async Task SignInPrism(SetupLine line)

@@ -42,6 +42,12 @@ sealed class Settings
     /// Empty: the development setup's test copy (Install.SkyrimCopy); when installed, not made yet.</summary>
     public string SkyrimCopy { get; set; } = "";
 
+    /// <summary>Skyrim from a Mod Organizer 2 modlist such as CSVO (Modlist.cs) instead of the Ready Player-2 copy.</summary>
+    public bool SkyrimFromModlist { get; set; }
+
+    /// <summary>The modlist's folder (where ModOrganizer.exe is), kept when switched back to the copy.</summary>
+    public string SkyrimModlist { get; set; } = "";
+
     /// <summary>Settings and logs; a second test launcher (--instance 2) keeps its own in a subfolder.</summary>
     public static string Folder { get; } = Instance.Number == 1
         ? Install.UserFolder

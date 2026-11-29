@@ -387,6 +387,15 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
   - **Steps:** (1) owner installs CSVO with Wabbajack on this PC and starts it once through MO2; (2) hand test inside its
     MO2: our files as a mod, Skyrim Together as an executable, single player, then Steve; (3) if it works, a launcher
     Settings choice "Skyrim: Ready Player-2 copy / CSVO (MO2)"; (4) second PC: copied downloads, same CSVO, multiplayer.
+  - **Step 3 BUILT (launcher 0.8.3, November 29, Claude Code; `Modlist.cs`):** Settings, SKYRIM: RP2 COPY or MODLIST
+    (CHOOSE FOLDER picks the folder with `ModOrganizer.exe`; works for any portable MO2 list, not only CSVO). With a
+    modlist, Play copies our newest plugin into `mods\Ready Player-2\SKSE\Plugins`, starts Skyrim Together's server from
+    that mod, then `ModOrganizer.exe -p <profile> run -e -a "--exePath ... [--connect ...] [--go-to-leader]" "Skyrim Together"`
+    (MO2 2.5's command line: `-a` replaces the program's arguments). The character screen reads the profile's own saves
+    (`LocalSaves`), setup's copy, version, SKSE and files lines check the list instead (no fixes: the list is made with
+    its own tools), the settings line reads the profile's `skyrim.ini`/`skyrimprefs.ini`, and sampling puts the blocks
+    into our mod. Checked by Claude: Settings shows "READY (PROFILE BOTTLERIM)", setup all OK, the character screen shows
+    CSVO's Skyman. Not yet run: the start through MO2 itself (owner's test).
 - **L5. Travel overlay and loading screen**, drawn inside the games (section above), then **L6. Setup and checks** (find games, make
   the Skyrim 1.6.1170 copy, install SKSE, Address Library, Skyrim Together, Fabric and our mod; warn when an update
   breaks something).

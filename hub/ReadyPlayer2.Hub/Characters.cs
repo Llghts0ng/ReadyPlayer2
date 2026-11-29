@@ -30,8 +30,11 @@ static class Characters
     public const string VisitorName = "RP2 Visitor";
     public const string VisitorSave = "RP2_Visitor";
 
-    public static string SkyrimSaves { get; } = Path.Combine(
+    public static string DocumentsSaves { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Skyrim Special Edition", "Saves");
+
+    /// <summary>Skyrim's saves: Documents', or a modlist profile's own (Modlist.cs; CSVO keeps them in its profile).</summary>
+    public static string SkyrimSaves => Modlist.Folder is { } m ? Modlist.Saves(m) : DocumentsSaves;
 
     /// <summary>Launcher L4a: Steve's worlds are the Prism instance's (true) or the developer test client's.</summary>
     public static bool UsePrism { get; set; }
