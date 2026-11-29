@@ -108,7 +108,7 @@ other game starts from its card or its RP2 shortcut.
    with `portal minecraft skyrim`. Expected: the second PC follows each move by itself; on its first Skyrim visit, Skyrim
    makes "RP2 Visitor" (a new game in Riverwood, no opening), connects and appears next to the host, with Steve shown on
    that PC. Send both PCs' `hub.log` and say what each screen showed.
-0c. [ ] **CSVO, step 1 (owner):** install CSVO with Wabbajack on this PC (launcher plan, "CSVO option"; instructions in the
+0c. [ ] **CSVO, step 1 (owner):** installed (November 28, `C:ModlistsCSVO`, with its own 1.6.1170 "Game Root"); next: Defender exclusion, BethINI, one plain SKSE start from MO2; then the hand test with the prepared "Ready Player-2" mod. Was: install CSVO with Wabbajack on this PC (launcher plan, "CSVO option"; instructions in the
    conversation of November 28 and on https://inthebottle.github.io/CSVO/getting-started), start it once through its
    Mod Organizer 2, and tell Claude the install folder. Keep the Wabbajack downloads folder (for the second PC).
 0. [ ] **Updater, first release (launcher 0.8.0):** done: `gh` signed in, repository public (owner, November 28),

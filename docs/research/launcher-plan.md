@@ -351,6 +351,13 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     xxHash64 `DG3YZQj7xwk=`), which Bethesda no longer serves (its current one hashes `FQbA20bA5Dw=`); the Ready Player-2
     copy's Rare Curios (from Bethesda's 1.6.1170 files) is exactly that one: copied into the list's downloads folder as
     `Data_ccbgssse037-curios.bsa` and `.esl`, "I fixed it, check again" passed. The second PC needs the same.
+  - **What it installed (November 28):** its own Skyrim, `C:\Modlists\CSVO\Game Root`, version 1.6.1170 with SKSE 2.2.6
+    (so the launcher can start that copy, not ours); portable MO2 (`portable.txt`), profile `BottleRim`, 413 mods, 136
+    plugins active, Address Library and Community Shaders included; MO2's "SKSE" program runs `Game Root\skse64_loader.exe`.
+    The profile keeps its own saves and settings (`LocalSaves=true`, `LocalSettings=true`: saves in
+    `profiles\BottleRim\saves`, so the character screen must read those) and already has `bAlwaysActive=1`.
+    Claude prepared a mod `mods\Ready Player-2` (switched off): plugin 1.0.14, our Skyrim Together build (505 files from
+    the test copy), `ReadyPlayer2.esl` with its meshes and textures; not Address Library (CSVO has it).
   - **Steps:** (1) owner installs CSVO with Wabbajack on this PC and starts it once through MO2; (2) hand test inside its
     MO2: our files as a mod, Skyrim Together as an executable, single player, then Steve; (3) if it works, a launcher
     Settings choice "Skyrim: Ready Player-2 copy / CSVO (MO2)"; (4) second PC: copied downloads, same CSVO, multiplayer.
