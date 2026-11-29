@@ -371,6 +371,13 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     Skyrim Together); plugin 1.0.17 (trampoline at start); Community Shaders' **frame generation off**
     (`mods\SKSE Output\SKSE\Plugins\CommunityShaders\SettingsUser.json`, `frameGenerationMode 0`): it made the whole
     screen flash faintly under Skyrim Together, menus open or not (owner's test). Its menu key in CSVO is Page Up.
+  - **Multiplayer worked (owner, November 28, 2026):** both PCs on CSVO through Skyrim Together, connected over the cable.
+    First crash after 21 minutes (Crash Logger): access violation in Skyrim's own background loading of an actor
+    (`QueuedCharacter`, function 18978), the actor Ralof (Helgen's opening) in "Wilderness" with no parent cell; neither
+    our plugin nor Community Shaders in the stack. Most likely the `coc Riverwood` start, which skips Helgen's quest and
+    leaves its actors half set up, then synced by Skyrim Together (UNVERIFIED). Advice: start new games normally (CSVO has
+    "Quick Start - SE"). **Consequence for L4b-4:** the hidden visitor character is made with `coc Riverwood`; switch it
+    to a proper start (for example Quick Start's) before relying on it.
   - **Copied to the second PC (November 28):** a direct network cable (2.5 Gbps, Windows' automatic `169.254.x.x`
     addresses; the "Unidentified network" made Private with `Set-NetConnectionProfile`, in an administrator PowerShell);
     a temporary local user `rp2share` for the share, as the owner signs in with a PIN (a Microsoft account's password is
