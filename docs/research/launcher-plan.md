@@ -366,6 +366,12 @@ game, as we already do both ways (Minecraft's HUD over Skyrim, Skyrim's menus ov
     "Skyrim Together server" (`size=17`). With Skyrim Together's plugins always on, plain "SKSE" from MO2 now shows
     "Skyrim Together is not running!": start "Skyrim Together" instead. The second PC gets the same by copying
     `C:\Modlists\CSVO` (without `downloads`) to the same path (robocopy from `\\ODYSSEUS\Modlists`).
+  - **Copied to the second PC (November 28):** a direct network cable (2.5 Gbps, Windows' automatic `169.254.x.x`
+    addresses; the "Unidentified network" made Private with `Set-NetConnectionProfile`, in an administrator PowerShell);
+    a temporary local user `rp2share` for the share, as the owner signs in with a PIN (a Microsoft account's password is
+    needed over the network). 98,650 files, 78.3 GB in 7 min 41 s. Five profile files MO2 saves with private
+    permissions (`modlist.txt`, `loadorder.txt`, `lockedorder.txt`, `plugingroups.txt`, `archives.txt`) were refused;
+    readable copies through `C:\Modlists\rp2-transfer` fixed it.
   - **Steps:** (1) owner installs CSVO with Wabbajack on this PC and starts it once through MO2; (2) hand test inside its
     MO2: our files as a mod, Skyrim Together as an executable, single player, then Steve; (3) if it works, a launcher
     Settings choice "Skyrim: Ready Player-2 copy / CSVO (MO2)"; (4) second PC: copied downloads, same CSVO, multiplayer.
